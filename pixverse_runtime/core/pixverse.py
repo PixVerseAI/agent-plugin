@@ -38,7 +38,14 @@ from .generation_contract import (
 from .generation_contract import (
     terminal_from_status as terminal_from_status,
 )
-from .model_defaults import IMAGE_DETAIL, IMAGE_MODEL, IMAGE_QUALITY, VIDEO_MODEL, VIDEO_QUALITY
+from .model_defaults import (
+    IMAGE_DETAIL,
+    IMAGE_MODEL,
+    IMAGE_QUALITY,
+    LEGACY_SUNBURST_MODEL,
+    VIDEO_MODEL,
+    VIDEO_QUALITY,
+)
 from .region import effective_pixverse_region
 from .shell import CommandResult, run_json
 
@@ -86,7 +93,7 @@ def create_kind(argv: list[str]) -> str:
     raise ValueError("queued command must be `pixverse create <kind> ...`")
 
 
-def apply_generation_defaults(argv: list[str]) -> list[str]:
+def apply_generation_defaults(argv: list[str], *, legacy_receipt: bool = False) -> list[str]:
     """Materialize defaults when authoring a new queue, preserving explicit choices.
 
     Do not rewrite saved queues at load/run time: their commands may already have
@@ -100,30 +107,43 @@ def apply_generation_defaults(argv: list[str]) -> list[str]:
     model = _argv_option_value(args, "--model", "-m")
     if not model:
         if kind == "image":
-            model = IMAGE_MODEL
+            model = LEGACY_SUNBURST_MODEL if legacy_receipt else IMAGE_MODEL
         elif kind in {"video", "reference"}:
             model = VIDEO_MODEL
         elif kind == "transition" and len(_argv_list_option_values(args, "--images")) == 2:
             model = VIDEO_MODEL
         if model:
             args.extend(["--model", model])
-    if model in {IMAGE_MODEL, VIDEO_MODEL} and (not _argv_option_value(args, "--quality", "-q")):
-        args.extend(["--quality", IMAGE_QUALITY if model == IMAGE_MODEL else VIDEO_QUALITY])
-    if model == IMAGE_MODEL and (not _argv_option_value(args, "--detail-level")):
+    sunburst_image = kind == "image" and model in {
+        LEGACY_SUNBURST_MODEL,
+        IMAGE_MODEL,
+    }
+    if not _argv_option_value(args, "--quality", "-q"):
+        if sunburst_image and (
+            legacy_receipt or _argv_option_value(args, "--output-format").lower() != "gif"
+        ):
+            args.extend(["--quality", IMAGE_QUALITY])
+        elif model == VIDEO_MODEL:
+            args.extend(["--quality", VIDEO_QUALITY])
+    if sunburst_image and not _argv_option_value(args, "--detail-level"):
         args.extend(["--detail-level", IMAGE_DETAIL])
     return args
 
 
-def validate_create_argv(argv: list[str], *, capabilities: dict[str, Any] | None = None) -> str:
-    """Validate release-pinned capability walls that would otherwise spend a failed task."""
+def validate_queue_scope(argv: list[str]) -> None:
+    """Validate queue identity independently of current generation capabilities."""
     effective_pixverse_region(argv[1:])
-    argv = _normalize_pixverse_create_globals(argv)
-    kind = create_kind(argv)
-    workspace_id = _argv_option_value(argv, "--workspace-id")
-    if workspace_id:
+    if _argv_option_value(argv, "--workspace-id"):
         raise ValueError(
             "queued paid generation does not accept --workspace-id; select the intended active workspace before preflight so account, balance, submission, and reconciliation stay aligned"
         )
+
+
+def validate_create_argv(argv: list[str], *, capabilities: dict[str, Any] | None = None) -> str:
+    """Validate release-pinned capability walls that would otherwise spend a failed task."""
+    validate_queue_scope(argv)
+    argv = _normalize_pixverse_create_globals(argv)
+    kind = create_kind(argv)
     if kind == "upscale":
         quality = _argv_option_value(argv, "--quality", "-q")
         if quality and quality != "2160p":
@@ -237,6 +257,8 @@ def _normalize_pixverse_create_globals(argv: list[str]) -> list[str]:
 
 
 def _parameter_flags(parameter: dict[str, Any]) -> list[str]:
+    if parameter.get("flag") == "--quality":
+        return ["--quality", "-q"]
     declaration = str(parameter.get("flag") or "")
     flags: list[str] = []
     for part in declaration.replace(",", "/").split("/"):
@@ -266,7 +288,9 @@ def _positive_boolean_requested(argv: list[str], parameter: dict[str, Any]) -> b
     return bool(positive and _argv_has_option(argv, positive))
 
 
-def _validate_integer_parameter(name: str, value: str, contract: dict[str, Any]) -> None:
+def _validate_integer_parameter(
+    name: str, value: str, contract: dict[str, Any], step: int = 1
+) -> None:
     try:
         parsed = int(value)
     except (TypeError, ValueError) as exc:
@@ -277,6 +301,61 @@ def _validate_integer_parameter(name: str, value: str, contract: dict[str, Any])
         raise ValueError(f"--{name.replace('_', '-')} must be at least {minimum}")
     if isinstance(maximum, int) and parsed > maximum:
         raise ValueError(f"--{name.replace('_', '-')} must be at most {maximum}")
+    if parsed % step:
+        raise ValueError(f"--{name.replace('_', '-')} must be a multiple of {step}")
+
+
+def _model_parameter_contracts(
+    mode: dict[str, Any],
+    kind: str,
+    model: str,
+    parameters: dict[str, Any],
+    output_format: str,
+    quality: str,
+) -> dict[str, dict[str, Any]]:
+    def require_object(value: Any, path: str) -> dict[str, Any]:
+        if not isinstance(value, dict):
+            raise ValueError(f"Invalid {kind} capability: {path} must be an object")
+        return value
+
+    contracts = {}
+    by_parameter = require_object(mode.get("model_parameters", {}), "model_parameters")
+    for name, by_model in by_parameter.items():
+        path = f"model_parameters.{name}"
+        if model in require_object(by_model, path):
+            contracts[name] = require_object(by_model[model], f"{path}.{model}")
+    if kind != "image":
+        return contracts
+
+    for name in ("frame_count", "frame_duration_ms"):
+        if name in parameters:
+            contracts.setdefault(name, require_object(parameters[name], f"parameters.{name}"))
+
+    by_model = require_object(mode.get("model_rules", {}), "model_rules")
+    rules = by_model.get(model, [])
+    if not isinstance(rules, list):
+        raise ValueError(f"Invalid image capability: model_rules.{model} must be a list")
+    options = {"output_format": output_format, "quality": quality}
+    for index, rule in enumerate(rules):
+        path = f"model_rules.{model}[{index}]"
+        rule = require_object(rule, path)
+        when = require_object(rule.get("when"), f"{path}.when")
+        overrides = require_object(rule.get("parameters"), f"{path}.parameters")
+        for key in options.keys() & when.keys():
+            if not isinstance(when[key], str):
+                raise ValueError(f"Invalid image capability: {path}.when.{key} must be a string")
+        applies = "output_format" in when and all(
+            k in options and options[k] == v for k, v in when.items()
+        )
+        for name, value in overrides.items():
+            override = require_object(value, f"{path}.parameters.{name}")
+            if applies:
+                # The CLI accepts ordinary background and framing options but omits them
+                # from GIF requests. Keep checking their original value domains.
+                if output_format == "gif" and name in {"background", "aspect_ratio"}:
+                    continue
+                contracts[name] = {**contracts.get(name, {}), **override}
+    return contracts
 
 
 def _validate_create_capability_argv(
@@ -291,6 +370,13 @@ def _validate_create_capability_argv(
     shared = (
         create.get("shared_parameters") if isinstance(create.get("shared_parameters"), dict) else {}
     )
+    refs = mode.get("parameter_refs", [])
+    if not isinstance(refs, list) or not all(isinstance(name, str) for name in refs):
+        raise ValueError(f"Invalid {kind} capability: parameter_refs must be a list of strings")
+    parameters = {
+        **{name: shared[name] for name in refs if name in shared},
+        **parameters,
+    }
     selected_model = model or str(mode.get("default_model") or "")
     model_ids = mode.get("model_ids")
     if model and isinstance(model_ids, list) and (model not in model_ids):
@@ -320,19 +406,29 @@ def _validate_create_capability_argv(
         ):
             flag = _parameter_flags(parameter)[0] if _parameter_flags(parameter) else name
             raise ValueError(f"pixverse create {kind} requires {flag}")
+        maximum_count = parameter.get("max_count")
+        if isinstance(maximum_count, int) and len(values) > maximum_count:
+            raise ValueError(f"{name} accepts at most {maximum_count} values")
         minimum_count = parameter.get("min_count")
         if isinstance(minimum_count, int) and present and (len(values) < minimum_count):
             flag = _parameter_flags(parameter)[0] if _parameter_flags(parameter) else name
             raise ValueError(f"{flag} requires at least {minimum_count} values")
         if present and parameter_type == "integer":
             _validate_integer_parameter(name, value, parameter)
-    model_parameters = mode.get("model_parameters")
-    for name, by_model in model_parameters.items() if isinstance(model_parameters, dict) else []:
-        contract = by_model.get(selected_model) if isinstance(by_model, dict) else None
-        parameter = (
-            parameters.get(name) if isinstance(parameters.get(name), dict) else shared.get(name)
-        )
-        if not isinstance(contract, dict) or not isinstance(parameter, dict):
+    output_format = _argv_option_value(argv, "--output-format").lower() if kind == "image" else ""
+    if output_format == "jpg":
+        output_format = "jpeg"
+    contracts = _model_parameter_contracts(
+        mode,
+        kind,
+        selected_model,
+        parameters,
+        output_format,
+        _argv_option_value(argv, "--quality", "-q"),
+    )
+    for name, contract in contracts.items():
+        parameter = parameters.get(name) or shared.get(name)
+        if not isinstance(parameter, dict):
             continue
         present = _parameter_is_present(argv, parameter)
         parameter_type = str(parameter.get("type") or "")
@@ -343,6 +439,15 @@ def _validate_create_capability_argv(
             raise ValueError(f"{selected_model} does not support {flag} for pixverse create {kind}")
         if not present:
             continue
+        if (
+            kind == "image"
+            and name == "seed"
+            and "omitted from the request" in contract.get("description", "")
+        ):
+            raise ValueError(
+                f"The CLI omits --seed for {selected_model}. Choose a model that supports seeds "
+                "or confirm that the seed may be omitted before continuing without --seed."
+            )
         values = _parameter_list_values(argv, parameter) if parameter_type == "media_list" else []
         value = (
             _parameter_value(argv, parameter)
@@ -350,8 +455,20 @@ def _validate_create_capability_argv(
             else ""
         )
         if parameter_type == "integer":
-            _validate_integer_parameter(name, value, contract)
+            step = 10 if output_format == "gif" and name == "frame_duration_ms" else 1
+            _validate_integer_parameter(name, value, contract, step)
         allowed = contract.get("enum")
+        if kind == "image" and name == "output_format":
+            value = output_format
+        if kind == "image" and name == "quality":
+            value = {
+                "1k": "1080p",
+                "1.5k": "1.5k",
+                "2k": "1440p",
+                "3k": "1800p",
+                "4k": "2160p",
+                "8k": "4320p",
+            }.get(value.lower(), value)
         if (
             isinstance(allowed, list)
             and value
@@ -360,14 +477,11 @@ def _validate_create_capability_argv(
             flag = _parameter_flags(parameter)[0] if _parameter_flags(parameter) else name
             raise ValueError(f"{flag}={value!r} is not supported by {selected_model}")
         maximum_count = contract.get("max_count")
-        if isinstance(maximum_count, int) and len(values) > maximum_count:
+        if isinstance(maximum_count, int) and (
+            (maximum_count == 0 and parameter_type == "media_list") or len(values) > maximum_count
+        ):
             flag = _parameter_flags(parameter)[0] if _parameter_flags(parameter) else name
             raise ValueError(f"{selected_model} accepts at most {maximum_count} values for {flag}")
-    for name, parameter in shared.items():
-        if not isinstance(parameter, dict) or not _parameter_is_present(argv, parameter):
-            continue
-        if parameter.get("type") == "integer":
-            _validate_integer_parameter(name, _parameter_value(argv, parameter), parameter)
     if kind == "reference":
         reference_counts = {
             name: len(_parameter_list_values(argv, parameters[name]))
@@ -378,14 +492,18 @@ def _validate_create_capability_argv(
             raise ValueError(
                 "pixverse create reference requires at least one image, video, or audio reference"
             )
+        metadata = mode.get("model_metadata")
+        model_metadata = metadata.get(selected_model) if isinstance(metadata, dict) else None
         if (
             reference_counts.get("audios", 0)
             and (not (reference_counts.get("images", 0) or reference_counts.get("videos", 0)))
             and (selected_model != "wan-3.0")
+            and not (
+                isinstance(model_metadata, dict)
+                and model_metadata.get("audio_only_supported") is True
+            )
         ):
             raise ValueError("audio references require an image or video reference for this model")
-        metadata = mode.get("model_metadata")
-        model_metadata = metadata.get(selected_model) if isinstance(metadata, dict) else None
         total_limit = (
             model_metadata.get("max_reference_items") if isinstance(model_metadata, dict) else None
         )

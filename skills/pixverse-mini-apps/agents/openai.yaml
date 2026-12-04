@@ -1,0 +1,6 @@
+interface:
+  display_name: "PixVerse Mini Apps"
+  short_description: "Find and run PixVerse tools"
+  default_prompt: "Use $pixverse-mini-apps to find the PixVerse tool for the change I want to make. Check its current inputs and availability before offering to generate."
+policy:
+  allow_implicit_invocation: true

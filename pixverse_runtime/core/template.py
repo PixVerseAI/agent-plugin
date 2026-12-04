@@ -7,14 +7,36 @@ from typing import Any
 
 from .shell import run_json
 
-CANVAS_TEMPLATE_SOURCES = {21, 22}
+CANVAS_TEMPLATE_SOURCES = {19, 20, 21, 22}
+TEMPLATE_FLAGS = frozenset(
+    "--template-id --image --video --prompt -q --quality -d --duration --aspect-ratio --seed "
+    "--count --off-peak --idempotency-key --no-wait --timeout --json -p --workspace-id "
+    "--trace-id --region -h --help -V --version --".split()
+)
+
+
+def with_literal_prompt(argv: list[str]) -> list[str]:
+    tokens = iter(argv)
+    return ["--prompt=" + next(tokens, "") if token == "--prompt" else token for token in tokens]
+
+
+def canvas_options(argv: list[str]) -> list[str]:
+    args = with_literal_prompt(argv)
+    for index, arg in enumerate(args[:-1]):
+        if arg.startswith("--prompt=") and not args[index + 1].startswith("-"):
+            raise ValueError("Unexpected positional argument after template prompt")
+    return args
 
 
 def option(argv: list[str], *names: str) -> str:
+    argv = with_literal_prompt(argv)
     for index, value in enumerate(argv):
         for name in names:
             if value == name:
-                return argv[index + 1] if index + 1 < len(argv) else ""
+                following = argv[index + 1] if index + 1 < len(argv) else ""
+                if following.partition("=")[0] in TEMPLATE_FLAGS:
+                    return ""
+                return following
             if value.startswith(name + "="):
                 return value.split("=", 1)[1]
     return ""
@@ -56,6 +78,7 @@ def template_detail(argv: list[str]) -> dict[str, Any]:
 
 def validate_template_options(argv: list[str], detail: dict[str, Any]) -> None:
     if is_canvas_template(detail):
+        argv = canvas_options(argv)
         forbidden = {
             "--quality",
             "-q",
@@ -84,6 +107,15 @@ def validate_template_options(argv: list[str], detail: dict[str, Any]) -> None:
             )
         ):
             raise ValueError("Template has no supported input_fields schema")
+        text_fields = [item for item in fields if item.get("content_type") == "text"]
+        if (
+            any(
+                item.get("required") is not False and not str(item.get("text") or "").strip()
+                for item in text_fields
+            )
+            and not option(argv, "--prompt").strip()
+        ):
+            raise ValueError("Template requires user text without a default; provide --prompt")
         for kind in ("text", "video"):
             if sum((item.get("content_type") == kind for item in fields)) > 1:
                 raise ValueError(

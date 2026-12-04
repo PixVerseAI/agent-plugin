@@ -109,7 +109,7 @@ def terminal_from_status(info: dict[str, Any]) -> tuple[str | None, str, str]:
     status_code = info.get("status_code")
     if status in {"completed", "success", "succeeded"}:
         return ("success", "", "")
-    if status_code in {7, 8} or status in {"failed", "error", "rejected", "not approved"}:
+    if status_code in {7, 8, 17} or status in {"failed", "error", "rejected", "not approved"}:
         blob = " ".join(
             (
                 str(info.get(key) or "")

@@ -15,7 +15,9 @@ from typing import Any
 from .billing import _entitlement_issues, billing_snapshot, insufficient_balance_blocker, quote_argv
 from .capabilities import load_create_capabilities
 from .generation_contract import _parse_error_payload, extract_credit_cost
+from .model_defaults import LEGACY_SUNBURST_MODEL
 from .pixverse import (
+    _argv_option_value,
     apply_generation_defaults,
     classify_error,
     create_kind,
@@ -192,15 +194,30 @@ def create(
 ) -> dict:
     path = receipt_path(request_id)
     with request_lock(path):
-        argv, quote = prepare(argv, request_id, accept_basic_fallback=accept_basic_fallback)
-        digest = fingerprint(argv)
         if path.exists():
             record = json.loads(path.read_text(encoding="utf-8"))
-            if record["fingerprint"] != digest or record["identity"] != quote["identity"]:
+            supplied = ["pixverse", "create", *argv]
+            bound = record["argv"]
+            # Older receipts store the effective command, including the original model.
+            # Rebuild omitted defaults in their original order for fingerprint comparison.
+            bound_model = _argv_option_value(bound, "--model", "-m")
+            matches = supplied == bound or apply_generation_defaults(supplied) == bound
+            if not matches and bound_model == LEGACY_SUNBURST_MODEL:
+                matches = apply_generation_defaults(supplied, legacy_receipt=True) == bound
+            snapshot = billing_snapshot(
+                usage_limit=0, include_slots=False, include_model_catalogs=False
+            )
+            if (
+                not matches
+                or record["fingerprint"] != fingerprint(bound)
+                or record["identity"] != identity(snapshot)
+            ):
                 raise ValueError(
                     "Request ID belongs to different arguments, files, account, workspace or region; do not resubmit it."
                 )
             return record
+        argv, quote = prepare(argv, request_id, accept_basic_fallback=accept_basic_fallback)
+        digest = fingerprint(argv)
         if preflight or quote["blocker"] or quote["requires_confirmation"] and not confirmed:
             return {
                 "status": "preflight",

@@ -34,6 +34,8 @@ def runtime_environment() -> dict[str, str]:
     for key in ("PIXVERSE_REGION", "PIXVERSE_CLI_SOURCE"):
         if key in os.environ:
             env[key] = os.environ[key]
+    if os.environ.get("PIXVERSE_AUTH_PROFILE") == "chatgpt":
+        env["PIXVERSE_AUTH_PROFILE"] = "chatgpt"
     return env
 
 

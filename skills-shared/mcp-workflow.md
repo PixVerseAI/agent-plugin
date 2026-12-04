@@ -1,7 +1,7 @@
 # MCP Workflow
 
 Use this branch only after `execution-surface.md` selects MCP. Call the host's registered
-PixVerse tools directly; never run shell commands, raw HTTP, `pixverse-runtime` or a cloud executor.
+PixVerse tools directly; never run shell commands, raw HTTP, `pixverse-runtime` or an undeclared cloud executor for direct service operations.
 Host OAuth owns credentials. A manifest URL alone does not establish a callable connection.
 If tools are missing, enable/connect PixVerse through the host. Authentication errors require
 reconnection and an account check, never token extraction or transport fallback.
@@ -9,11 +9,7 @@ For browser or local-login handoffs, follow [Browser handoffs](./web-handoff.md)
 
 ## Scope And Live Discovery
 
-Follow the generated **MCP Scope** in the selected Skill. A desktop-only entry must stop
-before its local production instructions. More service tools do not expand a Skill's scope.
-Do not silently reduce a finished-film request to raw clips; obtain agreement on a supported result.
-Script-only work needs no login or generation. MCP does not grant shell, Canvas, local inspection,
-project storage or arbitrary asset-management capabilities.
+For direct service operations, follow the selected Skill's **MCP Scope**. For declared sandbox finishing, follow [Cloud media sandbox](./cloud-sandbox.md) and the service checks below. A reduced deliverable requires user agreement. Script-only work needs no login or generation.
 
 Tool names below describe workflow roles; resolve their actual host namespace and live schema.
 Use the current tools' descriptions and input schemas for fields, types and required arguments.
@@ -25,6 +21,20 @@ the requested outcome, rather than demanding a fixed tool inventory or count.
 
 ## Quality, Account And Spending
 
+Workspace ID 0 (or "0") means personal account mode, not zero credits. An empty
+team list, workspace=null, has_workspace=false, or an omitted workspace in account
+is normal in personal mode. Read personal member_type and credits.total from account;
+ignore placeholder team wallet and cap fields even on older personal responses.
+Missing balance is unknown, not insufficient funds. For a real team check both
+the team wallet and workspace.spendable_credits for this member. Preserve the exact
+decimal ID string as expected_workspace_id on supported new operations; omit only
+for personal mode. For a workspace switch, require the user's explicit target. Resolve a team
+from `workspace` list (or use `"0"` for personal), then read current immediately before switching.
+Pass the exact target string as `workspace_id` and the observed ID as `expected_current_workspace_id`
+(personal: `"0"`). If already selected, do not switch. Stop on ambiguity, missing safeguards or
+workspace mismatch; never retry automatically. After switching, verify identity and balance with
+`account`. Switching changes the shared selection; it does not authorize a paid submission.
+
 Before each paid batch read `account`. Retain identity, member_type, credits, planned output
 count and exact parameters. Basic/Free is member_type 0; the known paid levels are 1..11.
 Unknown membership or balance stops new submissions. Paid membership alone does not prove
@@ -35,19 +45,30 @@ An entitlement or balance rejection stops remaining submissions, without transpo
 Audio and template choices require their actual catalog/entitlements, not an invented fallback.
 A simple video with unspecified duration defaults to five seconds where the selected mode supports it.
 
-There is no MCP price quote for generation. State scope and planned generation count, then proceed
+Use a live generation quote when the selected operation exposes one. For generation without a live quote, state scope and planned generation count, then proceed
 under default skip. Honor a request to confirm each batch; obtain approval before submitting
 under require. A hard generation spending ceiling cannot be guaranteed without a quote: stop
 rather than promise it fits. Conversation memory does not set persistent project/global preferences.
 
 ## References And Submission
 
-Preserve every supplied reference, its type, order and intended role. Use existing owned IDs or
+Preserve every supplied reference, its type, order and intended role. Use existing authorized IDs in the selected workspace or
 import authorized media through the host's available import tools. Follow their live input schema;
 never fabricate attachment download URLs, pass local paths as cloud assets, expose signed source
 URLs or fetch private networks. If the host provides no usable handoff, request an accessible source.
 Wait for import completion and retain the owned asset ID before submitting dependent generation.
 A failed import stops dependents. Importing media does not establish model reference support.
+
+Where the connected service supports team workspaces, use the current member's identity
+and only team assets authorized by that service. Shared visibility does not grant permission
+to rename, delete, hide, cancel or retry another member's work. Keep the exact workspace
+shown during selection. For team creation, import or editing, pass the verified
+expected_workspace_id even when optional; if the tool lacks the field, stop.
+Workspace selection may be shared across chats, Web and CLI. On a mismatch,
+stop and review the selected workspace; never switch automatically, copy media into a
+personal space, or change the author identity to bypass a denial. Recover existing tasks
+with their original IDs and workspace, without submitting a new generation.
+
 
 Create a stable unique client_request_id per intended submission and retain its exact arguments
 before calling the matching creation tool. Preserve the agreed scope and output count; default to
@@ -91,3 +112,31 @@ Use download_media for requested file delivery or expired-link recovery. It retu
 URL, not an automatic local download. Preserve completed outputs through delivery failures.
 Only claim properties actually observed; codecs, exact timing, caption sync and local files remain
 not_checked without evidence. No automatic shell QA or post-generation balance query is required.
+
+## Template Input Discovery
+
+Before collecting template materials, read `template` detail and its `input_requirements`.
+Explain required versus optional media, editable versus required text, slot order and
+constraints. For unclear slot names, use the live `example_slot` detail option to inspect
+the corresponding input example image; do not infer image contents from its URL.
+If unavailable, report that limitation rather than guessing. Examples never become
+user inputs automatically. Required images precede optional references in `images` for
+ordinary effects; Canvas uses `input_fields` order and `text_values`. Preserve defaults
+without asking the user to rewrite them. Follow the template Skill's material checklist.
+
+## Codex Host And Editing Guidance
+
+The direct MCP scope above governs direct service operations. A selected Skill
+with declared cloud finishing uses [Cloud media sandbox](./cloud-sandbox.md)
+for remote media processing. Its creation Skills govern authorized intermediate
+assets, and the same account, balance, import and confirmation rules above apply.
+The sandbox guide defines the card exception for explicit intermediate batches.
+
+When local execution is available, follow [MCP CLI login](./mcp-cli-login.md) for optional
+device delegation through authorize_cli. This is desktop infrastructure, not a cloud media
+workflow or a prerequisite for generation. Never request a redemption secret or host token in chat.
+
+For a Skill with an editing MCP scope, follow [MCP editing](./mcp-editing.md).
+Bounded timeline finishing and supplied timed captions use editing operation IDs and render_edit,
+not generation IDs or render_media. Generated assets may feed an authorized editing workflow;
+for complex media post-production follow [Cloud media sandbox](./cloud-sandbox.md) when available.

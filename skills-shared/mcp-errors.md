@@ -1,7 +1,10 @@
 # MCP Error Handling
 
+For team billing guidance and connected MCP membership gates, apply
+`./chat-membership.md` before any personal subscription or recharge guidance below.
+
 This is a host conversation contract, not an executable cloud dependency. Apply it on
-supported MCP hosts with the same account and generation gates.
+ChatGPT web, desktop and mobile with the same account and generation gates.
 
 ## Read The Actual Failure
 
@@ -59,3 +62,13 @@ Keep replies concise: what was blocked, whether any tasks were already accepted,
 the concrete available next action. Preserve successful cards in a partial batch; stop
 remaining submissions on entitlement/credit rejection. No CLI fallback, host shell,
 credential request, invented quote, or extra preview card is part of error recovery.
+
+## Editing operations
+
+Editing uses operation_id and edit_status/render_edit, not numeric generation IDs or
+download_media. Read mcp-editing.md for the finishing contract. A payment_pending edit
+preserves its rendered film; recover settlement on the same operation. Do not submit a
+new timeline to repair payment or preview. Invalid timing, unsupported glyphs, caption
+overflow and credit-budget rejection require the returned field/error to be resolved.
+Never invent timing, silently shrink/cut text or bypass max_credits. Editing budget and
+resource estimates are separate from the costs of generating the source assets.

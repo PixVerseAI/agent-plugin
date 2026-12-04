@@ -1,0 +1,6 @@
+interface:
+  display_name: "PixVerse Fashion Video"
+  short_description: "Real fit and fabric movement"
+  default_prompt: "First apply the execution-surface gate. Use desktop or callable cloud sandbox tools for media finishing. Use $pixverse-fashion-video to make a vertical try-on video that preserves this garment and the same creator across shots."
+policy:
+  allow_implicit_invocation: true

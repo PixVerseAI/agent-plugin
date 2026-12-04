@@ -1,6 +1,7 @@
 """Plugin creative defaults, independent of the upstream CLI's own defaults."""
 
-IMAGE_MODEL = "gpt-image-2.5-sunburst"
+IMAGE_MODEL = "gpt-image-2.6-sunburst"
+LEGACY_SUNBURST_MODEL = "gpt-image-2.5-sunburst"
 IMAGE_QUALITY = "1440p"
 IMAGE_DETAIL = "high"
 VIDEO_MODEL = "seedance-2.5"

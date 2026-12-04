@@ -6,7 +6,7 @@ Create and edit videos and images with PixVerse. Explore visual ideas, refine yo
 references, and make product photos, character designs, brand visuals and video scripts
 through conversation.
 
-PixVerse Agent Plugin brings creative Skills to Claude Code, Cursor, Grok Bot, Pi,
+PixVerse Agent Plugin brings creative Skills to Google Antigravity, Claude Code, GrokBot, Pi,
 OpenCode, Hermes Agent, and OpenClaw.
 Describe what you want to make, provide references when needed, and let your assistant
 guide the workflow from prompt to result.
@@ -17,12 +17,12 @@ guide the workflow from prompt to result.
   execution is unavailable.
 
 Install for your assistant: [ChatGPT and Codex](#chatgpt-and-codex) ·
-[Claude Code](#claude-code) · [Cursor](#cursor) · [Grok Bot](#grok-bot) ·
+[Google Antigravity](#google-antigravity) · [Claude Code](#claude-code) · [GrokBot](#grokbot) ·
 [Pi](#pi) · [OpenCode](#opencode) · [Hermes Agent](#hermes-agent) · [OpenClaw](#openclaw).
 
 ## What You Can Create
 
-The plugin includes six creative Skills:
+The plugin includes 40 Skills for creation, production, editing, Mini Apps, Canvas and delivery. The basic creation workflows include:
 
 | Skill | What it does |
 | :--- | :--- |
@@ -34,7 +34,7 @@ The plugin includes six creative Skills:
 | Video Scripts | Write complete scripts, narration, and scene plans without generating media. |
 
 Available models, formats, and reference options depend on the operation and your account.
-For additional production workflows, see [ChatGPT and Codex](#chatgpt-and-codex).
+Ask for the finished deliverable, such as a captioned product ad, character sheet or translated video. The assistant selects the matching Skill.
 
 ## Get Started
 
@@ -55,7 +55,20 @@ Install [PixVerse ChatGPT Plugin](https://chatgpt.com/plugins/plugin_asdk_app_6a
 for either ChatGPT or Codex, then connect your PixVerse account when prompted.
 
 Use it for multi-scene production, Canvas projects, video editing, captions, and timed assembly.
-Canvas and advanced finishing require a supported desktop environment.
+For cloud finishing, the connected PixVerse MCP server must expose the sandbox lifecycle and delivery tools. Canvas graph operations need the supported Canvas interface.
+
+## Google Antigravity
+
+Clone the complete repository and install it with the Antigravity CLI:
+
+```sh
+git clone https://github.com/PixVerseAI/agent-plugin.git
+agy plugin install ./agent-plugin
+agy plugin list
+```
+
+Open a new session and ask PixVerse to check local setup. When using remote tools,
+authorize the PixVerse MCP connection. See [Google's plugin guide](https://antigravity.google/docs/build-plugins).
 
 ## Claude Code
 
@@ -79,29 +92,14 @@ claude plugin marketplace update pixverse
 claude plugin update pixverse@pixverse
 ```
 
-## Cursor
-
-Open **Customize** and install PixVerse if it is available in your catalog.
-
-To install directly from this repository:
-
-1. Download or clone the repository.
-2. Copy its contents, including hidden files, into `~/.cursor/plugins/local/pixverse/`.
-3. Restart Cursor or run **Developer: Reload Window**.
-4. Open **Customize** and check that the PixVerse Skills and MCP connection are available.
-
-Sign in through the PixVerse MCP connection when prompted. For local CLI workflows,
-ask PixVerse to check local setup. Your organization must allow local plugin imports.
-See [Cursor's local installation guide](https://cursor.com/docs/plugins#test-plugins-locally).
-
-## Grok Bot
+## GrokBot
 
 In **Connect apps**, search for **PixVerse** and install the plugin with its Skills when
 available. Complete sign-in, then check that the PixVerse Skills are enabled for your Bot.
 Ask your Bot to check PixVerse setup before creating media.
 
 A PixVerse MCP connection alone does not install the Skills. Plugin availability depends
-on your catalog and organization settings. See [Grok Bot's connection guide](https://docs.x.ai/grok-bot/computer-and-apps#connect-an-app).
+on your catalog and organization settings. See [GrokBot's connection guide](https://docs.x.ai/grok-bot/computer-and-apps#connect-an-app).
 
 ## Pi
 

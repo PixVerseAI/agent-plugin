@@ -1,0 +1,30 @@
+{
+  "plugin_version": "1.7.0",
+  "pixverse_cli": {
+    "package": "pixverse",
+    "minimum_version": "1.4.25",
+    "node_requirement": ">=22.12.0",
+    "install_spec": "latest",
+    "capabilities_schema_version": "1.2.0"
+  },
+  "minimum_capabilities": {
+    "schema_version": "1.2.0",
+    "sha256": "5b845fc299488685b798cdbb385e76ffe2d4ff083bc1a8b243a387ad97312da9",
+    "command_count": 102
+  },
+  "reviewed_documents": [
+    "skills-shared/pixverse-cli-contract.md",
+    "skills-shared/pixverse-cli-models.md",
+    "skills-shared/pixverse-cli-cheatsheet.md",
+    "skills-shared/model-routing.md",
+    "skills-internal/pixverse-agent-gateway/SKILL.md",
+    "skills-internal/pixverse-agent-setup/SKILL.md",
+    "skills/pixverse-create-video/SKILL.md",
+    "skills/pixverse-create-image/SKILL.md",
+    "skills/pixverse-create-music/SKILL.md",
+    "skills/pixverse-music-video/SKILL.md",
+    "skills/pixverse-setup/SKILL.md",
+    "skills-shared/audio-craft.md",
+    "skills-shared/mcp-cli-login.md"
+  ]
+}
