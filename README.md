@@ -59,10 +59,13 @@ For cloud finishing, the connected PixVerse MCP server must expose the sandbox l
 
 ## Google Antigravity
 
+Read [Using PixVerse in Antigravity](docs/antigravity.md) for setup, creative workflows and support.
+
 Clone the complete repository and install it with the Antigravity CLI:
 
 ```sh
 git clone https://github.com/PixVerseAI/agent-plugin.git
+agy plugin validate ./agent-plugin
 agy plugin install ./agent-plugin
 agy plugin list
 ```

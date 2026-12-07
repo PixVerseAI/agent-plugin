@@ -1,8 +1,20 @@
 {
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "pixverse",
   "version": "1.7.0",
   "description": "Create and edit videos and images with PixVerse. Explore visual ideas, refine your references, and make product photos, character designs, brand visuals and video scripts through conversation.",
   "repository": "https://github.com/PixVerseAI/agent-plugin",
+  "homepage": "https://app.pixverse.ai",
   "displayName": "PixVerse",
-  "logo": "assets/logo.png"
+  "logo": "assets/logo.png",
+  "author": {
+    "name": "PixVerse",
+    "url": "https://app.pixverse.ai",
+    "email": "support@pixverse.ai"
+  },
+  "suggestedPrompts": [
+    "Create a short video from my idea.",
+    "Create product photos from this reference image.",
+    "Trim and combine my clips with music and timed subtitles."
+  ]
 }
