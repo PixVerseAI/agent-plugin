@@ -21,6 +21,9 @@ IMAGE_FAMILIES = (
     "qwen-image",
     "nano-banana-2",
     "nano-banana-2-lite",
+    "krea-2",
+    "krea-3",
+    "nano-banana-3",
     "nano-banana-pro",
 )
 
@@ -51,6 +54,24 @@ def _image_family_config(family: str, *, final: bool) -> dict[str, str]:
             "quality": "1080p",
             "detail_level": "",
             "label": "Nano Banana 2 Lite",
+        },
+        "krea-2": {
+            "model": "krea-2",
+            "quality": "1080p",
+            "detail_level": "",
+            "label": "Krea 2",
+        },
+        "krea-3": {
+            "model": "krea-3",
+            "quality": "1080p",
+            "detail_level": "",
+            "label": "Krea 3",
+        },
+        "nano-banana-3": {
+            "model": "gemini-nano-banana-3",
+            "quality": "1080p",
+            "detail_level": "",
+            "label": "Nano Banana 3",
         },
         "nano-banana-pro": {
             "model": "gemini-3.0",
@@ -178,6 +199,9 @@ def _recommend_image(
         "qwen-image": {"720p", "1080p"},
         "nano-banana-2": {"512p", "1080p", "1440p", "2160p"},
         "nano-banana-2-lite": {"1080p"},
+        "krea-2": {"1080p"},
+        "krea-3": {"1080p", "1440p", "2160p"},
+        "nano-banana-3": {"1080p", "1440p", "2160p", "4320p"},
         "nano-banana-pro": {"1080p", "1440p", "2160p"},
     }
     issues: list[str] = []

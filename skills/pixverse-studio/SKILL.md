@@ -1,20 +1,20 @@
 ---
 name: pixverse-studio
-description: "Workflow discovery: choose a PixVerse capability or shape an underspecified brief. Concrete media, editing and Canvas tasks use their direct workflows."
+description: "Workflow discovery: choose a PixVerse capability or shape an underspecified brief. Route websites, standalone media, project edits and Canvas requests to their direct workflows."
 ---
 
 # PixVerse Studio
 
 ## Execution Surface
 
-Read `../../skills-shared/execution-surface.md` before execution. Prefer a usable managed CLI; local execution follows `../../skills-shared/cli-workflow.md`.
+Read `../../skills-shared/execution-surface.md` before execution. For media operations, prefer a usable managed CLI; local execution follows `../../skills-shared/cli-workflow.md`.
 For direct MCP operations, read `../../skills-shared/mcp-workflow.md` and follow the MCP scope below.
 Do not execute the local setup, queue, filesystem, QA or finishing instructions below on the direct MCP route.
 Script-only work needs no login or tools.
 
 ### MCP Scope
 
-Help choose among the MCP-supported scopes on installed Skills. For finished media, check the selected Skill for an available finishing environment.
+Help choose the installed workflow for the requested deliverable. Refer website builds and revisions to Web Design and standalone website images to Create Images. Check the selected workflow for the required finishing environment.
 
 List accessible workspaces or inspect the current selection. Switch only to the user's explicitly requested workspace using the freshly verified expected_current_workspace_id. This does not authorize spending or team administration.
 
@@ -43,6 +43,8 @@ For choosing or using a PixVerse Mini App, use [PixVerse Mini Apps](../pixverse-
 
 ## First Move
 
+Route by the requested deliverable. With PixVerse selected, a working website, interactive page or playable browser game goes directly to [Web Design](../pixverse-web-design/SKILL.md). Hand it the existing brief; Hallmark asks any remaining intent questions once. For review or proofreading route the current file to Web Design in read-only mode. A request to insert or replace media in a website stays with Web Design through acceptance of the updated HTML. A request for a standalone website cover or hero image goes directly to [Create Images](../pixverse-create-image/SKILL.md). For a revision, recover the existing site's version and follow Web Design's revision path. An explicit PixVerse Canvas project still uses the Canvas path below.
+
 Canvas first-confirmation fast path:
 
 1. If the user asks to create, open, continue, inspect, edit, sync, or generate in a PixVerse Canvas
@@ -70,6 +72,7 @@ Canvas first-confirmation fast path:
 
 | Requested result | Public workflow |
 |---|---|
+| Build or revise a working website | [Web Design](../pixverse-web-design/SKILL.md) |
 | Create Images | `../pixverse-create-image/SKILL.md` |
 | Create Videos | `../pixverse-create-video/SKILL.md` |
 | Music and songs | `../pixverse-create-music/SKILL.md` |

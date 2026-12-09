@@ -7,7 +7,7 @@ description: "Image generation: create or edit a still image with PixVerse, pres
 
 ## Execution Surface
 
-Read `../../skills-shared/execution-surface.md` before execution. Prefer a usable managed CLI; local execution follows `../../skills-shared/cli-workflow.md`.
+Read `../../skills-shared/execution-surface.md` before execution. For media operations, prefer a usable managed CLI; local execution follows `../../skills-shared/cli-workflow.md`.
 For cloud finishing, follow `../../skills-shared/cloud-sandbox.md` when the sandbox tools are callable. Before paid generation or allocation, verify the live routes for required processing, QA, media and sidecar delivery. Reuse media and QA steps with confirmed cloud equivalents for required desktop helpers. Do not run desktop setup, managed CLI or local queues there.
 For direct MCP operations, read `../../skills-shared/mcp-workflow.md` and follow the MCP scope below.
 Do not execute the local setup, queue, filesystem, QA or finishing instructions below on the direct MCP route.
@@ -22,6 +22,8 @@ List accessible workspaces or inspect the current selection. Switch only to the 
 Preserve the requested subject, reference roles, layout and format. Describe the visible result clearly. For still images, explicitly select `gpt-image-2.6-sunburst` at `1440p` with `high` detail; for advertising images, prefer `2160p` (4K) with the same detail. For GIFs, preserve a requested supported frame size. If no size was requested, use the selected interface’s GIF default. Preserve explicit user parameters; do not rely on tool-schema defaults. Use separate requests for independent compositions; do not introduce video tasks.
 
 For execution, read `../../skills-shared/execution-surface.md`. It selects the supported CLI or MCP branch, checks account and quality requirements, and preserves submission identity through delivery.
+
+When the requested result is a new or replaced placement in an existing PixVerse website, return the completed asset and its receipt to [Web Design](../pixverse-web-design/SKILL.md) for embedding and acceptance of the revised HTML. For a standalone asset request, complete normal media delivery.
 
 # Create Images
 

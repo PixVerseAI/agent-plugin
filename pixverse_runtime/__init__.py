@@ -1,3 +1,3 @@
 """PixVerse Runtime local workflow tooling."""
 
-__version__ = "1.7.0"
+__version__ = "1.7.1"

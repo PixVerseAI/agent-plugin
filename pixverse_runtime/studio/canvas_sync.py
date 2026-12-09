@@ -9,6 +9,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Iterator
 
+from .canvas_editor import EDITOR_CONTRACTS, MEDIA_PARAMETER_HELP, paid_editor_path
 from .state import canvas_project_binding_path, utc_now
 
 CANVAS_SYNC_STATE_FILENAME = ".canvas-sync-state.json"
@@ -284,6 +285,10 @@ CANVAS_REVIEWED_OPTION_DESCRIPTIONS = {
     }
     for command, contract in CANVAS_REVIEWED_COMMAND_CONTRACTS.items()
 }
+CANVAS_REVIEWED_COMMAND_CONTRACTS.update(EDITOR_CONTRACTS)
+CANVAS_REVIEWED_OPTION_DESCRIPTIONS.update(
+    {path: item["descriptions"] for path, item in EDITOR_CONTRACTS.items()}
+)
 CANVAS_REVIEWED_COMMAND_CHILDREN = {
     "pixverse canvas node version": frozenset({"apply"}),
     "pixverse canvas dispatch": frozenset({"rebind"}),
@@ -294,13 +299,14 @@ CANVAS_REVIEWED_COMMAND_POLICIES = {
 }
 # CLI 1.4.5 adds arrange without an edit-version precondition. Recognize its
 # exact contract and use the non-atomic mutation guard; older channels need not expose it.
-CANVAS_OPTIONAL_REVIEWED_COMMANDS = {"pixverse canvas arrange"}
+CANVAS_OPTIONAL_REVIEWED_COMMANDS = {"pixverse canvas arrange", *EDITOR_CONTRACTS}
 CANVAS_MUTATION_POLICIES = {
     command: policy
     for command, policy in CANVAS_REVIEWED_COMMAND_POLICIES.items()
-    if policy in {"patch", "edit_version", "non_atomic"}
+    if policy in {"patch", "edit_version", "non_atomic", "editor"}
 }
 CANVAS_PAID_MUTATION_COMMANDS = {
+    *(path for path in EDITOR_CONTRACTS if paid_editor_path(path)),
     "pixverse canvas graph reconcile",
     "pixverse canvas node rerun",
     "pixverse canvas dispatch",
@@ -505,6 +511,26 @@ def canvas_command_contract_issues(command: dict[str, Any]) -> list[str]:
         issues.append(f"{path}: effect {observed_effect!r} != {expected_effect!r}")
     observed_options = canvas_capability_option_declarations(command.get("options"))
     expected_options = expected["options"]
+    descriptions = CANVAS_REVIEWED_OPTION_DESCRIPTIONS[path]
+    project_alias = {"id?": "Canvas project ID (or use --project-id)"}
+    expected_args = expected.get("args")
+    project_action = (
+        path.startswith("pixverse canvas action ") and EDITOR_CONTRACTS[path]["project_scoped"]
+    )
+    if (expected_args == {"project": "required"} or project_action) and command.get(
+        "args"
+    ) == project_alias:
+        expected_args = project_alias
+        expected_options = expected_options | {"--project-id <id>"}
+        descriptions = {**descriptions, "--project-id <id>": "Canvas project ID"}
+        if path.startswith("pixverse canvas media "):
+            descriptions["--params <json>"] = MEDIA_PARAMETER_HELP[path.split()[-1]]
+    if path == "pixverse canvas tool run" and "--reference-node-ids <ids>" in observed_options:
+        expected_options = expected_options | {"--reference-node-ids <ids>"}
+        descriptions = {
+            **descriptions,
+            "--reference-node-ids <ids>": "Ordered, comma-separated additional source IDs",
+        }
     if observed_options != expected_options:
         missing = sorted(expected_options - observed_options)
         extra = sorted(observed_options - expected_options)
@@ -513,7 +539,7 @@ def canvas_command_contract_issues(command: dict[str, Any]) -> list[str]:
         if extra:
             issues.append(f"{path}: unreviewed options {', '.join(extra)}")
     observed_option_descriptions = command.get("options")
-    expected_option_descriptions = CANVAS_REVIEWED_OPTION_DESCRIPTIONS[path]
+    expected_option_descriptions = descriptions
     if isinstance(observed_option_descriptions, dict):
         for option in sorted(expected_options & observed_options):
             observed_description = observed_option_descriptions.get(option)
@@ -530,11 +556,17 @@ def canvas_command_contract_issues(command: dict[str, Any]) -> list[str]:
     if path == "pixverse canvas patch status":
         project_alias = {"id?": "Canvas project ID"}
     alias_reviewed = "--project-id <id>" in expected_options and observed_args == project_alias
-    if observed_args not in (None, [], {}) and not alias_reviewed:
+    if (
+        observed_args != expected_args
+        if path in EDITOR_CONTRACTS
+        else observed_args not in (None, [], {}) and not alias_reviewed
+    ):
         issues.append(f"{path}: positional args are not reviewed: {observed_args!r}")
     observed_destructive = command.get("destructive", False)
-    if observed_destructive is not False:
-        issues.append(f"{path}: destructive must remain false")
+    if observed_destructive is not expected.get("destructive", False):
+        issues.append(
+            f"{path}: destructive must remain {str(expected.get('destructive', False)).lower()}"
+        )
     observed_children = command.get("children")
     if observed_children is None:
         normalized_children = frozenset()

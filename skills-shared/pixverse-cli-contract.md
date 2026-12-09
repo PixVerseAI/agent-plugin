@@ -112,6 +112,8 @@ classification. Canvas bindings persist their region. For a guarded Canvas workf
 regions or add a one-off `--region` to a Canvas subcommand. A legacy binding without a region is
 treated as `global`.
 
+The guarded editor commands are optional CLI capabilities. Route tool/media previews, document edits, clipboard and scoped actions through the installed Canvas playbook.
+
 ## Canvas Project IDs And Layout
 
 CLI 1.4.13 forwards a patch's non-negative safe-integer `base_edit_version` unchanged,

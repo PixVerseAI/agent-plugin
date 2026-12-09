@@ -4,12 +4,27 @@ For team billing guidance and connected MCP membership gates, apply
 `./chat-membership.md` before any personal subscription or recharge guidance below.
 
 Apply this gate before local setup, paid work, filesystem assumptions or Canvas handoffs.
+For website execution, select the operation from the user's requested outcome: new build
+(`sandbox.finish`), revision (`website.edit_static` or `website.rebuild`), unchanged
+hosting (`website.host`) or redelivery (`website.reissue`). A clear hosting or redelivery
+request takes its independent reuse branch without a rebuild or another intent question.
+Resolve an unknown operation from the conversation, asking only if it remains ambiguous.
+Confirm direct-file support using a sample file URL in the isolated preview. Only
+`file_url_preview` verifies the launch mode of the shareable HTML. An HTTP preview
+can be used during development;
+missing evidence is a check, not an assumption of direct-file support. When hosting is
+required in the brief, verify the hosting capability and primary action before paid work.
+Unsupported required hosting needs an agreed scope change before a local-only build.
 Use actual callable tools and known host capabilities; never infer CLI availability from
 "web", "mobile", a browser user agent, an installed skill, or a tool-name substring alone.
 The same ChatGPT conversation can have a local executor, a cloud sandbox or only MCP.
 
 | Evidence | Action |
 |---|---|
+| Reviewing or proofreading the current HTML (website.audit) | Use host file read and the installed packager in read-only audit mode. Inspect the current bytes even if their digest changed. Use an isolated file-URL browser for behavioral checks, reporting unavailable cases as unverified. |
+| Returning a verified website or hosting it as delivered | Reissue the digest-matched standalone HTML. Verify source trust, target, audience and deployment authorization before optional static hosting. Convert older multi-file inputs through Web Design before handoff. |
+| Editing a verified static website directly with host file, packaging and preview tools | Edit a copy of the digest-matched HTML or its verified source. Package and preview a new standalone file. Use website.rebuild when matching editable sources require a cloud rebuild. |
+| The selected Skill explicitly requires cloud execution for the web build | Verify the path from the sandbox to the host for the actual output types and sizes, including the final standalone HTML. Verified byte-identical sources held by the host can fulfill that part of the transfer. Separately verify local packaging, isolated preview and final file handoff. Once those checks pass, use the connected PixVerse sandbox for the build. Apply the normal transport rules to each separate media-generation operation. |
 | Managed plugin CLI works on a host with supported shell/runtime | Use CLI and the selected skill's existing local contract, even if MCP is connected. |
 | Local host can run the managed wrapper but needs login or normal bootstrap/repair | Keep CLI; follow setup. Authentication, low balance, model rejection and generation failures are not transport failures. |
 | No shell/executor is available, or the host demonstrably cannot run the managed CLI/runtime | Use callable PixVerse MCP tools for supported outcomes. Do not install a desktop stack in a cloud sandbox. |

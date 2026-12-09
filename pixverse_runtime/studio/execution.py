@@ -44,10 +44,23 @@ def choose_surface(
     skill: str,
     available_tools: Iterable[str],
     catalog: dict,
-    operation: str = "image",
+    operation: str | None = None,
     planning_only: bool = False,
     in_flight: str | None = None,
     import_kind: str | None = None,
+    editable_static_site: bool = False,
+    verified_website: bool = False,
+    verified_standalone_html: bool = False,
+    server_rendered_site: bool = False,
+    website_launch_mode: str | None = None,
+    verified_editable_source: bool = False,
+    editing_verified_extraction: bool = False,
+    verified_hosting_requirements: bool = False,
+    website_hosting_required: bool = False,
+    verified_runnable_archive: bool = False,
+    authorized_website_deployment: bool = False,
+    verified_deployment_source: bool = False,
+    host_capabilities: Iterable[str] = (),
 ) -> dict[str, str]:
     """Model the documented gate using evidence supplied by the host, never guessed."""
     if cli_state not in {"usable", "recoverable", "unavailable", "unknown"}:
@@ -56,17 +69,112 @@ def choose_surface(
         if in_flight not in {"cli", "mcp"}:
             raise ValueError("invalid in-flight transport")
         return {"surface": in_flight, "action": "recover", "reason": "preserve_submission"}
+    if skill == "pixverse-delivery" and operation in {"website.edit_static", "website.rebuild"}:
+        skill = "pixverse-web-design"
     entry = next((s for s in catalog["skills"] if s["name"] == skill), {})
+    if website_launch_mode is None and server_rendered_site:
+        website_launch_mode = "server"
+    if website_launch_mode not in {None, "file", "http", "server"} or (
+        server_rendered_site and website_launch_mode != "server"
+    ):
+        raise ValueError("Choose one website launch mode: file, http or server")
     policy = entry.get("mcp")
     if planning_only or (policy and policy["operation"] == "chat"):
         return {"surface": "chat", "action": "plan", "reason": "no_media_required"}
-    if cli_state in {"usable", "recoverable"}:
+    if operation is None:
+        if entry.get("requires_cloud_build"):
+            return {"surface": "host", "action": "check", "reason": "need_website_operation"}
+        operation = "image"
+    # Callers may supply single-pass iterators; all gates share one evidence set.
+    host_capabilities = set(host_capabilities)
+    available_tools = set(available_tools)
+    website_work = skill in {"pixverse-delivery", "pixverse-web-design"} and (
+        operation.startswith("website.")
+        or (operation == "sandbox.finish" and entry.get("requires_cloud_build"))
+    )
+    if website_work and operation == "website.audit":
+        if not {"file_read", "site_packager"}.issubset(host_capabilities):
+            return {"surface": "host", "action": "check", "reason": "need_website_audit_inputs"}
+        return {"surface": "host", "action": "execute", "reason": "read_only_website_audit"}
+    if website_work and website_launch_mode is None:
+        return {"surface": "host", "action": "check", "reason": "need_website_launch_mode"}
+    if website_work and website_launch_mode != "file":
+        return {"surface": "host", "action": "check", "reason": "need_standalone_html"}
+    if website_work and website_hosting_required:
+        needed = {"hosting", "isolated_preview"}
+        if not verified_hosting_requirements or not needed.issubset(host_capabilities):
+            return {"surface": "host", "action": "check", "reason": "need_hosted_action_support"}
+    if skill in {"pixverse-delivery", "pixverse-web-design"} and operation in {
+        "website.reissue",
+        "website.host",
+    }:
+        if not verified_website:
+            return {"surface": "host", "action": "check", "reason": "need_verified_website"}
+        if not verified_standalone_html:
+            return {"surface": "host", "action": "check", "reason": "need_standalone_html"}
+        if operation == "website.host" and not authorized_website_deployment:
+            return {"surface": "host", "action": "check", "reason": "need_website_deployment_trust"}
+        if operation == "website.host" and not verified_deployment_source:
+            return {
+                "surface": "host",
+                "action": "check",
+                "reason": "need_verified_deployment_source",
+            }
+        if operation == "website.host" and not verified_hosting_requirements:
+            return {"surface": "host", "action": "check", "reason": "need_hosted_action_support"}
+        # A verified, accessible link to the matching package also satisfies file handoff.
+        needed = {"file_handoff"}
+        if operation == "website.host":
+            needed.update({"hosting", "isolated_preview"})
+        if not needed.issubset(host_capabilities):
+            return {
+                "surface": "host",
+                "action": "check",
+                "reason": "need_website_handoff_capabilities",
+            }
+        return {"surface": "host", "action": "execute", "reason": "reuse_verified_website"}
+    if operation in {"website.edit_static", "website.rebuild"} and entry.get(
+        "requires_cloud_build"
+    ):
+        if not verified_website:
+            return {"surface": "host", "action": "check", "reason": "need_verified_website"}
+        if operation == "website.rebuild":
+            if not verified_editable_source:
+                return {
+                    "surface": "host",
+                    "action": "check",
+                    "reason": "need_verified_parent_source",
+                }
+            # A source rebuild needs cloud finishing after verifying its parent.
+            operation = "sandbox.finish"
+        else:
+            if not editable_static_site:
+                return {"surface": "host", "action": "check", "reason": "need_editable_static_site"}
+            if not (editing_verified_extraction or verified_editable_source):
+                return {"surface": "host", "action": "check", "reason": "need_verified_edit_input"}
+            if not {
+                "file_edit",
+                "site_packager",
+                "file_handoff",
+                "isolated_preview",
+                "file_url_preview",
+            }.issubset(host_capabilities):
+                return {
+                    "surface": "host",
+                    "action": "check",
+                    "reason": "need_static_edit_capabilities",
+                }
+            return {"surface": "host", "action": "execute", "reason": "verified_static_site"}
+    if entry.get("requires_cloud_build") and operation != "sandbox.finish":
+        return {"surface": "chat", "action": "check", "reason": "select_website_or_media_workflow"}
+    cloud_build = operation == "sandbox.finish" and entry.get("requires_cloud_build")
+    if not cloud_build and cli_state in {"usable", "recoverable"}:
         return {
             "surface": "cli",
             "action": "execute" if cli_state == "usable" else "repair",
             "reason": "cli_first",
         }
-    if cli_state == "unknown":
+    if not cloud_build and cli_state == "unknown":
         return {"surface": "undetermined", "action": "check", "reason": "need_structural_evidence"}
     import_tools = set()
     if import_kind is not None:
@@ -79,6 +187,19 @@ def choose_surface(
     if operation == "sandbox.finish" and entry.get("sandbox_finishing"):
         required = {"account", "sandbox_exec", "sandbox_upload", "sandbox_close"} | import_tools
         if required.issubset(available_tools):
+            needed = {
+                "cloud_output_transfer",
+                "site_packager",
+                "file_handoff",
+                "isolated_preview",
+                "file_url_preview",
+            }
+            if cloud_build and not needed.issubset(host_capabilities):
+                return {
+                    "surface": "host",
+                    "action": "check",
+                    "reason": "need_website_delivery_capabilities",
+                }
             return {"surface": "mcp", "action": "execute", "reason": "sandbox_finishing"}
         return {"surface": "mcp", "action": "connect", "reason": "missing_callable_tools"}
     if policy is None:

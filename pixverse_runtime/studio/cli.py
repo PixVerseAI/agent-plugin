@@ -16,10 +16,11 @@ import uuid
 import webbrowser
 from pathlib import Path
 from typing import Any
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 from . import __version__
 from .billing import billing_snapshot, insufficient_balance_blocker, quote_queue
+from .canvas_editor import EDITOR_CONTRACTS, paid_editor_path
 from .canvas_sync import (
     CANVAS_APPROVAL_CONTENT_SCHEMA_VERSION,
     CANVAS_PAID_MUTATION_COMMANDS,
@@ -44,7 +45,11 @@ from .canvas_sync import (
     verify_canvas_patch_semantics,
     write_canvas_sync_state,
 )
-from .capabilities import canvas_wrapper_contract_issues, load_create_capabilities
+from .capabilities import (
+    canvas_wrapper_contract_issues,
+    load_cli_capabilities,
+    load_create_capabilities,
+)
 from .cli_local import build_local_parsers, dispatch_local
 from .compatibility import (
     PIXVERSE_CLI_INSTALL_SPEC,
@@ -125,6 +130,7 @@ from .state import (
     list_projects,
     load_canvas_project_id,
     load_canvas_project_region,
+    local_data_home,
     normalize_project_slug,
     project_dir,
     project_handoff,
@@ -1634,12 +1640,21 @@ def _canvas_paid_preflight(args: argparse.Namespace) -> int:
             json_output=json_output,
         )
 
-    payload = {
+    payload = _canvas_paid_plan_payload(preflight, confirmation_plan, plan_path)
+    if args.format == "markdown":
+        print(_render_canvas_paid_preflight_markdown(payload))
+    else:
+        print(json.dumps(payload, indent=2, ensure_ascii=False))
+    return 0
+
+
+def _canvas_paid_plan_payload(preflight: dict, confirmation_plan: dict, plan_path: Path) -> dict:
+    return {
         "schema_version": CANVAS_PAID_CONFIRMATION_PLAN_SCHEMA_VERSION,
         "success": True,
         "remote_effect": "read_only",
         "generation_started": False,
-        "region": region,
+        "region": preflight["region"],
         "confirmation_required": preflight["confirmation_required"],
         "confirmation_policy": preflight["confirmation_policy"],
         "confirmation_plan_id": confirmation_plan["confirmation_plan_id"],
@@ -1649,11 +1664,6 @@ def _canvas_paid_preflight(args: argparse.Namespace) -> int:
         "preflight": preflight,
         "confirmation_command": confirmation_plan["confirmation_command"],
     }
-    if args.format == "markdown":
-        print(_render_canvas_paid_preflight_markdown(payload))
-    else:
-        print(json.dumps(payload, indent=2, ensure_ascii=False))
-    return 0
 
 
 def _canvas_paid_mutation_args(
@@ -3863,7 +3873,9 @@ def _pixverse_passthrough(args: list[str]) -> int:
         except ValueError as exc:
             return _emit_canvas_guard_error(
                 {
-                    "error": "canvas_project_id_invalid",
+                    "error": "canvas_editor_arguments_invalid"
+                    if canvas_command_path(policy_args) in EDITOR_CONTRACTS
+                    else "canvas_project_id_invalid",
                     "message": str(exc),
                     "mutation_executed": False,
                     "generation_started": False,
@@ -3913,6 +3925,36 @@ def _pixverse_passthrough(args: list[str]) -> int:
             json_output=_requests_json_output(original_args),
         )
     args = policy_args
+    editor_path = canvas_command_path(args)
+    if editor_path in EDITOR_CONTRACTS:
+        if not any(
+            isinstance(c, dict) and c.get("cmd") == editor_path and c.get("run") is True
+            for c in load_cli_capabilities().get("commands", [])
+        ):
+            return _emit_canvas_guard_error(
+                {
+                    "error": "canvas_editor_command_unavailable",
+                    "command": editor_path,
+                    "mutation_executed": False,
+                },
+                json_output=_requests_json_output(args),
+            )
+        if not EDITOR_CONTRACTS[editor_path]["project_scoped"]:
+            if (
+                EDITOR_CONTRACTS[editor_path]["effect"]
+                and CANVAS_NON_ATOMIC_OPT_IN_FLAG not in args
+            ):
+                return _emit_canvas_guard_error(
+                    {
+                        "error": "canvas_atomic_guard_unavailable",
+                        "opt_in_flag": CANVAS_NON_ATOMIC_OPT_IN_FLAG,
+                        "mutation_executed": False,
+                    },
+                    json_output=_requests_json_output(args),
+                )
+            return run_passthrough(
+                ["pixverse", *(a for a in args if a != CANVAS_NON_ATOMIC_OPT_IN_FLAG)]
+            )
     if guarded_canvas_command and _is_canvas_project_create(args):
         return _run_canvas_project_create(args)
 
@@ -4045,7 +4087,16 @@ def _pixverse_passthrough(args: list[str]) -> int:
                         binding_path=binding_path,
                         state_path=state_path,
                     )
-                return run_passthrough(["pixverse", *args])
+                native, input_text = _canvas_editor_input(args)
+                if input_text is None:
+                    return run_passthrough(["pixverse", *native])
+                result = run_captured(
+                    ["pixverse", *native],
+                    input_text=input_text,
+                    timeout=CANVAS_READ_TIMEOUT_SECONDS,
+                )
+                _relay_command_result(result)
+                return result.returncode
         except CanvasSyncLockError as exc:
             return _emit_canvas_guard_error(
                 {
@@ -4210,6 +4261,10 @@ def _is_explicit_pixverse_help_request(
 
     if not policy_args:
         return any(arg in HELP_FLAGS for arg in original_args)
+    if policy_args[:2] == ["canvas", "help"]:
+        return True
+    if canvas_command_path(policy_args) in EDITOR_CONTRACTS:
+        return policy_args[3:] in (["--help"], ["-h"], ["--help", "--json"], ["-h", "--json"])
     if len(policy_args) >= 2 and policy_args[1] == "help":
         return True
     if policy_args[:1] == ["create"] and len(policy_args) >= 2:
@@ -4256,12 +4311,495 @@ def _is_canvas_project_create(args: list[str]) -> bool:
 
 
 def _is_canvas_project_scoped_command(args: list[str]) -> bool:
+    if canvas_command_path(args) in EDITOR_CONTRACTS:
+        return EDITOR_CONTRACTS[canvas_command_path(args)]["project_scoped"]
     return any(tuple(args[: len(prefix)]) == prefix for prefix in CANVAS_PROJECT_SCOPED_COMMANDS)
+
+
+class _FrozenEditorInput(str):
+    """Serializable approval path with the canonical bytes captured for this invocation."""
+
+    def __new__(cls, path: str, content: str):
+        value = super().__new__(cls, path)
+        value.content = content
+        return value
+
+
+def _editor_json_input(raw: str) -> dict:
+    if isinstance(raw, _FrozenEditorInput):
+        return json.loads(raw.content)
+    if raw == "-":
+        raw = sys.stdin.read()
+    elif not raw.lstrip().startswith("{"):
+        try:
+            raw = Path(raw).read_text(encoding="utf-8")
+        except OSError as exc:
+            raise ValueError(f"Cannot read Canvas JSON: {exc}") from exc
+    value = json.loads(raw)
+    if not isinstance(value, dict):
+        raise ValueError("Canvas JSON must be an object.")
+    return value
+
+
+def _freeze_editor_json(value: dict) -> str:
+    raw = json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    encoded = raw.encode("utf-8")
+    if len(encoded) < 32768:
+        return raw
+    # The immutable plan binds the digest in this path. Re-normalizing a
+    # modified file produces a different argument and invalidates approval.
+    directory = local_data_home() / "canvas-inputs"
+    target = directory / (hashlib.sha256(encoded).hexdigest() + ".json")
+    tmp = None
+    try:
+        directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+        with tempfile.NamedTemporaryFile(dir=directory, delete=False) as handle:
+            tmp = Path(handle.name)
+            handle.write(encoded)
+        os.replace(tmp, target)
+    except OSError as exc:
+        raise ValueError(f"Cannot store Canvas JSON: {exc}") from exc
+    finally:
+        if tmp is not None:
+            tmp.unlink(missing_ok=True)
+    return _FrozenEditorInput(str(target.resolve()), raw)
+
+
+def _normalize_canvas_editor(args: list[str], path: str) -> list[str]:
+    contract = EDITOR_CONTRACTS[path]
+    family = args[1]
+    # Parse option arity before looking for approval flags. Commander also accepts
+    # flag-shaped values, which would be ambiguous in a replayable paid command.
+    declarations = {opt.split()[0]: " <" in opt for opt in contract["options"]}
+    if path == "pixverse canvas tool run":
+        declarations["--reference-node-ids"] = True
+    declarations.update(
+        {
+            "--project-id": True,
+            "--trace-id": True,
+            "--workspace-id": True,
+            "--region": True,
+            CANVAS_PAID_CONFIRMATION_PLAN_FLAG: True,
+            CANVAS_NON_ATOMIC_OPT_IN_FLAG: False,
+            CANVAS_PAID_CONFIRMATION_FLAG: False,
+            CANVAS_PAID_PREFERENCE_FLAG: False,
+            BASIC_FALLBACK_FLAG: False,
+            "-p": False,
+        }
+    )
+    options = {}
+    positional = []
+    tail = iter(args[3:])
+    for token in tail:
+        if not token.startswith("-"):
+            positional.append(token)
+            continue
+        name, sep, value = token.partition("=")
+        if name not in declarations or name in options:
+            raise ValueError(f"Unknown or repeated Canvas editor option: {name}")
+        if declarations[name]:
+            if not sep:
+                value = next(tail, "")
+            if not value or (
+                value.startswith("-") and not (value == "-" and name in {"--params", "--document"})
+            ):
+                raise ValueError(f"Missing value for {name}")
+        elif sep:
+            raise ValueError(f"{name} takes no value")
+        options[name] = value
+    tool = []
+    if family == "tool":
+        if not positional:
+            raise ValueError("Supply the advertised Canvas tool name.")
+        tool.append(positional.pop(0))
+    if len(positional) > 1 or (not contract["project_scoped"] and positional):
+        raise ValueError("Unexpected Canvas editor positional arguments.")
+    projects = [v for v in [*positional, options.pop("--project-id", "")] if v]
+    for field in ("--params", "--document"):
+        if field not in options:
+            continue
+        data = _editor_json_input(options[field])
+        if field == "--params" and family == "action" and "project_id" in data:
+            project_id = data.pop("project_id")
+            if (
+                type(project_id) not in (str, int)
+                or not str(project_id).strip()
+                or str(project_id).startswith("-")
+            ):
+                raise ValueError("Invalid Canvas project_id in action parameters.")
+            projects.append(str(project_id))
+        options[field] = _freeze_editor_json(data)
+    if len(set(projects)) > 1 or (projects and not contract["project_scoped"]):
+        raise ValueError("Conflicting or unexpected Canvas project selection.")
+    if family == "action" and args[2] in {"agent.message", "agent.respond"}:
+        raise ValueError(
+            "An open-ended agent message has no bounded generation targets. Use the selected tool or media operation."
+        )
+    if family in {"tool", "media"} and "--dry-run" not in options:
+        key = "--expected-patch-key" if family == "tool" else "--expected-key"
+        if key not in options:
+            raise ValueError(f"Preview with --dry-run, then supply {key} from that preview.")
+    normalized = [*args[:3], *tool]
+    if projects:
+        options["--project-id"] = projects[0]
+    for key in sorted(options):
+        normalized.append(key)
+        if declarations[key]:
+            normalized.append(options[key])
+    return normalized
+
+
+def _canvas_native_editor_args(args: list[str]) -> list[str]:
+    path = canvas_command_path(args)
+    if path not in EDITOR_CONTRACTS or args[1] == "tool":
+        return args
+    project = _option_value(args, "--project-id")
+    native = _replace_option_value(args, "--project-id", None)
+    if not project:
+        return native
+    if args[1] == "action":
+        body = _editor_json_input(_option_value(native, "--params") or "{}")
+        body["project_id"] = project
+        return _replace_option_value(native, "--params", _freeze_editor_json(body))
+    return [*native[:3], project, *native[3:]]
+
+
+def _canvas_editor_input(
+    args: list[str], input_text: str | None = None
+) -> tuple[list[str], str | None]:
+    submission_args = _canvas_native_editor_args(args)
+    for field in ("--params", "--document"):
+        captured = _option_value(submission_args, field)
+        if isinstance(captured, _FrozenEditorInput):
+            input_text = captured.content
+            submission_args = _replace_option_value(submission_args, field, "-")
+            break
+    return submission_args, input_text
+
+
+def _canvas_raw_generation_targets(
+    name: str,
+    entries: list[dict[str, Any]],
+    snapshot: dict[str, Any],
+    capability_contracts: dict[str, dict[str, Any]] | None,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    routes = {
+        "image.batch-generate": ("image", "image_generate"),
+        "video.batch-generate": ("video", "video_generate"),
+        "3d.batch-generate": ("3d", "3d_generate"),
+        "storyboard-table.batch-generate": ("storyboard_table", "storyboard_table"),
+        "video.compose": ("video_compose", "video_compose"),
+        "video.compose-to-node": ("video_compose", "video_compose"),
+    }
+    if name not in routes:
+        return [], [
+            {
+                "code": "canvas_action_preview_required",
+                "message": "Use a reviewed tool or media preview for this paid action.",
+            }
+        ]
+    content, node_type = routes[name]
+    nodes = dict(snapshot.get("nodes", {}))
+    ids = []
+    for entry in entries:
+        node_id = entry["node_id"]
+        node = nodes.get(node_id)
+        data = node.get("data") if isinstance(node, dict) else None
+        if not isinstance(data, dict) or data.get("content_type") != content or node_id in ids:
+            return [], [{"code": "canvas_action_target_invalid", "node_id": node_id}]
+        params = {k: v for k, v in entry.items() if k not in {"node_id", "project_id"}}
+        model = params.get("model", "")
+        if content in {"image", "video"}:
+            count = params.get("create_count", 1)
+            valid = (
+                params.get("is_advance", False) is False
+                and type(count) is int
+                and count == 1
+                and isinstance(model, str)
+                and bool(model.strip())
+            )
+        elif content == "3d":
+            valid = _canvas_valid_raw_3d(params, nodes)
+        elif content == "storyboard_table":
+            text_contract = (capability_contracts or {}).get("text_generate", {})
+            models = _canvas_capability_graph_contract(text_contract).get("allowed_models", [])
+            valid = (
+                set(params) <= {"model", "prompt"}
+                and model in models
+                and isinstance(params.get("prompt"), str)
+                and bool(params["prompt"].strip())
+            )
+        else:
+            valid = (
+                set(params) <= {"duration", "tracks"}
+                and type(params.get("duration")) in (int, float)
+                and params["duration"] > 0
+            )
+        if not valid:
+            return [], [{"code": "canvas_action_params_invalid", "node_id": node_id}]
+        nodes[node_id] = {
+            **node,
+            "node_type": node_type,
+            "payload": params,
+            "model": model,
+            "info": {},
+            "data": {**data, "prompt": params.get("prompt"), "model": model, "params": params},
+        }
+        ids.append(node_id)
+    return _canvas_generation_targets(
+        {**snapshot, "nodes": nodes}, ids, capability_contracts=capability_contracts
+    )
+
+
+def _canvas_valid_raw_3d(params: dict[str, Any], nodes: dict[str, Any]) -> bool:
+    if set(params) - {
+        "entry",
+        "idempotency_key",
+        "input_mode",
+        "material",
+        "desk_node_id",
+        "image_path",
+        "prompt",
+    } or not all(isinstance(v, str) for v in params.values()):
+        return False
+    if not params.get("idempotency_key", "").strip() or params.get("material") not in {
+        "geometry",
+        "texture",
+        "pbr",
+    }:
+        return False
+    if params.get("entry") == "desk":
+        if _canvas_node_media_type(nodes.get(params.get("desk_node_id"), {})) != "3d_desk":
+            return False
+    elif params.get("entry") != "canvas_node":
+        return False
+    prompt = params.get("prompt", "").strip()
+    image = params.get("image_path", "")
+    if params.get("input_mode") == "text":
+        return 0 < len(prompt) <= 1024 and not image
+    if params.get("input_mode") != "image" or prompt:
+        return False
+    try:
+        url = urlsplit(image)
+        return (
+            url.scheme == "https"
+            and bool(url.hostname)
+            and url.path.lower().endswith((".png", ".jpg", ".jpeg"))
+        )
+    except ValueError:
+        return False
+
+
+def _canvas_editor_targets(
+    args: list[str],
+    pre_snapshot: dict[str, Any],
+    capability_contracts: dict[str, dict[str, Any]] | None = None,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    family, name = args[1:3]
+    params = _editor_json_input(_option_value(args, "--params") or "{}")
+    operation = args[3] if family == "tool" else name
+    model = _option_value(args, "--model") or params.get("model", "")
+    if family == "action":
+        entries = params.get("nodes") if name.endswith("batch-generate") else [params]
+        if name == "group.execute":
+            entries = params.get("node_params")
+        elif name == "video.cut":
+            entries = params.get("cuts")
+        if (
+            not isinstance(entries, list)
+            or not entries
+            or not all(
+                isinstance(entry, dict)
+                and isinstance(entry.get("node_id"), str)
+                and entry["node_id"].strip()
+                for entry in entries
+            )
+        ):
+            return [], [
+                {
+                    "code": "canvas_paid_targets_empty",
+                    "message": "Provide explicit target node IDs for every requested task.",
+                }
+            ]
+        if name == "group.execute":
+            nodes = pre_snapshot.get("nodes", {})
+            group = (
+                nodes.get(params.get("node_id"), {})
+                if isinstance(params.get("node_id"), str)
+                else {}
+            )
+            group_data = group.get("data") or {}
+            if not isinstance(group_data, dict):
+                group_data = {}
+            group_params = group_data.get("params")
+            members = group_params.get("node_ids") if isinstance(group_params, dict) else None
+            requested = {e["node_id"]: e for e in entries if isinstance(e["node_id"], str)}
+            if (
+                group_data.get("content_type") != "group"
+                or not isinstance(members, list)
+                or not all(isinstance(m, str) and m in nodes for m in members)
+                or len(members) != len(requested)
+                or len(requested) != len(entries)
+                or set(members) != set(requested)
+            ):
+                return [], [
+                    {
+                        "code": "canvas_group_members_mismatch",
+                        "message": "Group and requested members must match the synced graph.",
+                    }
+                ]
+            entries = []
+            effective_nodes = dict(nodes)
+            for member in members:
+                node = nodes[member]
+                data = node.get("data")
+                if not isinstance(data, dict):
+                    return [], [{"code": "canvas_node_data_invalid", "node_id": member}]
+                content = data.get("content_type")
+                action = node.get("action_type")
+                if action in {"upload", "reference", "video_compress"} or content in {
+                    "video_compose",
+                    "storyboard_table",
+                }:
+                    continue
+                if action != "generate" or content not in {"image", "video", "audio", "text"}:
+                    return [], [{"code": "canvas_group_member_unsupported", "node_id": member}]
+                stored_params = data.get("params", {})
+                if not isinstance(stored_params, dict):
+                    return [], [{"code": "canvas_node_params_invalid", "node_id": member}]
+                entry = requested[member]
+                params = dict(stored_params)
+                references = entry.get("reference_nodes", [])
+                if not isinstance(references, list) or not all(
+                    isinstance(ref, dict)
+                    and isinstance(ref.get("node_id"), str)
+                    and ref["node_id"] in nodes
+                    for ref in references
+                ):
+                    return [], [{"code": "canvas_group_reference_invalid", "node_id": member}]
+                dependencies = _canvas_declared_dependency_ids(member, node, graph=pre_snapshot)
+                dependencies = list(
+                    dict.fromkeys([*dependencies, *(ref["node_id"] for ref in references)])
+                )
+                effective_data = {**data, "params": params}
+                if not (data.get("prompt") or params.get("prompt")):
+                    texts = []
+                    inline = {
+                        ref["node_id"]: ref.get("text") for ref in references if "text" in ref
+                    }
+                    for source_id in dependencies:
+                        source_data = (nodes.get(source_id) or {}).get("data")
+                        if (
+                            isinstance(source_data, dict)
+                            and source_data.get("content_type") == "text"
+                        ):
+                            text = inline.get(source_id, source_data.get("text"))
+                            if isinstance(text, str) and text.strip():
+                                texts.append(text)
+                    if texts:
+                        effective_data["prompt"] = "\n".join(texts)
+                        params["prompt"] = effective_data["prompt"]
+                effective_nodes[member] = {
+                    **node,
+                    "depends_on": dependencies,
+                    "node_type": _canvas_node_type_name(node) or f"{content}_generate",
+                    "data": effective_data,
+                }
+                entries.append(member)
+            return _canvas_generation_targets(
+                {**pre_snapshot, "nodes": effective_nodes},
+                entries,
+                capability_contracts=capability_contracts,
+            )
+        return _canvas_raw_generation_targets(name, entries, pre_snapshot, capability_contracts)
+    else:
+        # The CLI owns multi-result expansion, source validation and the key
+        # calculation. Recheck its exact preview at approval and at execution.
+        native, input_text = _canvas_editor_input(
+            [arg for arg in args if arg != BASIC_FALLBACK_FLAG]
+        )
+        result = run_captured(
+            ["pixverse", *native, "--dry-run"],
+            input_text=input_text,
+            timeout=CANVAS_READ_TIMEOUT_SECONDS,
+        )
+        if not result.ok:
+            return [], [
+                {
+                    "code": "canvas_editor_preview_failed",
+                    "message": (result.stderr or result.stdout).strip()[:1000],
+                }
+            ]
+        try:
+            preview = json.loads(result.stdout)
+            key_field, key_option = (
+                ("idempotency_key", "--expected-patch-key")
+                if family == "tool"
+                else ("review_key", "--expected-key")
+            )
+            if (
+                not isinstance(preview, dict)
+                or preview.get(key_field) != _option_value(args, key_option)
+                or str(preview.get("project_id", "")) != _option_value(args, "--project-id")
+            ):
+                raise ValueError("The preview did not confirm the selected project and review key.")
+            if family == "tool" and preview.get("valid") is not True:
+                raise ValueError("The tool patch is invalid.")
+            ids = preview.get("node_ids")
+            if not isinstance(ids, list) or not all(isinstance(i, str) and i for i in ids):
+                raise ValueError("The preview did not identify the result nodes.")
+        except ValueError as exc:
+            return [], [{"code": "canvas_editor_preview_invalid", "message": str(exc)}]
+        requests = [(i, model) for i in ids]
+    targets = []
+    for node_id, route in requests:
+        node = pre_snapshot.get("nodes", {}).get(node_id, {})
+        if node and family != "action":
+            return [], [{"code": "canvas_target_exists", "node_id": node_id}]
+        data = node.get("data", {})
+        if not isinstance(data, dict) or not isinstance(data.get("params", {}), dict):
+            return [], [{"code": "canvas_node_params_invalid", "node_id": node_id}]
+        kind = _canvas_media_kind(str(data.get("content_type") or ""), operation)
+        operation_class = "media_generation"
+        if operation in {"video.compose", "video.compose-to-node"}:
+            operation_class = "native_compose"
+        if (family == "media" and name in {"video.crop", "video.cut"}) or (
+            family == "tool" and operation == "video_extract_frame" and not model
+        ):
+            # These dedicated endpoints accept geometry or time ranges only.
+            operation_class = "native_edit"
+        if not route:
+            route = data.get("model") or (data.get("params") or {}).get("model", "")
+        targets.append(
+            {
+                "node_id": node_id,
+                "node_type": operation,
+                "kind": kind,
+                "content_type": kind,
+                "model": route,
+                "operation_class": operation_class,
+                "model_applicable": operation_class == "media_generation",
+                "route_display": operation if operation_class != "media_generation" else route,
+                "render_intent": _canvas_render_intent(node, status=_canvas_node_status(node)),
+                "task_ids": sorted(_canvas_task_ids(node)),
+                "history_ids": sorted(_canvas_history_ids(node)),
+            }
+        )
+    if not targets or len({t["node_id"] for t in targets}) != len(targets):
+        return [], [
+            {
+                "code": "canvas_paid_targets_empty",
+                "message": "Each result needs a distinct node ID.",
+            }
+        ]
+    return targets, []
 
 
 def _normalize_canvas_project_argument(args: list[str]) -> list[str]:
     """Resolve the 1.4.5 positional alias before binding and paid-plan checks."""
     path = canvas_command_path(args)
+    if path in EDITOR_CONTRACTS:
+        return _normalize_canvas_editor(args, path)
     contract = CANVAS_REVIEWED_COMMAND_CONTRACTS.get(path, {})
     options = contract.get("options", ())
     if "--project-id <id>" not in options:
@@ -4325,6 +4863,15 @@ def _inject_canvas_project_binding(
         )
         return args, 2
     if not project_id:
+        if canvas_command_path(args) in EDITOR_CONTRACTS:
+            return args, _emit_canvas_guard_error(
+                {
+                    "error": "canvas_project_binding_required",
+                    "message": "Select an existing project with --project-id.",
+                    "mutation_executed": False,
+                },
+                json_output=_requests_json_output(args),
+            )
         if binding_status in {"creation_started", "creation_unresolved"}:
             print(
                 "[pixverse-agent] A previous automatic Canvas project creation is still unresolved. "
@@ -4407,6 +4954,8 @@ def _canvas_project_id_from_args(args: list[str]) -> str:
 
 
 def _canvas_mutation_kind(args: list[str]) -> str:
+    if paid_editor_path(canvas_command_path(args)) and "--dry-run" in args:
+        return ""
     return canvas_mutation_policy(args)
 
 
@@ -4680,6 +5229,8 @@ def _run_canvas_mutation_with_sync_locked(
         CANVAS_PAID_CONFIRMATION_PLAN_FLAG,
         None,
     )
+    if canvas_command_path(command_args) in EDITOR_CONTRACTS:
+        command_args = _normalize_canvas_editor(command_args, canvas_command_path(command_args))
     json_output = _requests_json_output(command_args)
     if not json_output:
         return _emit_canvas_guard_error(
@@ -4919,9 +5470,10 @@ def _run_canvas_mutation_with_sync_locked(
     if paid_context is not None:
         # Validate the caller's exact approved args first. Only the wrapper may
         # rebase their CAS version, after immutable content/account validation.
-        command_args = _replace_option_value(
-            command_args, "--edit-version", str(current_edit_version)
-        )
+        if kind == "edit_version":
+            command_args = _replace_option_value(
+                command_args, "--edit-version", str(current_edit_version)
+            )
         paid_context["timings"] = mutation_timings
         try:
             _append_canvas_paid_event(
@@ -4981,7 +5533,7 @@ def _run_canvas_mutation_with_sync_locked(
             flush=True,
         )
 
-    submission_args = command_args
+    submission_args, input_text = _canvas_editor_input(command_args, input_text)
     submission_started = time.monotonic()
     mutation_result = run_captured(
         ["pixverse", *submission_args],
@@ -5018,6 +5570,23 @@ def _run_canvas_mutation_with_sync_locked(
                 ),
             )
         return mutation_result.returncode
+
+    if canvas_command_path(command_args) == "pixverse canvas action project.delete":
+        try:
+            # The native delete endpoint returns an empty object plus optional trace metadata.
+            receipt = json.loads(mutation_result.stdout)
+            if not isinstance(receipt, dict) or set(receipt) - {"trace_id"}:
+                raise ValueError("Unrecognized project deletion receipt")
+            if load_canvas_project_id(path=binding_path) == project_id:
+                state_path.unlink(missing_ok=True)
+                binding_path.unlink(missing_ok=True)
+        except (OSError, ValueError, CanvasProjectBindingError) as exc:
+            print(
+                f"Project deletion needs verification: {exc}. Inspect the project list before retrying.",
+                file=sys.stderr,
+            )
+            return 2
+        return 0
 
     post_read_started = time.monotonic()
     post_result = _read_canvas_graph(project_id)
@@ -6459,7 +7028,7 @@ def _canvas_edit_version_from_output(output: str) -> int | None:
                 return int(edit_version)
             except (TypeError, ValueError):
                 pass
-        for key in ("data", "result"):
+        for key in ("data", "result", "receipt"):
             nested = find(value.get(key))
             if nested is not None:
                 return nested
@@ -6573,11 +7142,15 @@ def _canvas_paid_mutation_preflight(
         context["approved_edit_version"] = _integer_option(args, "--edit-version")
         context["submission_edit_version"] = pre_snapshot["edit_version"]
         context["edit_version_rebased"] = (
-            context["approved_edit_version"] != context["submission_edit_version"]
+            context["approved_edit_version"] is not None
+            and context["approved_edit_version"] != context["submission_edit_version"]
         )
         context["approval_content"] = pre_snapshot["approval_content"]
         return None, context
-    preflight["confirmation_mode"] = "legacy_mutation_preflight_with_bound_plan"
+    editor = paid_editor_path(canvas_command_path(args))
+    preflight["confirmation_mode"] = (
+        "bound_plan_required" if editor else "legacy_mutation_preflight_with_bound_plan"
+    )
     try:
         confirmation_plan = _create_canvas_paid_confirmation_plan(
             args,
@@ -6606,6 +7179,16 @@ def _canvas_paid_mutation_preflight(
             ),
             None,
         )
+    if editor:
+        plan_path = canvas_paid_confirmation_plans_path(binding_path=binding_path)
+        print(
+            json.dumps(
+                _canvas_paid_plan_payload(preflight, confirmation_plan, plan_path),
+                indent=2,
+                ensure_ascii=False,
+            )
+        )
+        return 0, None
     return (
         _emit_canvas_guard_error(
             {
@@ -6712,11 +7295,13 @@ def _canvas_paid_preflight_snapshot(
             None,
         )
     capability_contracts = _canvas_capability_contracts(capabilities)
-    targets, target_issues = _canvas_generation_targets(
-        pre_snapshot,
-        node_ids,
-        capability_contracts=capability_contracts,
-    )
+    if paid_editor_path(command_path):
+        targets, target_issues = _canvas_editor_targets(args, pre_snapshot, capability_contracts)
+        node_ids = [target["node_id"] for target in targets]
+    else:
+        targets, target_issues = _canvas_generation_targets(
+            pre_snapshot, node_ids, capability_contracts=capability_contracts
+        )
     if target_issues:
         unreadable = any(
             issue.get("code") in {"canvas_paid_target_missing", "canvas_paid_targets_empty"}
@@ -6754,8 +7339,9 @@ def _canvas_paid_preflight_snapshot(
         target for target in targets if target.get("render_intent") == "resume_existing"
     ]
     unresolved_runs: list[dict[str, Any]] = []
-    if not active_targets and any(
-        target.get("render_intent") == "first_render" for target in targets
+    if paid_editor_path(command_path) or (
+        not active_targets
+        and any(target.get("render_intent") == "first_render" for target in targets)
     ):
         try:
             unresolved_runs = _canvas_unresolved_paid_runs(
@@ -6820,7 +7406,11 @@ def _canvas_paid_preflight_snapshot(
         membership=str(account.get("membership_tier") or "unknown"),
     )
     fallback_accepted = BASIC_FALLBACK_FLAG in args
-    membership_choice_required = account.get("membership_tier") == "basic" and not fallback_accepted
+    membership_choice_required = (
+        account.get("membership_tier") == "basic"
+        and not fallback_accepted
+        and any(target.get("operation_class") != "native_edit" for target in targets)
+    )
     credits_total = account.get("credits_total")
     balance_state = (
         "has_credits"
@@ -7067,6 +7657,12 @@ def _create_canvas_paid_confirmation_plan(
     confirmation_plan_id = uuid.uuid4().hex
     confirmed_args = [
         *list(mutation_args),
+        *(
+            [CANVAS_NON_ATOMIC_OPT_IN_FLAG]
+            if paid_editor_path(canvas_command_path(mutation_args))
+            and _canvas_mutation_kind(mutation_args) == "non_atomic"
+            else []
+        ),
         (
             CANVAS_PAID_PREFERENCE_FLAG
             if preflight.get("authorization_basis") in {"stored_preference", "automatic_policy"}
@@ -9084,8 +9680,8 @@ def _canvas_entitlement_issues(
         return []
     issues: list[dict[str, str]] = []
     for target in targets:
-        if target.get("operation_class") == "native_compose":
-            # Native composition still uses the paid account/confirmation gate,
+        if target.get("operation_class") in {"native_compose", "native_edit"}:
+            # Native editing still uses the paid account/confirmation gate,
             # but it has no image/video generation model to route or compare.
             continue
         kind = str(target.get("kind") or "")

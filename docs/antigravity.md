@@ -58,7 +58,7 @@ When the local CLI works, the plugin prefers it for production. A sign-in, credi
 
 ## Choose a Skill by what you want to make
 
-The plugin includes 40 Skills. Open **PixVerse → Skills** to see their commands. For example, `/pixverse-product-stills` turns reference photos into a coordinated set of product shots. Choose a workflow below, then check the environment guidance above for its execution requirements.
+The plugin includes 41 Skills. Open **PixVerse → Skills** to see their commands. For example, `/pixverse-product-stills` turns reference photos into a coordinated set of product shots. Choose a workflow below, then check the environment guidance above for its execution requirements.
 
 ### Images and visual identity
 

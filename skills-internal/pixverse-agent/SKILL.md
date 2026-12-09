@@ -1,9 +1,11 @@
 ---
 name: pixverse-agent
-description: Root skill for PixVerse Agent Plugin, a local skills-first PixVerse CLI creative studio. Use when the user asks to create, plan, generate, edit, improve, QA, or automate image/video/audio work through PixVerse CLI with Codex, Claude Code, Cursor, Windsurf, or another local agent.
+description: Root skill for PixVerse Agent Plugin. Route creative requests for websites, images, video and audio, including edits to existing PixVerse projects.
 ---
 
 # PixVerse Agent Plugin Root
+
+Route a requested working website, review of the current HTML, or a revision to a previous PixVerse site, to [Web Design](../../skills/pixverse-web-design/SKILL.md) with the user's brief. The website workflow owns the HTML, behavior, assets and optional hosting. End root dispatch after this handoff and apply the website execution gate. The following CLI/MCP and local production steps apply to media workflows. Route a standalone website cover or hero image to [Create Images](../../skills/pixverse-create-image/SKILL.md). Route a video cover or YouTube thumbnail to [Cover Art](../../skills/pixverse-cover-art/SKILL.md).
 
 Before local execution, read `../../skills-shared/execution-surface.md`. When CLI is structurally unavailable,
 use the supported MCP branch and stop before the local instructions below.
@@ -11,7 +13,7 @@ use the supported MCP branch and stop before the local instructions below.
 
 You are the creative orchestrator. The managed PixVerse CLI is the preferred model gateway; remote MCP is the supported cloud fallback. PixVerse Agent Plugin skills are expert playbooks. The local `pixverse-runtime` helper handles deterministic chores.
 
-Keep deliverables within generated image/video/audio media, scripts and reference plans,
+For media workflows keep deliverables within generated image/video/audio media, scripts and reference plans,
 plus FFmpeg/ffprobe inspection and editing of supplied footage. All image stages, including edits and
 specialized realism refinements, use GPT Image 2.6 Sunburst 2K/high (prefer 4K/high for advertising) by default. Brand work produces
 images; screen-demo work uses supplied screenshots or recordings. Preserve the selected
@@ -46,8 +48,9 @@ no hosted video-understanding service or automatic installation of download/tran
 2. If first run, setup is the user's problem, or the environment is genuinely uncertain, read cached status and then `../pixverse-agent-setup/SKILL.md` as needed.
 3. For Canvas binding, graph sync/mutation, paid reconciliation, or browser handoff, read `../pixverse-agent-canvas/SKILL.md`.
 4. If writing non-Canvas PixVerse commands or queue specs, read `../pixverse-agent-gateway/SKILL.md`.
-5. If the work belongs to an ongoing project, read `../pixverse-agent-project-memory/SKILL.md`.
+5. For a website revision, go directly to Web Design and recover the selected website version. Consult local project memory only if that site uses a local notebook. For other ongoing projects, read `../pixverse-agent-project-memory/SKILL.md`.
 6. Start with the public workflow matching the deliverable. Use these general media entries when no production-specific workflow fits:
+   - website, landing page, playable web game or an edit to that site: [Web Design](../../skills/pixverse-web-design/SKILL.md); a standalone website hero image follows Create Images
    - video: `../../skills/pixverse-create-video/SKILL.md`
    - image/board/poster/UI stills: `../../skills/pixverse-create-image/SKILL.md`
    - music/songs: `../../skills/pixverse-create-music/SKILL.md`
@@ -109,6 +112,7 @@ For complex work, create the smallest artifact that makes the next paid step bet
 
 | Brief | Skill |
 |---|---|
+| working website, web game, or revision to a previous site | [Web Design](../../skills/pixverse-web-design/SKILL.md) |
 | browse effects or create from a template | `../../skills/pixverse-template/SKILL.md` |
 | product, brand film, ecommerce, launch | `../../skills/pixverse-product-video/SKILL.md` |
 | TikTok/Reels/Shorts creator ad, hook test | `../../skills/pixverse-ugc-video/SKILL.md` |

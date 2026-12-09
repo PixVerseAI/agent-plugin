@@ -28,6 +28,7 @@ For images the catalog also includes `minimax-h3-image` and `seedream-5.5`.
 | `minimax-h3-max` | 480p, 768p, 1080p | 5–15s | contextual framing; see below |
 | `minimax-h3` | 768p, 1440p | 5–15s | T2V fixed ratios, I2V auto; mixed reference and two-frame transition |
 | `flux-3.0` | 720p, 1080p | 5–20s | video/I2V only; includes `2:1`; generated audio supported |
+| `happywan` | 480p, 720p, 1080p | 2–45s | text/image video, two-frame transition and reference (including audio-only) |
 | `wan-3.0` | 480p–1080p | 2–30s | video, reference, and two-frame transition; generated audio supported |
 | `gemini-omni-flash` | 720p | 3–10s | `16:9`, `9:16` |
 | `kling-o3-pro`, `kling-o3-standard`, `kling-3.0-pro`, `kling-3.0-standard` | model-controlled; omit `--quality` | 3–15s | `16:9`, `9:16`, `1:1` |
@@ -41,9 +42,9 @@ For images the catalog also includes `minimax-h3-image` and `seedream-5.5`.
 
 | Mode | Supported model families |
 |---|---|
-| `create video` | v6, C1, Seedance 2.0/2.5, MiniMax H3/H3 Max, FLUX 3, Wan 3.0, Gemini Omni, Kling including 4K, Grok, Veo |
-| `create reference` | v6, C1, Seedance 2.0/2.5, MiniMax H3/H3 Max, Wan 3.0, Gemini Omni, Kling 4.0 and O3 including 4K, Grok Imagine |
-| two-frame `create transition` | v6, C1, Seedance 2.0/2.5, MiniMax H3/H3 Max, Wan 3.0, Kling including 4K, Veo 3.1 |
+| `create video` | v6, C1, Seedance 2.0/2.5, MiniMax H3/H3 Max, FLUX 3, Wan 3.0, HappyWan, Gemini Omni, Kling including 4K, Grok, Veo |
+| `create reference` | v6, C1, Seedance 2.0/2.5, MiniMax H3/H3 Max, Wan 3.0, HappyWan, Gemini Omni, Kling 4.0 and O3 including 4K, Grok Imagine |
+| two-frame `create transition` | v6, C1, Seedance 2.0/2.5, MiniMax H3/H3 Max, Wan 3.0, HappyWan, Kling including 4K, Veo 3.1 |
 | 3+ ordered transition keyframes | No single CLI transition supports these. Keep every frame and ask before splitting the sequence. |
 | `create extend` | v6 or `grok-imagine` |
 | `create modify` | `v5.5` only |
@@ -62,6 +63,9 @@ defaults.
 | GPT Image 2.5 Flare / Sunburst (explicit legacy alternatives) | `gpt-image-2.5-flare`, `gpt-image-2.5-sunburst` | 1080p, 1440p, 2160p; up to 16 references |
 | GPT Image 2.6 Flare / Sunburst | `gpt-image-2.6-flare`, `gpt-image-2.6-sunburst` | 1080p, 1440p, 2160p for stills; Sunburst is the plugin default |
 | Kling Image 4.0 | `kling-image-4.0` | Inspect active capabilities for parameters |
+| Nano Banana 3 | `gemini-nano-banana-3` | 1080p, 1440p, 2160p or 4320p, up to 14 references, auto/transparent/opaque backgrounds |
+| Krea 2 | `krea-2` | 1080p, one reference, low/medium/high detail |
+| Krea 3 | `krea-3` | 1080p, 1440p or 2160p, up to 8 references, fast/high detail. Auto framing requires a reference. |
 | Nano Banana 2.1 | `gemini-nano-banana-2.1` | Inspect active capabilities for parameters |
 | GPT Image 2 | `gpt-image-2.0` | 1080p, 1440p, 2160p; supports `--detail-level low|medium|high` |
 | Nano Banana 2 | `gemini-3.1-flash` | 512p, 1080p, 1440p, 2160p |
@@ -76,8 +80,8 @@ defaults.
 
 ## Audio Models
 
-- Voice: `speech-2.8-hd`, `speech-2.8-turbo`, `eleven-multilingual-v2`, `eleven-v3`,
-  `eleven-turbo-v2.5`.
+- Voice: `speech-2.8-hd`, `speech-2.8-turbo`, `eleven-v4`, `eleven-v4-turbo`,
+  `eleven-multilingual-v2`, `eleven-v3`, `eleven-turbo-v2.5`.
 - Music: `music-3.0`, `music-2.6`, `music-v2`, `music-v1`, `lyria-3-pro-preview`.
 - Browse live account-visible catalogs with `pixverse voice models --json`,
   `pixverse voice presets --json`, and `pixverse music models --json`.

@@ -1,13 +1,13 @@
 ---
 name: pixverse-canvas
-description: "Desktop CLI required; unavailable in MCP-only sessions. PixVerse Canvas: create, open, continue or edit a visual project with connected image/video nodes, references and native composition. Use for an explicitly selected Canvas workflow."
+description: "Desktop CLI required; unavailable in MCP-only sessions. PixVerse Canvas: create, open, continue or edit a visual project with connected image/video nodes, references, graph tools, media edits, groups, toolbox content and editor documents. Use for an explicitly selected Canvas workflow."
 ---
 
 # PixVerse Canvas
 
 ## Execution Surface
 
-Read `../../skills-shared/execution-surface.md` before execution. Prefer a usable managed CLI; local execution follows `../../skills-shared/cli-workflow.md`.
+Read `../../skills-shared/execution-surface.md` before execution. For media operations, prefer a usable managed CLI; local execution follows `../../skills-shared/cli-workflow.md`.
 **Desktop required: do not activate this production skill in MCP mode.**
 Stop before setup, generation or local production. Recommend [ChatGPT desktop](https://chatgpt.com/download/) with this plugin and a supported local executor. A reduced deliverable requires explicit user acceptance and a supported Skill.
 

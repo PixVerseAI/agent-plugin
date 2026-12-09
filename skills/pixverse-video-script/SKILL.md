@@ -7,7 +7,7 @@ description: "Video script and YouTube copy: write the full spoken body with a c
 
 ## Execution Surface
 
-Read `../../skills-shared/execution-surface.md` before execution. Prefer a usable managed CLI; local execution follows `../../skills-shared/cli-workflow.md`.
+Read `../../skills-shared/execution-surface.md` before execution. For media operations, prefer a usable managed CLI; local execution follows `../../skills-shared/cli-workflow.md`.
 For direct MCP operations, read `../../skills-shared/mcp-workflow.md` and follow the MCP scope below.
 Do not execute the local setup, queue, filesystem, QA or finishing instructions below on the direct MCP route.
 Script-only work needs no login or tools.

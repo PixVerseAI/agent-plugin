@@ -28,6 +28,10 @@ Use:
 "${PIXVERSE_RUNTIME}" project scaffold <slug> storyboard-table
 ```
 
+## Website handoffs
+
+Record the current working HTML path, last accepted HTML digest, primary actions and the command to audit the working file in the private project handoff. Where the project already has developer handoff instructions, add a short pointer there for local editors to run `python3 <installed-web-design-dir>/scripts/package_site.py --audit-html <current.html> --accepted-sha256 <last-accepted-digest>` and retest affected interactions before sharing. Resolve the installed path on that host. Keep this information private. Link each child to the actual working parent digest as well as the previous accepted version. Keep the versioned HTML digest, matching editable source identity, private placement ledger, asset receipts, wireframes, final browser evidence and any Sites project, version and audience in the private project record. Preserve the previous version until acceptance. When only a shareable HTML survives, reconstruct the media ledger from its embedded bytes and record missing historical evidence as unknown.
+
 ## What Belongs In Notebook
 
 - selected creative direction
@@ -56,13 +60,13 @@ Do not store one-off choices as preferences.
 
 ## Read Before Acting
 
-For ongoing projects, recover the likely project, stage, recent assets, compact memory, and next action in one call:
+For a website follow-up, start from the matching private version record, recovery attachment or delivered HTML (including legacy ZIP inputs), including on hosts with no installed runtime. Use the notebook commands below for a website only when its project actually uses the local notebook and the runtime is available. For ongoing notebook projects, recover the likely project, stage, recent assets, compact memory and next action in one call:
 
 ```bash
 "${PIXVERSE_RUNTIME}" project resume [title-or-slug-hint] --format markdown
 ```
 
-If the user says “continue”, “same project”, “the earlier one”, or gives a fuzzy project title, use this before acting.
+For a notebook-backed media project, use this when the user says “continue”, “same project”, “the earlier one”, or gives a fuzzy title.
 
 Resume stage is latest-run aware: an older QA report or deliverable must not make a newer generation look checked or delivered, and idempotent reruns must not duplicate project asset or credit totals.
 

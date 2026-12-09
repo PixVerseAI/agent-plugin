@@ -1,0 +1,6 @@
+interface:
+  display_name: "PixVerse Web Design"
+  short_description: "Design sites with PixVerse"
+  default_prompt: "Use $pixverse-web-design and @PixVerse to help me design a website. First learn my creative intent, then build one shareable HTML file with production PixVerse media links."
+policy:
+  allow_implicit_invocation: true

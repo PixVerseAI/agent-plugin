@@ -1,13 +1,14 @@
 ---
 name: pixverse-delivery
-description: "Video delivery: recover PixVerse results, download existing assets, continue a project or package final files. Run media QA when explicitly requested."
+description: "Recover and deliver PixVerse media or website files. Reuse a verified website package to continue edits or publish a preview. Run media QA when explicitly requested."
 ---
 
 # PixVerse Delivery
 
 ## Execution Surface
 
-Read `../../skills-shared/execution-surface.md` before execution. Prefer a usable managed CLI; local execution follows `../../skills-shared/cli-workflow.md`.
+Read `../../skills-shared/execution-surface.md` before execution. For media operations, prefer a usable managed CLI; local execution follows `../../skills-shared/cli-workflow.md`.
+For redelivery or hosting of an existing verified website, use the host's file handoff or Sites tools directly. Start PixVerse preflight only when a requested build, asset recovery or generation needs it.
 For cloud finishing, follow `../../skills-shared/cloud-sandbox.md` when the sandbox tools are callable. Before paid generation or allocation, verify the live routes for required processing, QA, media and sidecar delivery. Reuse media and QA steps with confirmed cloud equivalents for required desktop helpers. Do not run desktop setup, managed CLI or local queues there.
 Cloud finishing requires the sandbox tools.
 
@@ -16,13 +17,19 @@ GPT Image 2.6 Sunburst 2K/high for images (prefer 4K/high for advertising), Seed
 and a stopped upgrade/fallback choice for Free/Basic or model-entitlement rejection.
 
 
-Use this to recover, inspect or export an existing project. Ordinary image/video generation completes directly in its creation workflow; it does not need this skill or QA. In this skill, load quality playbooks and perform inspection only when the user requests QA or a specialized workflow explicitly requires named checks. Editing requests enter `../pixverse-video-editing/SKILL.md` directly; production workflows own their final handoff.
+Use this to recover, inspect or export an existing project. Ordinary image/video generation completes directly in its creation workflow; it does not need this skill or QA. In this skill, load quality playbooks and perform inspection only when the user requests QA or a specialized workflow explicitly requires named checks. Video editing requests enter `../pixverse-video-editing/SKILL.md` directly; production workflows own their final handoff.
 
 Before any new paid generation or retry, follow `../../skills-shared/cli-workflow.md`.
 
 For an explicitly selected Canvas target, use `../pixverse-canvas/SKILL.md` as the direct entry. If its
 internal Canvas playbook is already loaded, continue under it without restarting the handoff or
 loading ordinary local-delivery playbooks merely because this entry was also selected.
+
+## Website delivery and revisions
+
+For review or proofreading of a current HTML, route to [Web Design](../pixverse-web-design/SKILL.md) in read-only mode. Reissue the verified standalone website HTML using host file tools. Match the named version and digest in the private record before handoff. For requested hosting, verify the deployment source, permissions, authorized target audience and primary action and host the same bytes. Preserve the original audience only when the user has not requested a scope change; apply and verify an explicitly authorized change instead. For edits or conversion of legacy multi-file inputs, route to [Web Design](../pixverse-web-design/SKILL.md).
+
+Finish the website request here after the verified file handoff, hosted preview or transfer to Web Design. The commands and playbooks below apply to media projects.
 
 ## Installed Command
 
@@ -53,7 +60,7 @@ fallback must return to Canvas, upload only its final result once.
 `video_compress` is currently a reserved, non-executable, non-authorable compatibility type and must
 not be constructed or dispatched.
 
-For every non-Canvas source project or ordinary queue delivery, skip Canvas capability discovery and
+For every non-Canvas media project or ordinary media queue delivery, skip Canvas capability discovery and
 retain the existing local preview, download, FFmpeg, subtitle, QA, assembly, and packaging workflow.
 An unrelated or historical Canvas binding does not change that route.
 
@@ -83,7 +90,7 @@ apply only its relevant local file checks; keep the Canvas follow/recovery contr
 
 If `local_preview_status` is not `ready`, say that generation succeeded but local delivery failed. Retry the free `pixverse asset download` path by task id; do not regenerate and do not fall back to a remote URL for Codex display.
 
-When continuing an existing project, read memory before acting:
+When continuing an existing media project, read memory before acting:
 
 ```bash
 "${PIXVERSE_RUNTIME}" project resume [title-or-slug-hint] --format markdown

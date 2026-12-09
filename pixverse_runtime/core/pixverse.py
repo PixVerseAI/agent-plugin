@@ -312,6 +312,7 @@ def _model_parameter_contracts(
     parameters: dict[str, Any],
     output_format: str,
     quality: str,
+    has_reference_image: bool,
 ) -> dict[str, dict[str, Any]]:
     def require_object(value: Any, path: str) -> dict[str, Any]:
         if not isinstance(value, dict):
@@ -335,18 +336,20 @@ def _model_parameter_contracts(
     rules = by_model.get(model, [])
     if not isinstance(rules, list):
         raise ValueError(f"Invalid image capability: model_rules.{model} must be a list")
-    options = {"output_format": output_format, "quality": quality}
+    options = {
+        "output_format": output_format,
+        "quality": quality,
+        "has_reference_image": has_reference_image,
+    }
     for index, rule in enumerate(rules):
         path = f"model_rules.{model}[{index}]"
         rule = require_object(rule, path)
         when = require_object(rule.get("when"), f"{path}.when")
         overrides = require_object(rule.get("parameters"), f"{path}.parameters")
         for key in options.keys() & when.keys():
-            if not isinstance(when[key], str):
-                raise ValueError(f"Invalid image capability: {path}.when.{key} must be a string")
-        applies = "output_format" in when and all(
-            k in options and options[k] == v for k, v in when.items()
-        )
+            if not isinstance(when[key], type(options[key])):
+                raise ValueError(f"Invalid image capability: {path}.when.{key} has an invalid type")
+        applies = bool(when) and all(k in options and options[k] == v for k, v in when.items())
         for name, value in overrides.items():
             override = require_object(value, f"{path}.parameters.{name}")
             if applies:
@@ -425,6 +428,7 @@ def _validate_create_capability_argv(
         parameters,
         output_format,
         _argv_option_value(argv, "--quality", "-q"),
+        _argv_has_option(argv, "--image") or _argv_has_option(argv, "--images"),
     )
     for name, contract in contracts.items():
         parameter = parameters.get(name) or shared.get(name)

@@ -22,7 +22,7 @@ Install for your assistant: [ChatGPT and Codex](#chatgpt-and-codex) ·
 
 ## What You Can Create
 
-The plugin includes 40 Skills for creation, production, editing, Mini Apps, Canvas and delivery. The basic creation workflows include:
+The plugin includes 41 Skills for creation, production, editing, Mini Apps, Canvas and delivery. The basic creation workflows include:
 
 | Skill | What it does |
 | :--- | :--- |
@@ -32,6 +32,10 @@ The plugin includes 40 Skills for creation, production, editing, Mini Apps, Canv
 | Music Generation | Create music from a prompt using the available models and options. |
 | Templates and Effects | Browse PixVerse templates, check their required inputs, and generate images or videos. |
 | Video Scripts | Write complete scripts, narration, and scene plans without generating media. |
+
+For website design, select PixVerse and describe the site you want. The Web Design Skill
+builds in the PixVerse cloud sandbox and delivers one standalone HTML file with the generated assets embedded. It includes English copies of Hallmark, Frontend Design and Taste,
+including their scripts, references and design assets. A host with Sites can also deploy the tested site for preview.
 
 Available models, formats, and reference options depend on the operation and your account.
 Ask for the finished deliverable, such as a captioned product ad, character sheet or translated video. The assistant selects the matching Skill.
