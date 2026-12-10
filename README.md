@@ -6,7 +6,7 @@ Create and edit videos and images with PixVerse. Explore visual ideas, refine yo
 references, and make product photos, character designs, brand visuals and video scripts
 through conversation.
 
-PixVerse Agent Plugin brings creative Skills to Google Antigravity, Claude Code, GrokBot, Pi,
+Use PixVerse with Grok Build (Cursor), Google Antigravity, Claude Code, Grok Bot, Pi,
 OpenCode, Hermes Agent, and OpenClaw.
 Describe what you want to make, provide references when needed, and let your assistant
 guide the workflow from prompt to result.
@@ -17,7 +17,8 @@ guide the workflow from prompt to result.
   execution is unavailable.
 
 Install for your assistant: [ChatGPT and Codex](#chatgpt-and-codex) ·
-[Google Antigravity](#google-antigravity) · [Claude Code](#claude-code) · [GrokBot](#grokbot) ·
+[Grok Build (Cursor)](#grok-build-cursor) · [Google Antigravity](#google-antigravity) ·
+[Claude Code](#claude-code) · [Grok Bot](#grok-bot) ·
 [Pi](#pi) · [OpenCode](#opencode) · [Hermes Agent](#hermes-agent) · [OpenClaw](#openclaw).
 
 ## What You Can Create
@@ -61,6 +62,12 @@ for either ChatGPT or Codex, then connect your PixVerse account when prompted.
 Use it for multi-scene production, Canvas projects, video editing, captions, and timed assembly.
 For cloud finishing, the connected PixVerse MCP server must expose the sandbox lifecycle and delivery tools. Canvas graph operations need the supported Canvas interface.
 
+## Grok Build (Cursor)
+
+We recommend [PixVerse on the Cursor Marketplace](https://cursor.com/marketplace/cursor/pixverse).
+Add it from the listing, or enter `/add-plugin pixverse` in the editor. Sign in to PixVerse
+when prompted to use its media tools through MCP.
+
 ## Google Antigravity
 
 Read [Using PixVerse in Antigravity](docs/antigravity.md) for setup, creative workflows and support.
@@ -99,14 +106,20 @@ claude plugin marketplace update pixverse
 claude plugin update pixverse@pixverse
 ```
 
-## GrokBot
+<a id="grokbot"></a>
 
-In **Connect apps**, search for **PixVerse** and install the plugin with its Skills when
-available. Complete sign-in, then check that the PixVerse Skills are enabled for your Bot.
-Ask your Bot to check PixVerse setup before creating media.
+## Grok Bot
 
-A PixVerse MCP connection alone does not install the Skills. Plugin availability depends
-on your catalog and organization settings. See [GrokBot's connection guide](https://docs.x.ai/grok-bot/computer-and-apps#connect-an-app).
+Open **Connect apps** in the sidebar and search for **PixVerse**. If it appears, add it
+and authorize your PixVerse account. If the listing offers Skills, install the plugin with its Skills
+and check that the Skills are enabled for your Bot. In chat, type `@` to attach PixVerse
+and ask your Bot to check PixVerse setup.
+
+If your catalog has no PixVerse entry and your workspace allows custom connectors, open
+**Connect apps → Add a custom connector** on desktop. Choose **Remote HTTPS**, enter
+`https://mcp.pixverse.ai/mcp`, and authorize PixVerse. This gives your Bot access to the
+media tools. A PixVerse MCP connection alone does not install the Skills.
+See the [Grok Bot connection guide](https://docs.grok.com/grok-bot/computer-and-apps#connect-an-app).
 
 ## Pi
 

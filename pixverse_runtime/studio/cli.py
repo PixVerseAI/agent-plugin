@@ -74,6 +74,7 @@ from .internal_cli import (
 )
 from .model_defaults import PROMPT_ENHANCE_SKILL, fallback_route
 from .pixverse import (
+    QueueIdentityMismatch,
     TaskSpec,
     apply_generation_defaults,
     canonicalize_internal_asset_placeholders,
@@ -81,6 +82,7 @@ from .pixverse import (
     create_kind,
     ensure_local_asset,
     load_task_specs,
+    localize_bound_ledger_asset,
     media_type_for_kind,
     placeholder_refs,
     read_task_specs,
@@ -99,6 +101,7 @@ from .preferences import (
     set_quote_confirmation_mode,
 )
 from .project_context import (
+    ledger_asset_key,
     project_portfolio,
     project_run_totals,
     render_project_portfolio_markdown,
@@ -3736,11 +3739,52 @@ def _canvas_sync_locked(
     return 0
 
 
+_CANVAS_WEB_EDITOR_PATHS = {"pixverse canvas document export", "pixverse canvas image annotation"}
+
+
 def _pixverse_passthrough(args: list[str]) -> int:
     if args and args[0] == "--":
         args = args[1:]
     original_args = list(args)
     policy_args = _normalize_pixverse_global_options(args)
+    canvas_path = canvas_command_path(policy_args) if policy_args[:1] == ["canvas"] else ""
+    if canvas_path in _CANVAS_WEB_EDITOR_PATHS:
+        try:
+            _, options, positional = _parse_canvas_editor_options(policy_args, canvas_path)
+            if "--region" in options or "--workspace-id" in options:
+                raise ValueError(
+                    "Canvas web handoff does not support region or workspace overrides."
+                )
+            projects = [v.strip() for v in positional]
+            if "--project-id" in options:
+                projects.append(options["--project-id"].strip())
+            if (
+                len(positional) > 1
+                or len(set(projects)) > 1
+                or any(not v or v.startswith("-") for v in projects)
+            ):
+                raise ValueError("Supply one unambiguous Canvas project ID.")
+        except ValueError as exc:
+            return _emit_canvas_guard_error(
+                {
+                    "error": "canvas_editor_arguments_invalid",
+                    "message": str(exc),
+                    "mutation_executed": False,
+                },
+                json_output=_requests_json_output(original_args),
+            )
+        command = f"{runtime_command()} canvas handoff"
+        if projects:
+            command += " --project-id " + shlex.quote(projects[0])
+        return _emit_canvas_guard_error(
+            {
+                "error": "canvas_web_editor_required",
+                "message": "Open the selected project in the Canvas web editor for annotation or export.",
+                "next_steps": [command],
+                "mutation_executed": False,
+            },
+            json_output=_requests_json_output(original_args),
+        )
     if not which("pixverse"):
         print(
             json.dumps(
@@ -3867,6 +3911,21 @@ def _pixverse_passthrough(args: list[str]) -> int:
         "capabilities",
         "canvas",
     ]
+    clipboard_commands = None
+    if canvas_path.startswith("pixverse canvas clipboard ") and canvas_path in EDITOR_CONTRACTS:
+        clipboard_commands = load_cli_capabilities().get("commands", [])
+        if any(
+            isinstance(c, dict) and c.get("cmd") == "pixverse canvas document export"
+            for c in clipboard_commands
+        ):
+            return _emit_canvas_guard_error(
+                {
+                    "error": "canvas_browserless_cli_required",
+                    "message": "Update the managed CLI before running Canvas clipboard operations. This installed version requires an external browser.",
+                    "mutation_executed": False,
+                },
+                json_output=_requests_json_output(original_args),
+            )
     if guarded_canvas_command:
         try:
             policy_args = _normalize_canvas_project_argument(policy_args)
@@ -3927,9 +3986,14 @@ def _pixverse_passthrough(args: list[str]) -> int:
     args = policy_args
     editor_path = canvas_command_path(args)
     if editor_path in EDITOR_CONTRACTS:
+        commands = (
+            clipboard_commands
+            if clipboard_commands is not None
+            else load_cli_capabilities().get("commands", [])
+        )
         if not any(
             isinstance(c, dict) and c.get("cmd") == editor_path and c.get("run") is True
-            for c in load_cli_capabilities().get("commands", [])
+            for c in commands
         ):
             return _emit_canvas_guard_error(
                 {
@@ -4365,9 +4429,10 @@ def _freeze_editor_json(value: dict) -> str:
     return _FrozenEditorInput(str(target.resolve()), raw)
 
 
-def _normalize_canvas_editor(args: list[str], path: str) -> list[str]:
+def _parse_canvas_editor_options(
+    args: list[str], path: str
+) -> tuple[dict[str, bool], dict[str, str], list[str]]:
     contract = EDITOR_CONTRACTS[path]
-    family = args[1]
     # Parse option arity before looking for approval flags. Commander also accepts
     # flag-shaped values, which would be ambiguous in a replayable paid command.
     declarations = {opt.split()[0]: " <" in opt for opt in contract["options"]}
@@ -4387,6 +4452,8 @@ def _normalize_canvas_editor(args: list[str], path: str) -> list[str]:
             "-p": False,
         }
     )
+    if path in _CANVAS_WEB_EDITOR_PATHS:
+        declarations.update(dict.fromkeys(HELP_FLAGS, False))
     options = {}
     positional = []
     tail = iter(args[3:])
@@ -4407,6 +4474,13 @@ def _normalize_canvas_editor(args: list[str], path: str) -> list[str]:
         elif sep:
             raise ValueError(f"{name} takes no value")
         options[name] = value
+    return declarations, options, positional
+
+
+def _normalize_canvas_editor(args: list[str], path: str) -> list[str]:
+    contract = EDITOR_CONTRACTS[path]
+    family = args[1]
+    declarations, options, positional = _parse_canvas_editor_options(args, path)
     tool = []
     if family == "tool":
         if not positional:
@@ -11940,6 +12014,17 @@ def _remember_story_deliverable(
 def _resolve_or_download_story_clip(
     path: Path, item: dict[str, object], *, index: int, total: int
 ) -> Path | None:
+    if "identity" in item:
+        localized = localize_bound_ledger_asset(item, project_path=path, media_type="video")
+        if localized["local_path"]:
+            return Path(localized["local_path"])
+        _print_story_error(
+            "story_download_failed",
+            localized["error"],
+            asset_id=item.get("id"),
+            task_id=item.get("task_id"),
+        )
+        return None
     raw_path = str(item.get("path") or "")
     if raw_path:
         candidate = Path(raw_path).expanduser()
@@ -12743,6 +12828,13 @@ def _queue(args: argparse.Namespace) -> int:
             status_interval=args.status_interval,
             deadline_seconds=args.deadline_seconds,
         )
+    except QueueIdentityMismatch as exc:
+        print(
+            json.dumps(
+                {"error": "queue_identity_mismatch", "action": "queue run", "message": str(exc)}
+            )
+        )
+        return 2
     except ValueError as exc:
         print(
             json.dumps({"error": "invalid_queue_spec", "action": "queue run", "message": str(exc)})
@@ -12769,12 +12861,15 @@ def _queue(args: argparse.Namespace) -> int:
         "timing": timing,
     }
     if not args.dry_run:
+        defer_billing = time.monotonic() >= run_started_monotonic + args.deadline_seconds
         print(
-            "[pixverse-agent] Generation tasks finished; reconciling attributable credits and the final asset ledger.",
+            "[pixverse-agent] Queue deadline reached; returning receipts and deferring the account usage check."
+            if defer_billing
+            else "[pixverse-agent] Generation tasks finished; reconciling attributable credits and the final asset ledger.",
             file=sys.stderr,
             flush=True,
         )
-        billing = _queue_billing_summary(quote, results)
+        billing = _queue_billing_summary(quote, results, defer_snapshot=defer_billing)
         _apply_usage_credits(results, billing)
         asset_ledger = _queue_asset_ledger(results, quote)
         invoice = _queue_invoice_summary(asset_ledger, billing)
@@ -12843,7 +12938,11 @@ def _queue_reconcile(args: argparse.Namespace) -> int:
             )
         )
         return 2
-    report = reconcile_project(project_path=path, dry_run=args.dry_run)
+    try:
+        report = reconcile_project(project_path=path, dry_run=args.dry_run)
+    except ValueError as exc:
+        print(json.dumps({"error": "queue_recovery_failed", "message": str(exc)}))
+        return 2
     print(
         json.dumps(
             {
@@ -13055,6 +13154,7 @@ def _queue_append(args: argparse.Namespace) -> int:
                 "url",
                 "cover_url",
                 "local_path",
+                "identity",
                 "completed_at",
             )
             if reuse_record.get(key)
@@ -13502,7 +13602,10 @@ def _queue_output_assets(results: list[dict[str, object]]) -> list[dict[str, obj
 
 
 def _queue_billing_summary(
-    quote: dict[str, object] | None, results: list[dict[str, object]]
+    quote: dict[str, object] | None,
+    results: list[dict[str, object]],
+    *,
+    defer_snapshot: bool = False,
 ) -> dict[str, object]:
     pre_account = (
         quote.get("account")
@@ -13510,8 +13613,10 @@ def _queue_billing_summary(
         else {}
     )
     pre_credits = pre_account.get("credits_total") if isinstance(pre_account, dict) else None
-    post_snapshot = billing_snapshot(
-        usage_limit=100, include_slots=False, include_model_catalogs=False
+    post_snapshot = (
+        {}
+        if defer_snapshot
+        else billing_snapshot(usage_limit=100, include_slots=False, include_model_catalogs=False)
     )
     post_account = (
         post_snapshot.get("account") if isinstance(post_snapshot.get("account"), dict) else {}
@@ -13526,7 +13631,9 @@ def _queue_billing_summary(
         "post_credits_total": post_credits,
         "observed_credit_delta": None,
         "usage_credits_by_task_id": usage_by_task_id,
-        "source": "pixverse account info before/after queue run",
+        "source": "pre-run account quote; post-run account snapshot deferred at queue deadline"
+        if defer_snapshot
+        else "pixverse account info before/after queue run",
         "note": "Per-task credits are filled from PixVerse create/task/asset responses when exposed, then from `pixverse account usage` records keyed by task id; otherwise use observed run-level delta.",
     }
     if isinstance(pre_credits, int) and isinstance(post_credits, int):
@@ -13551,6 +13658,7 @@ def _queue_asset_ledger(
             {
                 "id": task_id,
                 "role": item.get("label") or quote_line.get("label") or task_id,
+                **({"identity": item["identity"]} if item.get("identity") is not None else {}),
                 "kind": item.get("kind") or quote_line.get("kind") or "",
                 "media_type": item.get("media_type") or quote_line.get("media_type") or "",
                 "model": quote_line.get("model") or "",
@@ -14216,40 +14324,52 @@ def _qa_project(args: argparse.Namespace) -> int:
         if not raw_local_path and legacy_path and Path(legacy_path).expanduser().is_file():
             raw_local_path = legacy_path
         local_path = Path(raw_local_path).expanduser() if raw_local_path else None
-        if local_path is None or not local_path.is_file():
+        if "identity" in item or local_path is None or not local_path.is_file():
             kind = str(item.get("kind") or "")
             media_type = str(item.get("media_type") or "")
             if not media_type and kind:
                 media_type = media_type_for_kind(kind)
-            localized = ensure_local_asset(
-                task_id=str(item.get("task_id") or ""),
-                media_type=media_type,
-                project_path=path,
-                existing_path=raw_local_path,
-                progress=True,
-                label=str(context["role"]),
+            if "identity" in item:
+                localized = localize_bound_ledger_asset(
+                    item, project_path=path, media_type=media_type
+                )
+            else:
+                localized = ensure_local_asset(
+                    task_id=str(item.get("task_id") or ""),
+                    media_type=media_type,
+                    project_path=path,
+                    existing_path=raw_local_path,
+                    progress=True,
+                    label=str(context["role"]),
+                )
+            changed = (
+                item.get("local_path") != localized["local_path"]
+                or item.get("local_preview_status") != localized["status"]
+                or item.get("local_preview_error", "") != localized["error"]
             )
             item["local_path"] = localized["local_path"]
             item["local_preview_status"] = localized["status"]
             item["local_preview_error"] = localized["error"]
             raw_local_path = localized["local_path"]
             local_path = Path(raw_local_path) if raw_local_path else None
-            append_jsonl(
-                path / "manifest.jsonl",
-                {
-                    "event": "task.localized",
-                    "at": utc_now(),
-                    "id": asset_id,
-                    "task_id": item.get("task_id") or "",
-                    "kind": kind,
-                    "media_type": media_type,
-                    "status": status,
-                    "local_path": localized["local_path"],
-                    "local_preview_status": localized["status"],
-                    "local_preview_error": localized["error"],
-                    "source": "qa project",
-                },
-            )
+            if changed:
+                append_jsonl(
+                    path / "manifest.jsonl",
+                    {
+                        "event": "task.localized",
+                        "at": utc_now(),
+                        "id": asset_id,
+                        "task_id": item.get("task_id") or "",
+                        "kind": kind,
+                        "media_type": media_type,
+                        "status": status,
+                        "local_path": localized["local_path"],
+                        "local_preview_status": localized["status"],
+                        "local_preview_error": localized["error"],
+                        **({"identity": item["identity"]} if "identity" in item else {}),
+                        "source": "qa project",
+                    },
+                )
         elif local_path is not None:
             item["local_path"] = str(local_path.resolve())
             item["local_preview_status"] = "ready"
@@ -14363,11 +14483,8 @@ def _qa_assets_for_runs(runs: list[dict[str, object]]) -> list[dict[str, object]
         for item in run_ledger:
             if not isinstance(item, dict):
                 continue
-            stable = (
-                item.get("task_id") or item.get("url") or item.get("path") or item.get("cover_url")
-            )
-            if stable:
-                key = str(stable)
+            key = ledger_asset_key(item)
+            if key:
                 if key in seen:
                     continue
                 seen.add(key)

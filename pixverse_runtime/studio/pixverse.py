@@ -6,13 +6,24 @@ import shlex
 import subprocess
 import sys
 import time
+from collections.abc import Iterator
 from concurrent.futures import Future, ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeoutError
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 from typing import Any
 
 from ..core import pixverse as creation_core
+from ..core.account import AccountIdentityUnavailable, account_identity
+from ..core.billing import billing_snapshot
+from ..core.generation_contract import (
+    CONCURRENCY_CODES,
+    PUBLIC_FAILURE_MESSAGES,
+    failure_receipt,
+    review_failure,
+    valid_media_id,
+)
 from ..core.generation_contract import (
     _parse_error_payload as _parse_error_payload,
 )
@@ -82,6 +93,9 @@ from ..core.pixverse import (
 from ..core.pixverse import (
     split_command as split_command,
 )
+from ..core.region import effective_pixverse_region
+from ..core.template import canvas_receipt_media
+from . import shell
 from .capabilities import load_create_capabilities
 from .shell import CommandResult, run_json, which
 from .state import append_jsonl, project_dir, read_jsonl, utc_now
@@ -91,6 +105,7 @@ from .template import is_canvas_template, output_media, template_detail, templat
 # but pixverse-runtime never saw a terminal status for it. Its outcome is UNKNOWN, not failed.
 # `queue reconcile` re-checks exactly these over free, read-only endpoints.
 UNRESOLVED_ERROR_CLASSES = {"deadline", "deadline_unresolved"}
+GENERIC_CREATE_ERRORS = {"generation_failed", "timeout", "unknown"}
 
 CREATE_KINDS = {
     "video",
@@ -106,7 +121,6 @@ CREATE_KINDS = {
     "template",
 }
 
-CONCURRENCY_CODES = {429, 500041, 500042, 500044}
 INSUFFICIENT_BALANCE_CODES = {500043}
 PROMPT_CODES = {400018, 400038}
 PARAM_CODES = {400017}
@@ -142,7 +156,11 @@ def reuse_record_from_manifest(manifest: Path, task_id: str) -> dict[str, Any] |
         latest = row
     if latest is None:
         return None
-    record = {field_name: str(latest.get(field_name) or "") for field_name in REUSE_FIELDS}
+    record: dict[str, Any] = {
+        field_name: str(latest.get(field_name) or "") for field_name in REUSE_FIELDS
+    }
+    if latest.get("identity") is not None:
+        record["identity"] = latest["identity"]
     record["command"] = str(latest.get("command") or "")
     record["source_task"] = task_id
     record["completed_at"] = str(latest.get("completed_at") or latest.get("at") or "")
@@ -177,6 +195,7 @@ class TaskState:
     template: dict[str, Any] = field(default_factory=dict)
     outputs: list[dict[str, Any]] = field(default_factory=list)
     incomplete_receipt: bool = False
+    identity: dict[str, Any] | None = None
 
     def record(self) -> dict[str, Any]:
         record: dict[str, Any] = {
@@ -198,6 +217,9 @@ class TaskState:
             "submitted_at": self.submitted_at,
             "completed_at": self.completed_at,
         }
+        if self.identity is not None:
+            record["identity"] = self.identity
+        record.update(_correlation_ids(self.provider_info))
         if self.template:
             record["template"] = self.template
         if self.outputs:
@@ -212,14 +234,84 @@ class TaskState:
         return record
 
 
-def _terminal_event(event: str, state: TaskState, **extra: Any) -> dict[str, Any]:
-    """Build a terminal manifest event that keeps the server's own words.
+class QueueIdentityUnavailable(ValueError):
+    """The current CLI session could not be verified."""
 
-    pixverse-runtime used to drop `status_code` and the provider payload on `task.failed`,
-    so a terminal event recorded *less* than the `task.progress` events that
-    preceded it. When v04 produced nine silent `generation_failed` results there
-    was nothing on disk to autopsy. Terminal events now carry the raw payload.
-    """
+
+class QueueIdentityMismatch(ValueError):
+    """The current CLI session cannot recover this receipt."""
+
+
+def _queue_identity(deadline: float | None = None, interval: float | None = None) -> dict[str, Any]:
+    while deadline is None or time.monotonic() < deadline:
+        try:
+            snapshot = billing_snapshot(
+                usage_limit=0,
+                include_slots=False,
+                include_model_catalogs=False,
+                deadline=deadline,
+                cli_shell=shell,
+            )
+            identity = account_identity(snapshot)
+        except (AccountIdentityUnavailable, OSError, subprocess.TimeoutExpired) as exc:
+            remaining = deadline - time.monotonic() if deadline is not None else 0
+            if remaining <= 0 or interval is None:
+                raise QueueIdentityUnavailable(
+                    "Unable to verify the current CLI identity. Recheck the original session and resume the queue."
+                ) from exc
+            time.sleep(min(max(interval, 1.0), remaining))
+        else:
+            if deadline is None or time.monotonic() < deadline:
+                return identity
+            break
+    raise QueueIdentityUnavailable(
+        "Queue deadline reached before CLI identity could be verified. Resume with the original session."
+    )
+
+
+def _receipt_identity_issue(state: TaskState, current: dict[str, Any] | None) -> str:
+    if state.identity is None:
+        if (
+            state.error_class == "submission_unknown"
+            or str(state.provider_info.get("code")) == "500054"
+        ):
+            return "receipt_identity_missing"
+        return ""
+    if current is None:
+        return "identity_unavailable"
+    return "identity_mismatch" if state.identity != current else ""
+
+
+def _check_queue_identity(
+    states: list[TaskState], deadline: float | None = None, interval: float | None = None
+) -> None:
+    current = (
+        _queue_identity(deadline, interval)
+        if any(state.identity is not None for state in states)
+        else None
+    )
+    for state in states:
+        issue = _receipt_identity_issue(state, current)
+        if issue == "receipt_identity_missing":
+            raise QueueIdentityMismatch(
+                "The original CLI identity is missing from this submission receipt. Retain its IDs for support."
+            )
+        if issue:
+            raise QueueIdentityMismatch(
+                "Restore the original CLI account, workspace and region before recovering this queue."
+            )
+
+
+def _correlation_ids(info: dict[str, Any]) -> dict[str, Any]:
+    return {
+        key: value
+        for key in ("trace_id", "request_id")
+        if (value := info.get(key)) and type(value) in (int, str) and str(value).strip()
+    }
+
+
+def _terminal_event(event: str, state: TaskState, **extra: Any) -> dict[str, Any]:
+    """Record terminal status and recovery identifiers for the agent."""
     payload: dict[str, Any] = {"event": event, "at": utc_now(), **state.record()}
     if state.provider_info:
         payload["provider_info"] = state.provider_info
@@ -233,13 +325,19 @@ def _apply_terminal(
     terminal: str,
     error_class: str,
     error_message: str,
+    *,
+    deadline: float | None = None,
 ) -> None:
     """Fold a terminal PixVerse status payload into a task state."""
     state.status = terminal
     state.error_class = error_class
     state.error_message = error_message
     state.status_code = info.get("status_code")
-    state.provider_info = dict(info)
+    correlation = {**_correlation_ids(state.provider_info), **_correlation_ids(info)}
+    state.provider_info = failure_receipt(info) if terminal == "failed" else dict(info)
+    for key in ("trace_id", "request_id"):
+        state.provider_info.pop(key, None)
+    state.provider_info.update(correlation)
     state.completed_at = utc_now()
     if terminal != "success":
         return
@@ -248,10 +346,17 @@ def _apply_terminal(
     if poll_cost is not None and state.cost_credits is None:
         state.cost_credits = poll_cost
         state.cost_source = f"task_status.{poll_source}"
+    state.path = asset_path_from_info(info)
+    _load_asset_details(state, deadline)
+
+
+def _load_asset_details(state: TaskState, deadline: float | None) -> None:
     asset_payload = asset_info(
-        state.task_id, state.media_type if state.kind == "template" else state.kind
+        state.task_id,
+        state.media_type if state.kind == "template" else state.kind,
+        deadline=deadline,
     )
-    state.path = asset_path_from_info(asset_payload)
+    state.path = asset_path_from_info(asset_payload) or state.path
     asset_cost, asset_source = extract_credit_cost(asset_payload)
     if asset_cost is not None and state.cost_credits is None:
         state.cost_credits = asset_cost
@@ -306,6 +411,7 @@ def _localized_internal_image_command(
     state: TaskState,
     states: dict[str, TaskState],
     project_path: Path,
+    deadline: float | None = None,
 ) -> tuple[str, list[dict[str, str]]] | None:
     """Localize generated image dependencies only after a provider limit error.
 
@@ -330,55 +436,16 @@ def _localized_internal_image_command(
 
     localized = state.command
     records: list[dict[str, str]] = []
-    cache_root = project_path / "assets" / "reference-fallbacks" / state.spec.id
-    cache_root.mkdir(parents=True, exist_ok=True)
     for dependency_id, upstream in replacements:
-        destination = cache_root / dependency_id
-        destination.mkdir(parents=True, exist_ok=True)
-        candidates = sorted(
-            (
-                item
-                for item in destination.iterdir()
-                if item.is_file() and item.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp"}
-            ),
-            key=lambda item: item.stat().st_mtime,
-            reverse=True,
+        localized_asset = ensure_local_asset(
+            project_path=project_path,
+            media_type="image",
+            task_id=upstream.task_id,
+            identity=upstream.identity or state.identity,
+            deadline=deadline,
         )
-        local_file = candidates[0].resolve() if candidates else None
-        if local_file is None:
-            try:
-                result, payload = run_json(
-                    [
-                        "pixverse",
-                        "asset",
-                        "download",
-                        upstream.task_id,
-                        "--type",
-                        "image",
-                        "--dest",
-                        str(destination),
-                        "--json",
-                    ],
-                    timeout=180,
-                )
-            except subprocess.TimeoutExpired:
-                return None
-            downloaded = Path(str(payload.get("file") or "")).expanduser()
-            if result.ok and downloaded.is_file():
-                local_file = downloaded.resolve()
-            else:
-                candidates = sorted(
-                    (
-                        item
-                        for item in destination.iterdir()
-                        if item.is_file()
-                        and item.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp"}
-                    ),
-                    key=lambda item: item.stat().st_mtime,
-                    reverse=True,
-                )
-                local_file = candidates[0].resolve() if candidates else None
-        if local_file is None:
+        local_file = localized_asset["local_path"]
+        if not local_file:
             return None
         token = f"{{{{{dependency_id}.path}}}}"
         localized = localized.replace(token, shlex.quote(str(local_file)))
@@ -424,11 +491,22 @@ def read_slots() -> dict[str, int]:
     return out
 
 
-def asset_info(task_id: str, kind: str) -> dict[str, Any]:
+def _read_with_deadline(
+    argv: list[str], timeout: float, deadline: float | None
+) -> tuple[CommandResult, dict[str, Any]]:
+    if deadline is not None:
+        timeout = min(timeout, deadline - time.monotonic())
+        if timeout <= 0:
+            raise subprocess.TimeoutExpired(argv, 0)
+    return run_json(argv, timeout=timeout)
+
+
+def asset_info(task_id: str, kind: str, *, deadline: float | None = None) -> dict[str, Any]:
     try:
-        result, payload = run_json(
+        result, payload = _read_with_deadline(
             ["pixverse", "asset", "info", task_id, "--type", poll_type_for_kind(kind), "--json"],
             timeout=30,
+            deadline=deadline,
         )
     except subprocess.TimeoutExpired:
         return {}
@@ -446,116 +524,58 @@ def ensure_local_asset(
     task_id: str,
     media_type: str,
     project_path: Path,
+    identity: dict[str, Any] | None = None,
     existing_path: str = "",
     progress: bool = False,
     label: str = "",
     expected_bytes: int | None = None,
+    deadline: float | None = None,
 ) -> dict[str, str]:
-    """Download a generated asset to a stable project-local preview path.
-
-    PixVerse status and asset-info payloads expose public URLs and provider media
-    paths, neither of which Codex can reliably render inline. Keep those provider
-    values for audit and queue dependencies, but always give user-facing preview
-    and project QA a real local file. A task-specific directory also makes this
-    operation idempotent when a queue is resumed or reconciled.
-    """
-    if existing_path:
-        existing = Path(existing_path).expanduser()
-        if _usable_local_file(existing):
-            return {
-                "local_path": str(existing.resolve()),
-                "status": "ready",
-                "error": "",
-            }
-
-    normalized_type = media_type if media_type in {"image", "video", "audio"} else ""
-    directory_name = {"image": "images", "video": "videos", "audio": "audio"}.get(
-        normalized_type,
-        "media",
+    return creation_core.ensure_local_asset(
+        task_id=task_id,
+        media_type=media_type,
+        project_path=project_path,
+        identity=identity,
+        existing_path=existing_path,
+        progress=progress,
+        label=label,
+        expected_bytes=expected_bytes,
+        download_with_feedback=partial(_run_json_with_download_feedback, deadline=deadline),
     )
-    safe_task_id = re.sub(r"[^A-Za-z0-9._-]+", "-", task_id).strip("-.") or "unknown-task"
-    destination = (project_path / "assets" / directory_name / safe_task_id).resolve()
 
-    cached = _latest_local_asset(destination, normalized_type)
+
+def localize_bound_ledger_asset(
+    item: dict[str, Any], *, project_path: Path, media_type: str
+) -> dict[str, str]:
+    """Use this receipt's cached file offline, or verify its CLI session before downloading."""
+    state = _state_from_manifest_row(item)
+    if (
+        not isinstance(state.identity, dict)
+        or not {"account", "workspace", "region"} <= state.identity.keys()
+    ):
+        return {
+            "local_path": "",
+            "status": "download_failed",
+            "error": "The original queue receipt has an incomplete identity.",
+        }
+    cache = creation_core.asset_cache_directory(
+        project_path, media_type, state.task_id, state.identity
+    )
+    cached = creation_core.latest_local_asset(cache, media_type)
     if cached is not None:
         return {"local_path": str(cached), "status": "ready", "error": ""}
-    if not task_id:
-        return {
-            "local_path": "",
-            "status": "task_id_missing",
-            "error": "Cannot download a generated asset without its PixVerse task id.",
-        }
-
-    destination.mkdir(parents=True, exist_ok=True)
-    argv = ["pixverse", "asset", "download", task_id]
-    if normalized_type:
-        argv.extend(["--type", normalized_type])
-    argv.extend(["--dest", str(destination), "--json"])
     try:
-        result, payload = _run_json_with_download_feedback(
-            argv,
-            timeout=5 * 60,
-            progress=progress,
-            destination=destination,
-            label=label or task_id,
-            expected_bytes=expected_bytes,
-        )
-    except subprocess.TimeoutExpired:
-        return {
-            "local_path": "",
-            "status": "download_timeout",
-            "error": "Local preview download timed out; the generated provider asset is unchanged.",
-        }
-
-    raw_file = str(payload.get("file") or "") if isinstance(payload, dict) else ""
-    candidates: list[Path] = []
-    if raw_file:
-        reported = Path(raw_file).expanduser()
-        candidates.append(reported)
-        if not reported.is_absolute():
-            candidates.append(destination / reported)
-    candidates.extend(
-        path for path in [_latest_local_asset(destination, normalized_type)] if path is not None
+        _check_queue_identity([state])
+    except (QueueIdentityUnavailable, QueueIdentityMismatch) as exc:
+        return {"local_path": "", "status": "download_failed", "error": str(exc)}
+    return ensure_local_asset(
+        project_path=project_path,
+        media_type=media_type,
+        task_id=state.task_id,
+        identity=state.identity,
+        label=str(item.get("role") or state.spec.id),
+        progress=True,
     )
-    downloaded = next((path.resolve() for path in candidates if _usable_local_file(path)), None)
-    if result.ok and downloaded is not None:
-        return {"local_path": str(downloaded), "status": "ready", "error": ""}
-    return {
-        "local_path": "",
-        "status": "download_failed",
-        "error": result.stderr
-        or result.stdout
-        or "PixVerse asset download returned no local file.",
-    }
-
-
-def _latest_local_asset(destination: Path, media_type: str = "") -> Path | None:
-    if not destination.is_dir():
-        return None
-    suffixes = {
-        "image": {".gif", ".jpeg", ".jpg", ".png", ".webp"},
-        "video": {".m4v", ".mov", ".mp4", ".webm"},
-        "audio": {".aac", ".flac", ".m4a", ".mp3", ".ogg", ".wav"},
-    }.get(media_type, set())
-    candidates = sorted(
-        (
-            path
-            for path in destination.rglob("*")
-            if not path.name.startswith(".")
-            and (not suffixes or path.suffix.lower() in suffixes)
-            and _usable_local_file(path)
-        ),
-        key=lambda path: path.stat().st_mtime,
-        reverse=True,
-    )
-    return candidates[0].resolve() if candidates else None
-
-
-def _usable_local_file(path: Path) -> bool:
-    try:
-        return path.is_file() and path.stat().st_size > 0
-    except OSError:
-        return False
 
 
 def asset_size_from_info(info: dict[str, Any]) -> int | None:
@@ -570,17 +590,41 @@ def asset_size_from_info(info: dict[str, Any]) -> int | None:
     return None
 
 
+def _defer_preview(state: TaskState) -> None:
+    state.local_path = ""
+    state.local_preview_status = "download_timeout"
+    state.local_preview_error = "Queue deadline reached. Resume to download this generated asset."
+
+
 def _localize_successful_state(
     state: TaskState,
     *,
     project_path: Path,
     progress: bool,
+    deadline: float | None = None,
 ) -> None:
     if state.status != "success":
         return
-    if state.outputs:
-        _refresh_template_outputs(state, project_path=project_path, progress=progress)
+    if deadline is not None and time.monotonic() >= deadline:
+        _defer_preview(state)
         return
+    try:
+        _check_queue_identity([state], deadline)
+    except (QueueIdentityUnavailable, QueueIdentityMismatch) as exc:
+        if deadline is not None and time.monotonic() >= deadline:
+            _defer_preview(state)
+            return
+        state.local_path = ""
+        state.local_preview_status = "download_failed"
+        state.local_preview_error = str(exc)
+        return
+    if state.outputs:
+        _refresh_template_outputs(
+            state, project_path=project_path, progress=progress, deadline=deadline
+        )
+        return
+    if not state.path and state.local_preview_status == "download_timeout":
+        _load_asset_details(state, deadline)
     _emit_progress(
         progress,
         f"{state.spec.id} generated successfully; downloading the {state.media_type} for a local Codex preview.",
@@ -590,6 +634,8 @@ def _localize_successful_state(
         media_type=state.media_type,
         project_path=project_path,
         existing_path=state.local_path,
+        identity=state.identity,
+        deadline=deadline,
         progress=progress,
         label=state.spec.label or state.spec.id,
         expected_bytes=asset_size_from_info(
@@ -635,6 +681,8 @@ def read_task_specs(path: Path) -> tuple[str, list[TaskSpec]]:
             if not isinstance(reuse_raw, dict):
                 raise ValueError(f"task {task_id} reuse must be an object")
             reuse = {key: str(reuse_raw.get(key) or "") for key in REUSE_FIELDS}
+            if reuse_raw.get("identity") is not None:
+                reuse["identity"] = reuse_raw["identity"]
             reuse["source_task"] = str(reuse_raw.get("source_task") or task_id)
             reuse["project"] = str(reuse_raw.get("project") or "")
             if not reuse["task_id"] or not (reuse["path"] or reuse["local_path"] or reuse["url"]):
@@ -692,7 +740,7 @@ def load_quote_states(path: Path) -> tuple[str, dict[str, TaskState]]:
 
 
 def _prepare_queue_states(
-    project: str, specs: list[TaskSpec], manifest: Path | None
+    project: str, specs: list[TaskSpec], manifest: Path | None, deadline: float | None = None
 ) -> tuple[dict[str, TaskState], dict[str, int]]:
     states: dict[str, TaskState] = {}
     for spec in specs:
@@ -703,10 +751,11 @@ def _prepare_queue_states(
             media_type=media_type_for_kind(kind),
             command=spec.command,
             idempotency_key=stable_key(project, spec.id, spec.command),
+            identity=(spec.reuse or {}).get("identity"),
         )
     # Receipt matching uses the original command. Current create capabilities
     # apply only to work that could actually reach a new paid submission.
-    restored = _restore_queue_states_from_manifest(states, manifest) if manifest else {}
+    restored = _restore_queue_states_from_manifest(states, manifest, deadline) if manifest else {}
     for state in states.values():
         if state.status == "pending" and not state.spec.reuse:
             try:
@@ -716,8 +765,137 @@ def _prepare_queue_states(
     return states, restored
 
 
+def _normalized_queue_events(rows: list[dict[str, Any]]) -> Iterator[dict[str, Any]]:
+    """Interpret historical creation errors on read. Keep the original journal intact."""
+    for row in rows:
+        # Submission failures recorded the business code in status_code and
+        # left submitted_at empty. Polling records the matched task's status
+        # code instead. A completed status check must never be reopened.
+        if row.get("event") != "task.failed" or row.get("submitted_at") or row.get("reconciled"):
+            yield row
+            continue
+        provider = row.get("provider_info")
+        provider = provider if isinstance(provider, dict) else {}
+        status_code = row.get("status_code")
+        ambiguous_code = (
+            str(status_code if status_code is not None else provider.get("code")) == "500054"
+        )
+        task_id = row.get("task_id")
+        if (valid_media_id(task_id) and str(status_code) != "500054") or review_failure(provider):
+            yield row
+            continue
+        safe = failure_receipt(provider)
+        # Older journals could promote a generic error ID above a typed media ID.
+        identifiers = {**safe, "task_id": task_id} if valid_media_id(task_id) else safe
+        task_id = extract_task_id(identifiers, str(row.get("kind") or "")) or safe.get("asset_id")
+        if not ambiguous_code and not (
+            task_id
+            and row.get("error_class") in GENERIC_CREATE_ERRORS
+            and status_code == provider.get("code")
+        ):
+            yield row
+            continue
+        yield {
+            **row,
+            "event": "task.unresolved",
+            "status": "unresolved",
+            "error_class": "submission_unknown",
+            "error_message": PUBLIC_FAILURE_MESSAGES["submission_unknown"],
+            "task_id": str(task_id or ""),
+            "identity": row.get("identity"),
+            "provider_info": {**safe, "code": 500054} if ambiguous_code else safe,
+        }
+
+
+def _queue_replay_rows(
+    states: dict[str, TaskState], manifest: Path, deadline: float | None
+) -> Iterator[tuple[TaskState, dict[str, Any]]]:
+    """Select one session's receipts per unchanged command before merging any fields."""
+    matched = []
+    scopes: dict[str, set[str]] = {}
+    for row in _normalized_queue_events(read_jsonl(manifest)):
+        state = states.get(str(row.get("id") or ""))
+        event = row.get("event")
+        if state is None or event not in {
+            "task.intent",
+            "task.not_accepted",
+            "task.submitted",
+            "task.outputs",
+            "task.unresolved",
+            "task.failed",
+            "task.success",
+            "task.localized",
+        }:
+            continue
+        identity = row.get("identity")
+        reuse = state.spec.reuse
+        if (
+            reuse
+            and reuse.get("identity") is not None
+            and (identity != reuse["identity"] or str(row.get("task_id") or "") != reuse["task_id"])
+        ):
+            continue
+        command = str(row.get("command") or "").strip()
+        if row.get("event") == "task.localized" and not command:
+            # QA can add a local path without repeating the generation command.
+            matched.append((state, row))
+        elif command and canonicalize_internal_asset_placeholders(command) == state.command:
+            matched.append((state, row))
+            if row.get("event") in {
+                "task.intent",
+                "task.not_accepted",
+                "task.submitted",
+                "task.outputs",
+                "task.unresolved",
+                "task.failed",
+                "task.success",
+            }:
+                scopes.setdefault(state.spec.id, set()).add(json.dumps(identity, sort_keys=True))
+
+    ambiguous = {key: values for key, values in scopes.items() if len(values) > 1}
+    current = None
+    if ambiguous:
+        try:
+            current = _queue_identity(deadline)
+        except QueueIdentityUnavailable:
+            pass
+        scope = json.dumps(current, sort_keys=True)
+        for spec_id, bindings in ambiguous.items():
+            if current is None or scope not in bindings:
+                state = states[spec_id]
+                state.status = "unresolved"
+                state.error_class = "receipt_identity_ambiguous"
+                state.error_message = (
+                    "Multiple sessions have receipts for this command. Restore an original CLI "
+                    "account, workspace and region, then run queue reconcile for this project."
+                )
+    for state, row in matched:
+        if state.spec.id in ambiguous and (current is None or row.get("identity") != current):
+            continue
+        yield state, row
+
+
+def _localized_fields(row: dict[str, Any]) -> dict[str, Any]:
+    values: dict[str, Any] = {
+        key: str(row[key] or "")
+        for key in ("local_path", "local_preview_status", "local_preview_error")
+        if key in row
+    }
+    if row.get("path"):
+        values["path"] = str(row["path"])
+    if isinstance(row.get("cost_credits"), int):
+        values.update(
+            cost_credits=row["cost_credits"], cost_source=str(row.get("cost_source") or "manifest")
+        )
+    return values
+
+
+def _output_key(row: dict[str, Any]) -> tuple[str, str]:
+    return str(row.get("task_id") or ""), str(row.get("media_type") or row.get("kind") or "")
+
+
 def _restore_queue_states_from_manifest(
-    states: dict[str, TaskState], manifest: Path
+    states: dict[str, TaskState], manifest: Path, deadline: float | None = None
 ) -> dict[str, int]:
     """Resume an unchanged queue without recreating completed audio or media.
 
@@ -728,42 +906,46 @@ def _restore_queue_states_from_manifest(
     append-only manifest before considering any new submission.
     """
     counts = {"success": 0, "running": 0, "unresolved": 0, "failed": 0}
-    restored_ids: set[str] = set()
-    for row in read_jsonl(manifest):
+    for state, row in _queue_replay_rows(states, manifest, deadline):
         event = str(row.get("event") or "")
-        spec_id = str(row.get("id") or "")
-        state = states.get(spec_id)
-        if state is None or not event.startswith("task."):
-            continue
         row_command = str(row.get("command") or "").strip()
-        canonical_row_command = canonicalize_internal_asset_placeholders(row_command)
-        command_matches = bool(row_command) and canonical_row_command == state.command
-        exact_command_matches = bool(row_command) and row_command == state.command
-
         if (
             event == "task.localized"
             and state.status == "success"
             and str(row.get("task_id") or "") == state.task_id
+            and row.get("identity") == state.identity
         ):
-            state.local_path = str(row.get("local_path") or state.local_path)
-            state.local_preview_status = str(
-                row.get("local_preview_status") or state.local_preview_status
-            )
-            state.local_preview_error = str(
-                row.get("local_preview_error") or state.local_preview_error
-            )
+            for key, value in _localized_fields(row).items():
+                setattr(state, key, value)
+            if state.outputs and isinstance(row.get("outputs"), list):
+                localized = {
+                    _output_key(child): child for child in row["outputs"] if isinstance(child, dict)
+                }
+                for child in state.outputs:
+                    child.update(_localized_fields(localized.get(_output_key(child), {})))
             continue
-        if not command_matches:
+        if event == "task.localized" or (state.status == "success" and event != "task.success"):
             continue
 
+        if "identity" in row:
+            state.identity = row["identity"]
+        for key in ("trace_id", "request_id"):
+            value = row.get(key) or (row.get("provider_info") or {}).get(key)
+            if value:
+                state.provider_info[key] = value
         if state.kind == "template":
             state.media_type = str(row.get("media_type") or state.media_type)
             state.template = row.get("template") or state.template
             state.outputs = row.get("outputs") or state.outputs
             state.incomplete_receipt = bool(row.get("incomplete_receipt", state.incomplete_receipt))
 
+        if str((row.get("provider_info") or {}).get("code")) == "500054":
+            state.provider_info["code"] = 500054
         if event == "task.success":
             state.status = "success"
+            state.error_class = ""
+            state.error_message = ""
+            state.provider_info.pop("code", None)
             state.task_id = str(row.get("task_id") or "")
             state.url = str(row.get("url") or "")
             state.cover_url = str(row.get("cover_url") or "")
@@ -777,32 +959,43 @@ def _restore_queue_states_from_manifest(
             if isinstance(row.get("cost_credits"), int):
                 state.cost_credits = int(row["cost_credits"])
                 state.cost_source = str(row.get("cost_source") or "manifest")
-            restored_ids.add(spec_id)
             continue
 
-        if state.status == "success":
-            continue
         task_id = str(row.get("task_id") or "")
-        if event in {"task.submitted", "task.outputs"} and task_id:
+        if event == "task.intent" and not state.task_id:
+            state.status = "unresolved"
+            state.error_class = "submit_started_unknown"
+            state.error_message = "Submission started. Recover the original receipt before considering another paid attempt."
+        elif event == "task.not_accepted" and state.error_class == "submit_started_unknown":
+            state.status = "pending"
+            state.error_class = ""
+            state.error_message = ""
+        elif event in {"task.submitted", "task.outputs"} and task_id:
             state.status = "running"
+            state.error_class = ""
+            state.error_message = ""
             state.task_id = task_id
             state.submitted_at = str(row.get("submitted_at") or row.get("at") or "")
-            restored_ids.add(spec_id)
         elif event == "task.unresolved":
             state.task_id = task_id
             state.error_class = str(row.get("error_class") or "")
             state.error_message = str(row.get("error_message") or "")
-            state.status = "running" if task_id else "unresolved"
-            restored_ids.add(spec_id)
+            manual_recovery = (
+                _receipt_identity_issue(state, state.identity) == "receipt_identity_missing"
+            )
+            state.status = "running" if task_id and not manual_recovery else "unresolved"
         elif event == "task.failed":
-            if exact_command_matches:
+            # Older manifests recorded an unsubmitted dependent as terminal.
+            if not task_id and row.get("error_class") == "upstream_unresolved":
+                continue
+            if row_command == state.command:
                 # A genuine failure for the exact command is terminal.
                 state.status = "failed"
                 state.task_id = task_id
+                state.status_code = row.get("status_code")
                 state.error_class = str(row.get("error_class") or "")
                 state.error_message = str(row.get("error_message") or "")
                 state.completed_at = str(row.get("completed_at") or row.get("at") or "")
-                restored_ids.add(spec_id)
             else:
                 # Historic URL transport was canonicalized to media path. That
                 # is a materially repaired command, so do not keep an earlier
@@ -811,10 +1004,9 @@ def _restore_queue_states_from_manifest(
                 state.task_id = ""
                 state.error_class = ""
                 state.error_message = ""
-                restored_ids.discard(spec_id)
 
-    for spec_id in restored_ids:
-        status = states[spec_id].status
+    for state in states.values():
+        status = state.status
         if status in counts:
             counts[status] += 1
     return counts
@@ -828,12 +1020,13 @@ def _apply_reused_states(states: dict[str, TaskState], manifest: Path) -> list[s
         if not reuse or state.status == "success":
             continue
         state.status = "success"
+        state.identity = reuse.get("identity")
         state.task_id = str(reuse.get("task_id") or "")
         state.url = str(reuse.get("url") or "")
         state.cover_url = str(reuse.get("cover_url") or "")
         state.path = str(reuse.get("path") or "")
         local_path = str(reuse.get("local_path") or "")
-        if local_path and Path(local_path).is_file():
+        if state.identity is None and local_path and Path(local_path).is_file():
             state.local_path = local_path
             state.local_preview_status = "ready"
         state.cost_credits = 0
@@ -879,6 +1072,7 @@ def _run_json_with_download_feedback(
     destination: Path,
     label: str,
     expected_bytes: int | None = None,
+    deadline: float | None = None,
 ) -> tuple[CommandResult, dict[str, Any]]:
     """Keep local delivery responsive without spamming long downloads.
 
@@ -894,7 +1088,7 @@ def _run_json_with_download_feedback(
     with ThreadPoolExecutor(
         max_workers=1, thread_name_prefix="pixverse-runtime-download"
     ) as executor:
-        future = executor.submit(run_json, argv, timeout)
+        future = executor.submit(_read_with_deadline, argv, timeout, deadline)
         while True:
             try:
                 return future.result(timeout=feedback_interval)
@@ -1010,11 +1204,13 @@ def _refresh_template_outputs(
     *,
     project_path: Path,
     progress: bool,
+    deadline: float | None = None,
 ) -> None:
     """Poll every typed receipt without submitting, preserving partial successes."""
     children: list[TaskState] = []
     for row in state.outputs:
         child = _state_from_manifest_row(row)
+        child.identity = state.identity
         child.status = str(row.get("status") or "running")
         for name in (
             "url",
@@ -1041,7 +1237,7 @@ def _refresh_template_outputs(
         if not group:
             continue
         try:
-            result, payload = run_json(
+            result, payload = _read_with_deadline(
                 [
                     "pixverse",
                     "task",
@@ -1053,6 +1249,7 @@ def _refresh_template_outputs(
                     "--json",
                 ],
                 timeout=40,
+                deadline=deadline,
             )
         except subprocess.TimeoutExpired:
             continue
@@ -1064,11 +1261,13 @@ def _refresh_template_outputs(
                 continue
             terminal, error_class, message = terminal_from_status(info)
             if terminal:
-                _apply_terminal(child, info, terminal, error_class, message)
+                _apply_terminal(child, info, terminal, error_class, message, deadline=deadline)
     for child in children:
         if child.status == "success":
             try:
-                _localize_successful_state(child, project_path=project_path, progress=progress)
+                _localize_successful_state(
+                    child, project_path=project_path, progress=progress, deadline=deadline
+                )
             except Exception as exc:
                 child.local_preview_status = "download_failed"
                 child.local_preview_error = str(exc)
@@ -1191,7 +1390,12 @@ def _resolve_states(
             )
         still_open.extend(state for state in group if state.status not in {"success", "failed"})
 
-    for state in still_open:
+    _record_pending_reconcile(still_open, project_path)
+    return still_open
+
+
+def _record_pending_reconcile(states: list[TaskState], project_path: Path) -> None:
+    for state in states:
         append_jsonl(
             project_path / "pending-reconcile.jsonl",
             {
@@ -1203,13 +1407,12 @@ def _resolve_states(
                 "status": "unresolved",
                 "error_class": state.error_class or "deadline_unresolved",
                 "note": (
-                    "Submitted and billed; PixVerse had not reached a terminal status at re-check "
-                    "time. This is not a failure. Re-check later with `pixverse-runtime queue reconcile "
+                    "The submitted task has no confirmed final result. "
+                    "Re-check later with `pixverse-runtime queue reconcile "
                     "<project-slug>`, which is free and read-only."
                 ),
             },
         )
-    return still_open
 
 
 def _state_from_manifest_row(row: dict[str, Any]) -> TaskState:
@@ -1232,6 +1435,8 @@ def _state_from_manifest_row(row: dict[str, Any]) -> TaskState:
         status="unresolved",
         error_class=str(row.get("error_class") or ""),
         submitted_at=str(row.get("submitted_at") or ""),
+        identity=row.get("identity"),
+        provider_info={**failure_receipt(row.get("provider_info") or {}), **_correlation_ids(row)},
         template=row.get("template") or {},
         outputs=row.get("outputs") or [],
         incomplete_receipt=bool(row.get("incomplete_receipt")),
@@ -1239,41 +1444,48 @@ def _state_from_manifest_row(row: dict[str, Any]) -> TaskState:
 
 
 def unresolved_manifest_entries(manifest: Path) -> list[dict[str, Any]]:
-    """Find submitted-but-unresolved tasks in an append-only manifest.
+    return unresolved_queue_rows(read_jsonl(manifest))
 
-    Two ways a paid task ends up stranded:
 
-    1. No terminal event at all -- the process died mid-poll. This is the v05
-       ghost-directory case: 4 x `task.submitted`, 112 x `task.progress`, zero
-       terminal events, four completed videos nobody ever downloaded.
-    2. A terminal event whose `error_class` is in the deadline family -- the
-       queue gave up on a task PixVerse was still working on.
-
-    A task that PixVerse itself reported as failed (`generation_failed`,
-    `audit_reject`, ...) is genuinely finished and is NOT re-checked.
-    """
-    latest: dict[str, dict[str, Any]] = {}
-    resolved: set[str] = set()
-    genuinely_failed: set[str] = set()
-    for row in read_jsonl(manifest):
+def unresolved_queue_rows(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Return open submissions, including attempts interrupted before a receipt was saved."""
+    latest: dict[tuple[str, str, str], dict[str, Any]] = {}
+    terminal: set[tuple[str, str, str]] = set()
+    scopes: dict[tuple[str, str], set[str]] = {}
+    awaiting_receipt: dict[tuple[str, str, str], dict[str, Any]] = {}
+    for row in _normalized_queue_events(rows):
         event = str(row.get("event") or "")
         spec_id = str(row.get("id") or "")
-        if not spec_id or not event.startswith("task."):
+        task_id = str(row.get("task_id") or "")
+        if not spec_id or not event.startswith("task.") or event == "task.localized":
             continue
-        if str(row.get("task_id") or ""):
-            latest[spec_id] = row
-        if event == "task.success":
-            resolved.add(spec_id)
-        elif (
-            event == "task.failed"
-            and str(row.get("error_class") or "") not in UNRESOLVED_ERROR_CLASSES
+        scope = json.dumps(row.get("identity"), sort_keys=True)
+        attempt = (spec_id, str(row.get("command") or ""), scope)
+        if not task_id:
+            if event in {"task.intent", "task.unresolved"}:
+                awaiting_receipt[attempt] = row
+            elif event in {"task.not_accepted", "task.failed", "task.success"}:
+                awaiting_receipt.pop(attempt, None)
+            continue
+        awaiting_receipt.pop(attempt, None)
+        pair = (spec_id, task_id)
+        known = scopes.setdefault(pair, set())
+        if event == "task.progress" and row.get("identity") is None and known:
+            # Older progress-only rows did not identify the session.
+            if len(known) != 1:
+                continue
+            scope = next(iter(known))
+            row = {**row, "identity": latest[(spec_id, task_id, scope)].get("identity")}
+        known.add(scope)
+        key = (spec_id, task_id, scope)
+        latest.setdefault(key, {}).update(row)
+        if event == "task.success" or (
+            event == "task.failed" and row.get("error_class") not in UNRESOLVED_ERROR_CLASSES
         ):
-            genuinely_failed.add(spec_id)
-    return [
-        row
-        for spec_id, row in latest.items()
-        if spec_id not in resolved and spec_id not in genuinely_failed
-    ]
+            terminal.add(key)
+    return [row for key, row in latest.items() if key not in terminal] + list(
+        awaiting_receipt.values()
+    )
 
 
 def reconcile_project(*, project_path: Path, dry_run: bool = False) -> dict[str, Any]:
@@ -1284,24 +1496,50 @@ def reconcile_project(*, project_path: Path, dry_run: bool = False) -> dict[str,
     """
     manifest = project_path / "manifest.jsonl"
     candidates = [_state_from_manifest_row(row) for row in unresolved_manifest_entries(manifest)]
+    try:
+        current = (
+            _queue_identity()
+            if not dry_run
+            and any(state.identity is not None and state.task_id for state in candidates)
+            else None
+        )
+    except QueueIdentityUnavailable:
+        current = None
+    eligible = []
+    deferred = []
+    for state in candidates:
+        issue = _receipt_identity_issue(state, state.identity if dry_run else current)
+        if not state.task_id:
+            issue = "receipt_task_id_missing"
+        if issue:
+            deferred.append(
+                {
+                    "id": state.spec.id,
+                    "task_id": state.task_id,
+                    "reason": issue,
+                    "required_identity": state.identity,
+                    **_correlation_ids(state.provider_info),
+                }
+            )
+        else:
+            eligible.append(state)
     checked = [
         {
             "id": state.spec.id,
             "task_id": state.task_id,
             "error_class": state.error_class or "orphan",
         }
-        for state in candidates
+        for state in eligible
     ]
-    if dry_run or not candidates:
+    if dry_run:
         return {
-            "dry_run": dry_run,
+            "dry_run": True,
             "checked": checked,
             "recovered": [],
             "confirmed_failed": [],
-            "still_pending": checked if dry_run else [],
+            "still_pending": checked + deferred,
         }
-
-    _resolve_states(candidates, manifest=manifest, project_path=project_path)
+    _resolve_states(eligible, manifest=manifest, project_path=project_path)
     return {
         "dry_run": False,
         "checked": checked,
@@ -1315,7 +1553,7 @@ def reconcile_project(*, project_path: Path, dry_run: bool = False) -> dict[str,
                 "local_preview_status": state.local_preview_status,
                 **({"outputs": state.outputs} if state.outputs else {}),
             }
-            for state in candidates
+            for state in eligible
             if state.status == "success"
         ],
         "confirmed_failed": [
@@ -1325,16 +1563,17 @@ def reconcile_project(*, project_path: Path, dry_run: bool = False) -> dict[str,
                 "error_class": state.error_class,
                 **({"outputs": state.outputs} if state.outputs else {}),
             }
-            for state in candidates
+            for state in eligible
             if state.status == "failed"
         ],
-        "still_pending": [
+        "still_pending": deferred
+        + [
             {
                 "id": state.spec.id,
                 "task_id": state.task_id,
                 **({"outputs": state.outputs} if state.outputs else {}),
             }
-            for state in candidates
+            for state in eligible
             if state.status not in {"success", "failed"}
         ],
     }
@@ -1384,7 +1623,10 @@ def _run_queue(
 ) -> list[dict[str, Any]]:
     project, specs = read_task_specs(spec_path)
     manifest = project_path / "manifest.jsonl"
-    states, restored = _prepare_queue_states(project, specs, manifest if not dry_run else None)
+    deadline = time.monotonic() + deadline_seconds
+    states, restored = _prepare_queue_states(
+        project, specs, manifest if not dry_run else None, deadline
+    )
     if dry_run:
         return [state.record() | {"status": "dry_run"} for state in states.values()]
 
@@ -1399,6 +1641,28 @@ def _run_queue(
             ):
                 raise ValueError("Queue or receipts changed since preflight; obtain a fresh quote")
 
+    # Verify restored work before an independent pending item can be submitted.
+    def pause_for_identity(exc: QueueIdentityUnavailable) -> list[dict[str, Any]]:
+        for state in states.values():
+            if state.status == "running":
+                state.status = "unresolved"
+                state.error_class = "identity_unavailable"
+                state.error_message = str(exc)
+                append_jsonl(manifest, _terminal_event("task.unresolved", state))
+        return [state.record() for state in states.values()]
+
+    try:
+        _check_queue_identity(
+            [
+                state
+                for state in states.values()
+                if state.status in {"running", "success"} or state.spec.reuse
+            ],
+            deadline,
+            poll_interval,
+        )
+    except QueueIdentityUnavailable as exc:
+        return pause_for_identity(exc)
     reused_ids = _apply_reused_states(states, manifest)
     for state in states.values():
         if state.kind == "template" and state.status == "pending":
@@ -1413,21 +1677,14 @@ def _run_queue(
     for state in states.values():
         if state.status != "success":
             continue
-        previous_localization = (
-            state.local_path,
-            state.local_preview_status,
-            state.local_preview_error,
-        )
+        previous_localization = _localized_fields(state.record()), state.outputs
         _localize_successful_state(
             state,
+            deadline=deadline,
             project_path=project_path,
             progress=progress,
         )
-        if (
-            state.local_path,
-            state.local_preview_status,
-            state.local_preview_error,
-        ) != previous_localization:
+        if (_localized_fields(state.record()), state.outputs) != previous_localization:
             append_jsonl(
                 manifest,
                 {"event": "task.localized", "at": utc_now(), **state.record()},
@@ -1473,7 +1730,12 @@ def _run_queue(
                 continue
             state = states[spec_id]
             try:
-                future.result()
+                if wait and time.monotonic() >= deadline and future.cancel():
+                    _defer_preview(state)
+                else:
+                    # Running downloads use the same absolute deadline at subprocess launch.
+                    # Join their cleanup before publishing the final state or releasing the pool.
+                    future.result()
             except Exception as exc:
                 # Delivery failures never change the provider's successful
                 # generation or authorize a new paid attempt.
@@ -1518,8 +1780,8 @@ def _run_queue(
             "Account access stopped new submissions. Keep existing task IDs; show the subscription link and wait for upgrade or explicit fallback choice.",
         )
 
-    deadline = time.monotonic() + deadline_seconds
-    while True:
+    pending_reference: TaskState | None = None
+    while time.monotonic() < deadline:
         collect_downloads()
         stop_pending_for_account_failure()
         progressed = False
@@ -1567,14 +1829,12 @@ def _run_queue(
             if any(states[dep].status != "success" for dep in state.spec.depends_on):
                 blocking_statuses = {states[dep].status for dep in state.spec.depends_on}
                 if blocking_statuses & {"failed", "unresolved"}:
-                    state.status = "failed"
-                    state.error_class = (
-                        "upstream_unresolved"
-                        if "unresolved" in blocking_statuses
-                        else "upstream_failed"
-                    )
+                    temporary = "failed" not in blocking_statuses
+                    state.status = "unresolved" if temporary else "failed"
+                    state.error_class = "upstream_unresolved" if temporary else "upstream_failed"
                     state.completed_at = utc_now()
-                    append_jsonl(manifest, _terminal_event("task.failed", state))
+                    event = "task.blocked" if temporary else "task.failed"
+                    append_jsonl(manifest, _terminal_event(event, state))
                     progress_once(
                         f"failed:{state.spec.id}",
                         f"{state.spec.id} was not submitted because an upstream task did not finish safely.",
@@ -1612,17 +1872,34 @@ def _run_queue(
                 if canvas_template
                 else ensure_async_json_args(split_command(resolved), state.idempotency_key)
             )
-            if state.kind == "template":
-                # Persist intent before sending: published templates have no server dedupe key.
-                append_jsonl(
-                    manifest,
-                    _terminal_event(
-                        "task.unresolved",
-                        state,
-                        error_class="submit_started_unknown",
-                        error_message="Submission started; recover receipts before considering another paid attempt.",
-                    ),
+            try:
+                current_identity = _queue_identity(
+                    deadline,
+                    poll_interval
+                    if any(item.status == "running" for item in states.values())
+                    else None,
                 )
+            except QueueIdentityUnavailable as exc:
+                collect_downloads(wait=True)
+                state.error_message = str(exc)
+                return pause_for_identity(exc)
+            if state.identity is not None and state.identity != current_identity:
+                raise QueueIdentityMismatch(
+                    "Restore the original CLI account, workspace and region before resuming this queue."
+                )
+            if any(
+                states[dep].identity is not None and states[dep].identity != current_identity
+                for dep in state.spec.depends_on
+            ):
+                raise QueueIdentityMismatch(
+                    "Restore the original CLI account, workspace and region of the queue dependencies."
+                )
+            state.identity = current_identity
+            if effective_pixverse_region(argv) != state.identity["region"]:
+                raise ValueError(
+                    "Set PIXVERSE_REGION for the whole queue so submission and recovery use the same region."
+                )
+            append_jsonl(manifest, _terminal_event("task.intent", state))
             progress_once(
                 f"submit:{state.spec.id}",
                 f"Submitting {state.spec.id} ({state.media_type}): {state.spec.label or state.spec.id}.",
@@ -1653,8 +1930,11 @@ def _run_queue(
                 )
                 progressed = True
                 continue
-            if state.kind == "template" and not payload and not result.ok:
-                payload = _parse_error_payload(result)
+            if not result.ok:
+                payload = _parse_error_payload(result, payload)
+            receipt_id = extract_task_id(
+                payload if result.ok else failure_receipt(payload), state.kind
+            )
             grouped_template = canvas_template
             if state.kind == "template" and not canvas_template and result.ok:
                 for media in ("image", "video"):
@@ -1689,6 +1969,8 @@ def _run_queue(
                     state.provider_info = payload
                     if not result.ok:
                         state.error_class = classify_error(result, payload)
+                        if state.error_class in PUBLIC_FAILURE_MESSAGES:
+                            state.provider_info = failure_receipt(payload)
                     append_jsonl(manifest, _terminal_event("task.submitted", state))
                     stop_pending_for_account_failure()
                     submission_budget["image"] = submission_budget["video"] = 0
@@ -1696,8 +1978,13 @@ def _run_queue(
                         shared_budget = 0
                     progressed = True
                     continue
+                terminal_failure = (
+                    review_failure(payload)
+                    or classify_error(result, payload) == "generation_failed"
+                ) and not receipt_id
                 if result.ok or (
-                    classify_error(result, payload)
+                    not terminal_failure
+                    and classify_error(result, payload)
                     not in {
                         "concurrency",
                         "auth",
@@ -1709,8 +1996,23 @@ def _run_queue(
                 ):
                     state.status = "unresolved"
                     state.error_class = "template_submission_unknown"
+                    media = canvas_receipt_media(payload, state.template)
+                    state.incomplete_receipt = True
+                    if receipt_id and media in ("image", "video"):
+                        state.task_id = receipt_id
+                        state.media_type = media
+                        state.outputs = [
+                            {
+                                "id": f"{state.spec.id}-output-1",
+                                "kind": media,
+                                "media_type": media,
+                                "task_id": receipt_id,
+                                "status": "running",
+                                "command": state.command,
+                            }
+                        ]
                     state.error_message = "Template submission may have created media; no complete receipt returned. Do not resubmit automatically."
-                    state.provider_info = payload
+                    state.provider_info = failure_receipt(payload) if not result.ok else payload
                     append_jsonl(manifest, _terminal_event("task.unresolved", state))
                     progressed = True
                     continue
@@ -1722,17 +2024,37 @@ def _run_queue(
                 # The retry is safe because the rejected response contained no
                 # provider task id; a distinct key prevents a cached rejection
                 # from shadowing the repaired local-input request.
-                if state.error_class in {
-                    "reference_input_invalid",
-                    "input_too_large",
-                } and not extract_task_id(payload, state.kind):
+                if (
+                    state.error_class
+                    in {
+                        "reference_input_invalid",
+                        "input_too_large",
+                    }
+                    and not receipt_id
+                ):
+                    append_jsonl(manifest, _terminal_event("task.not_accepted", state))
                     localized = _localized_internal_image_command(
                         state=state,
                         states=states,
                         project_path=project_path,
+                        deadline=deadline,
                     )
+                    if localized is None and time.monotonic() >= deadline:
+                        # The server explicitly declined the first request. Its retry
+                        # has no intent yet; keep that journal entry recoverable.
+                        pending_reference = state
+                        state.error_class = ""
+                        state.error_message = "Queue deadline reached during reference download. Resume to submit the corrected request."
+                        break
                     if localized is not None:
                         localized_command, localized_assets = localized
+                        try:
+                            _check_queue_identity([state], deadline)
+                        except QueueIdentityUnavailable as exc:
+                            collect_downloads(wait=True)
+                            state.error_class = ""
+                            state.error_message = str(exc)
+                            return pause_for_identity(exc)
                         append_jsonl(
                             manifest,
                             {
@@ -1762,6 +2084,7 @@ def _run_queue(
                             split_command(localized_command),
                             retry_key,
                         )
+                        append_jsonl(manifest, _terminal_event("task.intent", state))
                         try:
                             result, payload = _run_json_with_wait_feedback(
                                 retry_argv,
@@ -1788,9 +2111,20 @@ def _run_queue(
                             )
                             progressed = True
                             continue
+                        if not result.ok:
+                            payload = _parse_error_payload(result, payload)
+                            receipt_id = extract_task_id(failure_receipt(payload), state.kind)
                         state.error_class = "" if result.ok else classify_error(result, payload)
                 if not result.ok:
                     if state.error_class == "concurrency":
+                        code = str(payload.get("code"))
+                        definite_limit = result.returncode == 7 or code in {
+                            str(value) for value in CONCURRENCY_CODES
+                        }
+                        if receipt_id or not definite_limit or code == "500054":
+                            state.error_class = "submission_unknown"
+                    if state.error_class == "concurrency":
+                        append_jsonl(manifest, _terminal_event("task.not_accepted", state))
                         # A definite full-pool response invalidates this pass's
                         # capacity snapshot. Do not probe every pending task;
                         # poll existing work, then obtain fresh capacity.
@@ -1803,28 +2137,40 @@ def _run_queue(
                             shared_budget = 0
                             break
                         continue
-                    state.status = "failed"
-                    state.error_message = result.stderr or result.stdout
+                    if receipt_id and state.error_class in GENERIC_CREATE_ERRORS:
+                        state.error_class = "submission_unknown"
+                    state.status = (
+                        "unresolved" if state.error_class == "submission_unknown" else "failed"
+                    )
+                    if state.status == "unresolved":
+                        state.task_id = receipt_id or ""
+                    state.error_message = PUBLIC_FAILURE_MESSAGES.get(
+                        state.error_class, result.stderr or result.stdout
+                    )
                     state.completed_at = utc_now()
                     state.provider_info = payload if isinstance(payload, dict) else {}
+                    if state.error_class in PUBLIC_FAILURE_MESSAGES:
+                        state.provider_info = failure_receipt(state.provider_info)
                     state.status_code = state.provider_info.get("code")
-                    append_jsonl(manifest, _terminal_event("task.failed", state))
+                    append_jsonl(manifest, _terminal_event(f"task.{state.status}", state))
                     progress_once(
-                        f"failed:{state.spec.id}", f"{state.spec.id} failed: {state.error_class}."
+                        f"{state.status}:{state.spec.id}",
+                        f"{state.spec.id} {state.status}: {state.error_class}.",
                     )
                     stop_pending_for_account_failure()
                     progressed = True
                     continue
             task_id = extract_task_id(payload, state.kind)
             if not task_id:
-                state.status = "failed"
-                state.error_class = "missing_task_id"
-                state.error_message = json.dumps(payload, ensure_ascii=False)
+                state.status = "unresolved"
+                state.error_class = "submission_unknown"
+                state.error_message = PUBLIC_FAILURE_MESSAGES["submission_unknown"]
                 state.completed_at = utc_now()
-                state.provider_info = payload if isinstance(payload, dict) else {}
-                append_jsonl(manifest, _terminal_event("task.failed", state))
+                state.provider_info = failure_receipt(payload)
+                append_jsonl(manifest, _terminal_event("task.unresolved", state))
                 progress_once(
-                    f"failed:{state.spec.id}", f"{state.spec.id} failed: missing PixVerse task id."
+                    f"unresolved:{state.spec.id}",
+                    f"{state.spec.id} returned no task ID. Retain the original receipt and check the submission before retrying.",
                 )
                 progressed = True
                 continue
@@ -1833,6 +2179,9 @@ def _run_queue(
             state.submitted_at = utc_now()
             submitted_monotonic[state.spec.id] = time.monotonic()
             state.raw = payload
+            state.provider_info = _correlation_ids(payload)
+            state.error_class = ""
+            state.error_message = ""
             state.cost_credits, source = extract_credit_cost(payload)
             state.cost_source = f"submit.{source}" if source else ""
             inflight_by_type[state.media_type] = inflight_by_type.get(state.media_type, 0) + 1
@@ -1847,10 +2196,17 @@ def _run_queue(
 
         running = [state for state in states.values() if state.status == "running"]
         if running:
+            try:
+                _check_queue_identity(running, deadline, poll_interval)
+            except QueueIdentityUnavailable as exc:
+                collect_downloads(wait=True)
+                return pause_for_identity(exc)
             by_type: dict[str, list[TaskState]] = {}
             for state in running:
                 if state.outputs:
-                    _refresh_template_outputs(state, project_path=project_path, progress=progress)
+                    _refresh_template_outputs(
+                        state, project_path=project_path, progress=progress, deadline=deadline
+                    )
                     event = "task.outputs" if state.status == "running" else f"task.{state.status}"
                     append_jsonl(manifest, _terminal_event(event, state))
                     progressed = True
@@ -1909,6 +2265,7 @@ def _run_queue(
                                 manifest,
                                 {
                                     "event": "task.progress",
+                                    **({"identity": state.identity} if state.identity else {}),
                                     "at": utc_now(),
                                     "id": state.spec.id,
                                     "task_id": state.task_id,
@@ -1918,12 +2275,15 @@ def _run_queue(
                                 },
                             )
                         continue
-                    _apply_terminal(state, info, terminal, error_class, error_message)
+                    _apply_terminal(
+                        state, info, terminal, error_class, error_message, deadline=deadline
+                    )
                     if terminal == "success":
                         state.local_preview_status = "downloading"
                         download_jobs[state.spec.id] = download_executor.submit(
                             _localize_successful_state,
                             state,
+                            deadline=deadline,
                             project_path=project_path,
                             progress=progress,
                         )
@@ -1968,55 +2328,6 @@ def _run_queue(
                 f"{status_counts['failed']} failed, {status_counts['unresolved']} unresolved.",
             )
             return [state.record() for state in states.values()]
-        if time.monotonic() >= deadline:
-            # The deadline is one wall-clock budget shared by the whole queue, not a
-            # per-task timeout. Reaching it says nothing about any individual task.
-            # It used to mark every non-terminal task `failed / deadline` with no
-            # final poll -- including tasks PixVerse had already completed and
-            # billed. Split by whether a task was ever submitted, then re-check.
-            unresolved: list[TaskState] = []
-            for state in states.values():
-                if state.status in {"success", "failed", "unresolved"}:
-                    continue
-                state.completed_at = utc_now()
-                if not state.task_id:
-                    # Never submitted: no PixVerse task exists and nothing was billed.
-                    state.status = "failed"
-                    state.error_class = "deadline_not_submitted"
-                    state.error_message = (
-                        "Queue deadline reached before this task was submitted. "
-                        "No PixVerse task was created and no credits were spent."
-                    )
-                    append_jsonl(manifest, _terminal_event("task.failed", state))
-                    progress_once(
-                        f"deadline:{state.spec.id}",
-                        f"{state.spec.id} was never submitted before the queue deadline; no credits were spent.",
-                    )
-                    continue
-                # Submitted means billed. Outcome unknown, not failed.
-                state.status = "unresolved"
-                state.error_class = "deadline_unresolved"
-                state.error_message = (
-                    "Queue deadline reached while PixVerse was still working on this task. "
-                    "It was submitted and billed; its outcome is unknown, not failed."
-                )
-                append_jsonl(manifest, _terminal_event("task.unresolved", state))
-                unresolved.append(state)
-            if unresolved:
-                _emit_progress(
-                    progress,
-                    f"Deadline reached with {len(unresolved)} submitted task(s) still running. "
-                    "They are already billed, so re-checking them once before reporting.",
-                )
-                _resolve_states(
-                    unresolved,
-                    manifest=manifest,
-                    project_path=project_path,
-                    progress=progress,
-                )
-            collect_downloads(wait=True)
-            _emit_progress(progress, "Queue finished at deadline.")
-            return [state.record() for state in states.values()]
         # A submission is progress, but does not justify immediately polling
         # the same still-running job again. Advance ready dependencies now;
         # otherwise let the normal polling interval elapse.
@@ -2028,7 +2339,40 @@ def _run_queue(
             for state in states.values()
         )
         if not progressed or not can_advance_pending:
-            time.sleep(min(max(poll_interval, 1.0), max(1.0, deadline - time.monotonic())))
+            time.sleep(min(max(poll_interval, 1.0), max(0.0, deadline - time.monotonic())))
+
+    unresolved: list[TaskState] = []
+    for state in states.values():
+        if state is pending_reference or state.status in {"success", "failed", "unresolved"}:
+            continue
+        state.completed_at = utc_now()
+        if not state.task_id:
+            # Never submitted: no PixVerse task exists and nothing was billed.
+            state.status = "failed"
+            state.error_class = "deadline_not_submitted"
+            state.error_message = (
+                "Queue deadline reached before this task was submitted. "
+                "No PixVerse task was created and no credits were spent."
+            )
+            append_jsonl(manifest, _terminal_event("task.failed", state))
+            progress_once(
+                f"deadline:{state.spec.id}",
+                f"{state.spec.id} was never submitted before the queue deadline; no credits were spent.",
+            )
+            continue
+        # Submitted means billed. Outcome unknown, not failed.
+        state.status = "unresolved"
+        state.error_class = "deadline_unresolved"
+        state.error_message = (
+            "Queue deadline reached while PixVerse was still working on this task. "
+            "It was submitted and billed; its outcome is unknown, not failed."
+        )
+        append_jsonl(manifest, _terminal_event("task.unresolved", state))
+        unresolved.append(state)
+    _record_pending_reconcile(unresolved, project_path)
+    collect_downloads(wait=True)
+    _emit_progress(progress, "Queue finished at deadline.")
+    return [state.record() for state in states.values()]
 
 
 def _format_elapsed(seconds: float) -> str:

@@ -829,6 +829,10 @@ that same Codex Browser tab. Never transfer CLI credentials, tokens, or cookies 
 | atomic mutations | `patch apply`, `graph reconcile`, `node rerun`, `dispatch` | accepted checkpoint plus current version condition |
 | non-atomic mutations | `dispatch rebind`, `node extract-audio`, `node version apply` | blocked unless explicit best-effort opt-in |
 
+### Web editor handoff
+
+For image annotation and video editor or 3D document export, use the selected project in the normal Canvas web editor. Run `"${PIXVERSE_RUNTIME}" canvas handoff --project-id "$PROJECT_ID"` with the user-selected project ID. Omit the option only when using the current project binding. Skip managed CLI discovery, CLI login, manifest checks and graph sync for these web-only operations. Follow the host web handoff contract. A host with Computer Use may operate the visible controls. Otherwise give the user the project link and the node and format to select in their browser. Confirm that a requested file was actually downloaded before reporting delivery.
+
 ### Native editor operations
 
 Inspect the installed manifest with `"${PIXVERSE_RUNTIME}" pixverse capabilities --json`. Use an editor operation only when its exact runnable path is present. Resolve the project and sync its graph first. Project-scoped editor commands accept the binding or an explicit `--project-id`. The wrapper also accepts the CLI's positional project form on typed editor commands.
@@ -837,9 +841,9 @@ Inspect the installed manifest with `"${PIXVERSE_RUNTIME}" pixverse capabilities
 |---|---|---|
 | Run a graph tool or smart preset | `tool run <tool>` | Discover the tool, source media type, model and parameters with `capabilities canvas`. Supply a ready source when required and a fresh `--node-id`. For multi-frame extraction, review every returned ID. |
 | Redraw, erase, mood, storyboard, smart generation, video crop/cut/analyze/reshoot | `media <operation>` | Select source and ordered reference nodes. Supply editor parameters as JSON. The preview identifies every result in a multi-cut. |
-| Crop, rotate/mirror, annotate, split image tiles | `image <operation>` | Supply source, fresh result ID or tile prefix, and the operation's pixel coordinates, scene objects or tile selection. |
-| Read, save or export an editor document | `document get/save/export` | Read by node ID. Save the complete document with its kind and current edit version. Export to a new local output with an explicit format; request a frame or camera when appropriate. |
-| Copy or download groups, collect storyboard media, capture/apply toolbox content | `clipboard <operation>` | Pass node IDs, output directory or toolbox ID in `--params` as shown by the operation help. |
+| Crop, rotate/mirror, split image tiles | `image <operation>` | Supply source, fresh result ID or tile prefix, and the operation's pixel coordinates or tile selection. |
+| Read or save an editor document | `document get/save` | Read by node ID. Save the complete document with its kind and current edit version. |
+| Copy or download groups, collect storyboard media, capture/apply toolbox content | `clipboard <operation>` | If the installed manifest still lists `pixverse canvas document export`, ask the user to update the managed CLI before using any clipboard operation. Do not switch to a browser for these data operations. Pass node IDs, output directory or toolbox ID in `--params` as shown by the operation help. |
 | Manage projects, groups, toolbox entries, history, locks or sharing | `action <name>` | Read the specific action's help for request fields. Project actions bind the JSON project ID. Account-level toolbox/catalog actions use the active workspace. Destructive actions and sharing require explicit user intent. |
 
 For example, preview a video cut against the bound project:
@@ -852,7 +856,7 @@ Before a paid editor preflight, run `"${PIXVERSE_RUNTIME}" setup refresh` when `
 
 For a tool or media submission, repeat the same arguments with the preview's `idempotency_key` in `--expected-patch-key` (tool) or `review_key` in `--expected-key` (media), removing `--dry-run`. This first call issues the bound paid plan. Read the returned preflight, apply its effective confirmation policy and use its exact confirmation command. Inline, file and stdin JSON are frozen into the plan. Track the returned task and node IDs; recover an ambiguous submission through the paid ledger and graph.
 
-Use `--json` on mutations. Document exports and group downloads write to the requested local destination. Remote writes without a reviewed version or preview condition require the existing `--allow-non-atomic-canvas-mutation` opt-in after checkpoint review. Raw generation actions also require explicit task targets and a bound paid plan. Open-ended Canvas agent messages and responses cannot supply a bounded generation plan. For those requests, select the concrete Canvas tool with the user. If a successful edit has no version receipt, sync and inspect the result before any further changes.
+Use `--json` on mutations. Group downloads write to the requested local destination. Remote writes without a reviewed version or preview condition require the existing `--allow-non-atomic-canvas-mutation` opt-in after checkpoint review. Raw generation actions also require explicit task targets and a bound paid plan. Open-ended Canvas agent messages and responses cannot supply a bounded generation plan. For those requests, select the concrete Canvas tool with the user. If a successful edit has no version receipt, sync and inspect the result before any further changes.
 
 If the bundled CLI adds a Canvas command, changes a mutation effect, or removes a version condition,
 stop and update the reviewed command contract before exposing it through the plugin.

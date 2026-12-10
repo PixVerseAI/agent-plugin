@@ -76,7 +76,7 @@ no hosted video-understanding service or automatic installation of download/tran
   override a recipe and must be carried through consistently.
 - Keep hard constraints hard: user intent, subject references, file safety, PixVerse login/billing, CLI validity, and truthful QA.
 - Do not automatically polish away a user's requested roughness, historical texture, wrong composition, handheld shakiness, amateur capture, or low-budget feel.
-- Never treat a retry, rework, prompt fix, audio fix, extra variant, or failed-task replacement as free continuation. If it creates new PixVerse media, run a fresh preflight and follow the effective confirmation policy; default automatic execution covers bounded repairs within the agreed deliverable.
+- Never treat a retry, rework, prompt fix, audio fix, extra variant, or failed-task replacement as free continuation. If it creates new PixVerse media, run a fresh preflight and follow the effective confirmation policy; default automatic execution covers ordinary bounded repairs. Paid replacements for failed tasks require explicit confirmation under `../../skills-shared/generation-confirmation.md`.
 
 ## Best-Practice Spine
 

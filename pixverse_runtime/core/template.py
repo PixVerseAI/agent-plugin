@@ -127,6 +127,16 @@ def output_media(detail: dict[str, Any]) -> str:
     return "image" if detail.get("template_type") == 2 else "video"
 
 
+def canvas_receipt_media(payload: dict[str, Any], detail: dict[str, Any]) -> str | None:
+    media = payload.get("media_type")
+    if media in ("image", "video"):
+        return media
+    declared = detail.get("template_type")
+    if type(declared) is int and declared in (0, 1, 2):
+        return output_media(detail)
+    return None
+
+
 def template_outputs(payload: dict[str, Any]) -> tuple[list[dict[str, Any]], bool]:
     """Preserve every recoverable receipt, even in an invalid partial response."""
     raw = payload.get("outputs", payload.get("valid_outputs"))

@@ -46,7 +46,7 @@ Audio and template choices require their actual catalog/entitlements, not an inv
 A simple video with unspecified duration defaults to five seconds where the selected mode supports it.
 
 Use a live generation quote when the selected operation exposes one. For generation without a live quote, state scope and planned generation count, then proceed
-under default skip. Honor a request to confirm each batch; obtain approval before submitting
+under default skip. A paid replacement for a confirmed failed task requires the user’s explicit choice even under skip. Honor a request to confirm each batch; obtain approval before submitting
 under require. A hard generation spending ceiling cannot be guaranteed without a quote: stop
 rather than promise it fits. Conversation memory does not set persistent project/global preferences.
 
@@ -94,7 +94,7 @@ task or assume indefinite idempotency. Use only recovery/replay behavior explici
 the live tool contract, within its stated validity window; otherwise stop and report uncertainty.
 Audio history can help find an owned result, but similar text/model/time alone does not prove identity.
 Do not invent a lookup-by-request-key tool. An intentional retry of a terminal failure is a new
-paid batch under the same account, scope and confirmation rules. Count each accepted receipt once.
+paid batch. Obtain the user’s explicit choice before submitting it, even under skip. Preserve the account and scope. Count each accepted receipt once.
 
 ## Delivery
 

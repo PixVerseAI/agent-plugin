@@ -12,9 +12,20 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
+from .account import account_identity as identity
 from .billing import _entitlement_issues, billing_snapshot, insufficient_balance_blocker, quote_argv
 from .capabilities import load_create_capabilities
-from .generation_contract import _parse_error_payload, extract_credit_cost
+from .generation_contract import (
+    MEDIA_ID_ARRAYS,
+    MEDIA_ID_FIELDS,
+    PUBLIC_FAILURE_MESSAGES,
+    _parse_error_payload,
+    extract_credit_cost,
+    extract_task_ids,
+    failure_receipt,
+    review_failure,
+    valid_media_id,
+)
 from .model_defaults import LEGACY_SUNBURST_MODEL
 from .pixverse import (
     _argv_option_value,
@@ -23,17 +34,21 @@ from .pixverse import (
     create_kind,
     ensure_async_json_args,
     ensure_local_asset,
-    extract_task_id,
     media_type_for_kind,
     result_urls,
     terminal_from_status,
     validate_create_argv,
 )
 from .preferences import project_quote_confirmation_state
-from .region import effective_pixverse_region
 from .shell import run_json
 from .state import repo_root, utc_now
-from .template import is_canvas_template, output_media, template_detail, template_outputs
+from .template import (
+    canvas_receipt_media,
+    is_canvas_template,
+    output_media,
+    template_detail,
+    template_outputs,
+)
 
 
 @contextmanager
@@ -79,20 +94,6 @@ def receipt_path(request_id: str) -> Path:
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}", request_id):
         raise ValueError("Request ID must contain 1–80 letters, digits, hyphens or underscores.")
     return repo_root() / "projects" / "pixverse-requests" / (request_id + ".json")
-
-
-def identity(snapshot: dict) -> dict:
-    account = snapshot.get("account", {})
-    if account.get("authenticated") is not True or not account.get("account_fingerprint"):
-        raise ValueError(
-            "Authenticated account identity is required; sign in and refresh account info."
-        )
-    return {
-        "transport": "cli",
-        "region": effective_pixverse_region([]),
-        "account": account["account_fingerprint"],
-        "workspace": account.get("workspace_id"),
-    }
 
 
 def prepare(
@@ -261,34 +262,82 @@ def create(
             record["message"] = str(exc)
             save(path, record)
             return record
-        if not payload and not result.ok:
-            payload = _parse_error_payload(result)
+        if not result.ok:
+            payload = _parse_error_payload(result, payload)
         record["response"] = payload
         outputs, complete = template_outputs(payload) if is_canvas_template(detail) else ([], True)
         outputs = [
             {"task_id": str(item["media_id"]), "media_type": item["media_type"]} for item in outputs
         ]
-        if not outputs:
-            task_id = extract_task_id(payload, kind)
-            ids = [task_id] if task_id else []
-            for key in ("image_ids", "video_ids", "audio_ids", "ids"):
-                values = payload.get(key)
-                if isinstance(values, list):
-                    ids.extend(
-                        str(value)
-                        for value in values
-                        if isinstance(value, (str, int)) and not isinstance(value, bool)
-                    )
-            media_type = output_media(detail) if kind == "template" else media_type_for_kind(kind)
-            outputs = [{"task_id": value, "media_type": media_type} for value in dict.fromkeys(ids)]
+        receipt = payload if result.ok else failure_receipt(payload)
+        media_type = output_media(detail) if kind == "template" else media_type_for_kind(kind)
+        if is_canvas_template(detail):
+            media_type = canvas_receipt_media(payload, detail)
+        ids = extract_task_ids(receipt, media_type if kind == "template" and media_type else kind)
+        if not outputs and media_type:
+            outputs = [{"task_id": value, "media_type": media_type} for value in ids]
         record["outputs"] = outputs
         record["status"] = "running" if outputs and result.ok and complete else "unresolved"
         record["incomplete_receipt"] = not complete
         if not result.ok:
             record["error"] = classify_error(result, payload)
-            record["message"] = result.stderr or result.stdout
+            record["message"] = PUBLIC_FAILURE_MESSAGES.get(
+                record["error"], result.stderr or result.stdout
+            )
+            if (
+                not outputs
+                and not ids
+                and (review_failure(payload) or record["error"] == "generation_failed")
+            ):
+                record["status"] = "failed"
+                record["incomplete_receipt"] = False
+            if record["error"] in PUBLIC_FAILURE_MESSAGES:
+                record["response"] = receipt
         save(path, record)
         return record
+
+
+def _repair_legacy_output_ids(record: dict) -> None:
+    """Old merged creation errors could persist both an unrelated generic ID and the media batch."""
+    response = record.get("response")
+    if not isinstance(response, dict) or type(response.get("id")) not in (str, int):
+        return
+    if not (
+        record.get("submission_error")
+        or (record.get("status") in {"unresolved", "running"} and record.get("error"))
+    ):
+        return
+    argv = record.get("argv") or []
+    if len(argv) < 3 or argv[1] != "create" or argv[2] == "template":
+        return
+    media = media_type_for_kind(argv[2])
+    batch = response.get(f"{media}_ids")
+    if (
+        not isinstance(batch, list)
+        or not batch
+        or not all(valid_media_id(value) for value in batch)
+    ):
+        return
+    typed = {str(value) for value in batch}
+    if valid_media_id(response.get(f"{media}_id")):
+        typed.add(str(response[f"{media}_id"]))
+    outputs = record.get("outputs") or []
+    if not all(isinstance(item, dict) and item.get("media_type") == media for item in outputs):
+        return
+    stored = {str(item.get("task_id", "")) for item in outputs}
+    extra = stored - typed
+    # The old extractor selected a generic id before appending the typed batch.
+    # Other receipt shapes can identify additional legitimate outputs.
+    other_fields = (set(MEDIA_ID_ARRAYS) | set(MEDIA_ID_FIELDS) | {"outputs", "valid_outputs"}) - {
+        f"{media}_ids",
+        f"{media}_id",
+    }
+    if (
+        typed <= stored
+        and extra == {str(response["id"])}
+        and not any(response.get(key) for key in other_fields)
+    ):
+        record["outputs"] = [item for item in outputs if str(item.get("task_id")) in typed]
 
 
 def follow(request_id: str, *, download: bool = False) -> dict:
@@ -302,12 +351,17 @@ def follow(request_id: str, *, download: bool = False) -> dict:
             raise ValueError(
                 "Restore the original CLI account, workspace and region before recovery."
             )
+        _repair_legacy_output_ids(record)
+        if not record["outputs"] and record["status"] == "failed":
+            return record
         if not record["outputs"]:
             record["recovery"] = (
                 "Submission outcome unknown. Retain this receipt and request ID. Inspect the original account receipt or contact support; never create a replacement automatically."
             )
             return record
         for output in record["outputs"]:
+            if record["status"] == "unresolved":
+                output.setdefault("status", "unresolved")
             task_id = str(output.get("task_id") or output.get("id") or "")
             media = str(output.get("media_type") or output.get("type") or "")
             if not task_id or media not in {"image", "video", "audio"}:
@@ -351,7 +405,20 @@ def follow(request_id: str, *, download: bool = False) -> dict:
                 continue
             output.pop("status_error", None)
             terminal, error, message = terminal_from_status(info)
+            if terminal is None and (
+                str(info.get("status", "")).lower().startswith("unknown")
+                or (info.get("error") and not info.get("status"))
+            ):
+                output.update(
+                    status="unresolved",
+                    error="status_unknown",
+                    message="Recheck the existing task by ID. Do not submit a replacement.",
+                )
+                continue
             output.update(status=terminal or "running", error=error, message=message)
+            if terminal == "failed" and error in PUBLIC_FAILURE_MESSAGES:
+                for field in ("url", "cover_url", "delivery"):
+                    output.pop(field, None)
             if terminal == "success":
                 output["url"], output["cover_url"] = result_urls(info)
                 credits, source = extract_credit_cost(info)
@@ -363,8 +430,10 @@ def follow(request_id: str, *, download: bool = False) -> dict:
                         task_id=task_id,
                         media_type=media,
                         project_path=path.parent,
+                        identity=record["identity"],
                         existing_path=output.get("delivery", {}).get("local_path", ""),
                     )
+        previous_status = record["status"]
         statuses = {item.get("status") for item in record["outputs"]}
         record["status"] = (
             "success"
@@ -373,9 +442,31 @@ def follow(request_id: str, *, download: bool = False) -> dict:
             if statuses <= {"success", "failed"}
             else "running"
         )
-        if record.get("incomplete_receipt"):
+        if record.get("incomplete_receipt") or "unresolved" in statuses:
             record["status"] = "unresolved"
-        elif record["status"] == "success" and record.get("error"):
-            record["submission_error"] = record.pop("error")
+        elif record["status"] in {"success", "failed"}:
+            if (
+                record.get("error")
+                and "submission_error" not in record
+                and (
+                    previous_status not in {"success", "failed"}
+                    or record["error"] == "submission_unknown"
+                )
+            ):
+                record["submission_error"] = record.pop("error")
+                record["submission_message"] = record.pop("message", "")
+            if record["status"] == "failed":
+                failed = next(item for item in record["outputs"] if item.get("status") == "failed")
+                cause = failed.get("error") or "generation_failed"
+                record.update(
+                    error=cause,
+                    message=failed.get("message")
+                    or PUBLIC_FAILURE_MESSAGES.get(
+                        cause, PUBLIC_FAILURE_MESSAGES["generation_failed"]
+                    ),
+                )
+            else:
+                record.pop("error", None)
+                record.pop("message", None)
         save(path, record)
         return record

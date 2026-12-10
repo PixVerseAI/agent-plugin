@@ -31,7 +31,8 @@ references to make an error disappear.
 | 500044, 500094, HTTP 429 with matching concurrency/rate message | Concurrent-generation or rate limit | Keep accepted task IDs and cards; wait for those tasks. Do not resubmit them or label queued work failed. A new submission requires evidence of non-acceptance and the original stable key/retry rules. |
 | 500069 | Service busy | Explain temporary capacity limits. Do not silently change transport/model or assume a failed create was never accepted. |
 | 400039, 500321, 500322, 500324, 500325, 500326 | Deprecated model or unsupported quality/parameters/duration/ratio | Explain the actual rejected field using the live schema/server message. Preserve explicit requirements; ask for an alternative when it materially changes the result. No repeated identical invalid request. |
-| 400040, 500054, 500063, task `rejected` | Content/reference moderation rejection | Explain the returned cause, stop dependent work, and request an appropriate revision. No automatic evasion or paid replacement. |
+| 400040, 500063, task `rejected`, status 7 or 17 | Content/reference moderation rejection | Use the creation panel’s public feedback. Offer a revised description, or a replacement reference if supplied. With 400040, suggest replacing the reference. No automatic evasion or paid replacement. |
+| 500054 | Ambiguous creation or review failure | When submission is unconfirmed, recover the original request or task ID. Do not offer a paid replacement until a terminal failure is confirmed. |
 | 500047, 500085, unowned path/ID, invalid import | Invalid, unavailable or foreign asset | Keep references; verify the exact task/account or recover/import the authorized source. Do not discard references or switch to prompt-only generation. |
 | 500313 while loading a known task | Generic detail lookup failure; not proof of generation failure | Check exact ID and connection; briefly retry read-only status if just submitted. Never regenerate a task to repair status loading. |
 | Timeout, connection loss, 5xx without a decisive business code | Transport/service uncertainty | Read-only recovery first. A create may have been accepted: preserve its key, arguments and IDs; follow the route-specific recovery contract in the MCP workflow. |
@@ -72,3 +73,6 @@ new timeline to repair payment or preview. Invalid timing, unsupported glyphs, c
 overflow and credit-budget rejection require the returned field/error to be resolved.
 Never invent timing, silently shrink/cut text or bypass max_credits. Editing budget and
 resource estimates are separate from the costs of generating the source assets.
+
+
+Use only public feedback in conversation. Keep vendor diagnostics, review categories and policy rules private. State which outputs remain usable, offer one concrete revision or retry, and obtain confirmation before a new paid submission. Only report a refund with task-specific billing evidence.

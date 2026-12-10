@@ -22,8 +22,7 @@ sheet, then execute the exact returned command without waiting when policy is `s
 
 A correction, audio rework, prompt rewrite, extra variant or failed-task replacement is
 new paid generation when it creates new PixVerse media. Show a fresh preflight and
-follow the effective confirmation policy; bounded repairs remain within the agreed
-deliverable, and failures never authorize unlimited retries.
+follow the effective confirmation policy for ordinary bounded repairs. A paid replacement for a confirmed failed task always needs the user’s explicit choice, including under `skip`. An unresolved submission permits read-only recovery only.
 
 For ordinary queues, use the prepared queue's preflight or inspect an existing batch:
 
@@ -32,7 +31,7 @@ For ordinary queues, use the prepared queue's preflight or inspect an existing b
 ```
 
 Keep media types, task counts, model/mode, key parameters, prompt previews, editable
-queue path and balance state available. Under effective `skip`, summarize and run
+queue path and balance state available. For a paid replacement of a confirmed failed task, wait for the user to choose the replacement before running the queue, including with `--run-if-allowed`. For ordinary batches under effective `skip`, summarize and run
 `"${PIXVERSE_RUNTIME}" queue run <queue.json>`. Under `require`, obtain approval for
 that prepared batch and use `queue run --confirmed`. `--run-if-allowed` may combine
 preparation and execution only when the effective policy allows it; it still prints

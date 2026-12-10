@@ -4,8 +4,27 @@ import hashlib
 from typing import Any
 
 from .model_defaults import FALLBACK_IMAGE_MODEL
+from .region import effective_pixverse_region
 
 BASIC_MEMBERSHIP_LABELS = {"free", "basic", "starter", "guest"}
+
+
+class AccountIdentityUnavailable(ValueError):
+    """Account info did not identify an authenticated CLI session."""
+
+
+def account_identity(snapshot: dict) -> dict:
+    account = snapshot.get("account", {})
+    if account.get("authenticated") is not True or not account.get("account_fingerprint"):
+        raise AccountIdentityUnavailable(
+            "Authenticated account identity is required; sign in and refresh account info."
+        )
+    return {
+        "transport": "cli",
+        "region": effective_pixverse_region([]),
+        "account": account["account_fingerprint"],
+        "workspace": account.get("workspace_id"),
+    }
 
 
 def _account_summary(payload: Any, auth_payload: Any = None) -> dict[str, Any]:

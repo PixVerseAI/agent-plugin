@@ -115,7 +115,7 @@ and `{{id.path}}` resolves from its recorded provider path. `queue append` merge
 
 `--preflight` folds queue mutation, setup gating, spec validation, balance lookup, preference lookup, and the generation confirmation into the same CLI call. For multi-task preparation, run all deterministic helper commands in one fail-fast host-tool call and add `--preflight` only to the final append.
 
-Under the default automatic policy or an explicit skip preference, add `--run-if-allowed` to that final mutation. The CLI shows preflight on stderr and enters the normal queue-run gate in the same host call only when the preference permits it; otherwise it stops at confirmation. For a large batch, put `--deadline-seconds <whole-queue-budget>` (and any polling/heartbeat overrides) on the same mutation so fast-path execution keeps the intended run budget.
+For ordinary batches under the automatic policy, add `--run-if-allowed` to that final mutation. For a paid replacement of a confirmed failed task, first obtain the user’s explicit choice to retry or revise, including under `skip`. The CLI shows preflight on stderr and enters the normal queue-run gate in the same host call only when the preference permits it; otherwise it stops at confirmation. For a large batch, put `--deadline-seconds <whole-queue-budget>` (and any polling/heartbeat overrides) on the same mutation so fast-path execution keeps the intended run budget.
 
 For a straightforward direct image/video route, `"${PIXVERSE_RUNTIME}" route queue ... --preflight` composes one task. The extra board exists only under explicit `--mode board-to-video`; never infer it from a text-only final video. Do not use a combined board-to-video queue when a human/model must inspect and select the board before video.
 
@@ -190,7 +190,7 @@ Any replacement task needs a fresh preflight and the applicable paid approval.
 
 Preflight notes are advisory unless they identify a true execution blocker such as missing login, empty/unknown balance, invalid queue syntax, unsupported required parameters, or missing user confirmation. Audio notes should not slow the run down: if the prompt already says "no music" or the user's intent is clear, keep the requested audio mode and proceed under the effective confirmation policy. Do not switch to `--no-audio`, rewrite the creative route, or run extra checks only to silence an audio note.
 
-Default to automatic generation after preflight, including the first batch:
+Run ordinary batches automatically after preflight, including the first batch:
 
 ```bash
 "${PIXVERSE_RUNTIME}" queue run <spec.json> --status-interval 30
@@ -198,7 +198,7 @@ Default to automatic generation after preflight, including the first batch:
 
 Use [generation confirmation](../../skills-shared/generation-confirmation.md) for
 concise progress copy and optional confirmation. When the user asks to control cost or
-confirm spending, set `require --project <slug>` before the next batch. Only effective
+confirm spending, set `require --project <slug>` before the next batch. For ordinary batches, effective
 `require` waits for approval and uses `queue run --confirmed`. In that mode, offer
 “Allow future generation”; on that reply set `skip --project <slug>`, re-preflight and continue.
 Neither first generation nor missing prior receipts adds an approval gate.
@@ -209,7 +209,7 @@ Do not write preferences simply to apply the default. Change global settings onl
 an explicit request applying to all projects. Keep balance and CLI validity checks.
 
 Retries are new paid work and require a fresh preflight. Bounded repairs within the
-agreed deliverable use the same effective confirmation policy. Do not turn failures
+agreed deliverable use the effective confirmation policy. For a paid replacement of a confirmed failed task, follow the explicit confirmation exception in `../../skills-shared/generation-confirmation.md`. Do not turn failures
 into unlimited retries or resubmit an unresolved task.
 
 After each planning or generation stage, expose what was recorded:
@@ -248,7 +248,7 @@ Read-only timeouts are less destructive: a slots timeout falls back to one conse
 - overall ready/rendering/waiting/failed counts plus active human-readable asset labels
 - task-level lines when provider state or percentage changes, without repeating one unchanged line per task on every heartbeat
 
-When a task succeeds, `pixverse-runtime queue` downloads it into `projects/<slug>/assets/<media-type>/<task-id>/`, emits `Local preview ready`, and returns an absolute `local_path`. Surface that local image/video immediately with the host's local-media syntax. The provider `path` remains an internal dependency value and the provider `url` remains audit/share metadata; neither is the Codex inline preview source. Billing reconciliation and final ledger assembly continue afterward and must not hide the local result. Run QA only when the user requests it or the selected workflow requires specific checks.
+When a task succeeds, `pixverse-runtime queue` downloads it into the project’s asset cache scoped to the original CLI identity, media type and task ID, emits `Local preview ready`, and returns an absolute `local_path`. Surface that local image/video immediately with the host's local-media syntax. The provider `path` remains an internal dependency value and the provider `url` remains audit/share metadata; neither is the Codex inline preview source. Billing reconciliation and final ledger assembly continue afterward and must not hide the local result. Run QA only when the user requests it or the selected workflow requires specific checks.
 
 Local downloads complete immediately when they are fast; the runner does not wait for a heartbeat interval before returning the file. If a download is still active, respond quickly at first, sample local byte growth to estimate recent network throughput, and adapt later heartbeats between roughly 3 and 30 seconds. Slow or stalled starts stay chatty; fast transfers and files already above 64/256 MiB progressively back off to avoid noisy updates. When asset info exposes total bytes, include percentage and ETA. Keep the ordinary generation/studio heartbeat at 30 seconds.
 
@@ -269,5 +269,5 @@ Use the local helper when you want the prompt saved and searchable:
 - Do not hide failed tasks; record them in the manifest.
 - Do not drop user-provided subject references silently.
 - Do not guess flags when a command can be checked with `pixverse <cmd> --help`.
-- Preflight every paid queue. Default to automatic execution; wait for explicit batch approval only when effective policy is `require`.
+- Preflight every paid queue. For ordinary batches follow the effective confirmation policy. A paid replacement of a confirmed failed task always needs the user’s explicit choice before execution, including with `--run-if-allowed`.
 - Do not use direct `pixverse create` to bypass preflight confirmation for paid work.

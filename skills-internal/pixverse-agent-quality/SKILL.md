@@ -69,9 +69,7 @@ It deduplicates idempotent billing records and keeps duration, aspect, and audio
 ## Retry Logic
 
 - Retry concurrency and network failures after waiting.
-- Rewrite prompt/moderation failures when the creative intent can be preserved. Re-preflight
-  bounded repairs and follow the effective generation confirmation policy; only `require`
-  waits for explicit approval. Do not resubmit unresolved tasks.
+- Offer a revised prompt or replacement reference after a review rejection. Preserve creative intent and ask before submitting a replacement. Re-preflight approved revisions. Recover unresolved tasks by ID.
 - Fix invalid parameters directly.
 - For subject drift, switch to image/reference mode or stronger anchors.
 - For logo/text problems, create a locked still plate first.

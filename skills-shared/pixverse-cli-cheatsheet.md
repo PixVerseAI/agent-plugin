@@ -120,8 +120,8 @@ Run that batch on the default and the tail of the queue is guaranteed to be aban
 
 Hitting the deadline says nothing about any individual task. A task that was already submitted has
 already been **billed**, and PixVerse keeps working on it after pixverse-runtime stops watching. Such tasks are now
-recorded as `deadline_unresolved` (outcome unknown), never `failed`, re-checked once for free, and
-listed in `pending-reconcile.jsonl`. Only tasks that were never submitted -- which cost nothing -- are
+recorded as `deadline_unresolved` (outcome unknown) and listed in `pending-reconcile.jsonl`
+for a free status check with `queue reconcile`. Only tasks that were never submitted -- which cost nothing -- are
 recorded as failed (`deadline_not_submitted`).
 
 ### Recovering tasks the queue lost track of
@@ -194,7 +194,7 @@ For invoices, map usage `video_id` to generated task ids and sum all matching `c
 | CLI exit code `7` | Concurrency limit; wait for a slot and retry the same intent |
 | prompt too long | Shorten prompt, keep identity locks |
 | parameter invalid | Fix flags/model compatibility |
-| moderation/rejected | Rewrite safer prompt, preserve creative intent |
+| moderation/rejected | Offer a revision or replacement reference and wait for the user’s choice |
 | timeout | Check task status and asset library before declaring lost |
 | `submit_timeout_unknown` | No task id returned, but the request may have reached PixVerse. Do not retry automatically; inspect account usage/assets and the recorded idempotency key before spending again |
 | `deadline_unresolved` | Submitted and billed; outcome unknown, NOT failed. Run `queue reconcile <slug>` before retrying, or you pay twice |

@@ -1,11 +1,15 @@
 from __future__ import annotations
 
 import subprocess
+import time
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
+from functools import partial
 from pathlib import Path
+from types import ModuleType
 from typing import Any
 
+from . import shell
 from .account import (
     _account_fingerprint as _account_fingerprint,
 )
@@ -23,7 +27,7 @@ from .account import (
 )
 from .capabilities import load_create_capabilities
 from .pixverse import create_kind
-from .shell import CommandResult, run_json, which
+from .shell import CommandResult
 from .state import utc_now
 from .template import is_canvas_template, output_media, template_detail
 
@@ -35,11 +39,16 @@ BASIC_MEMBERSHIP_LABELS = {"free", "basic", "starter", "guest"}
 
 
 def billing_snapshot(
-    *, usage_limit: int = 100, include_slots: bool = True, include_model_catalogs: bool = True
+    *,
+    usage_limit: int = 100,
+    include_slots: bool = True,
+    include_model_catalogs: bool = True,
+    deadline: float | None = None,
+    cli_shell: ModuleType = shell,
 ) -> dict[str, Any]:
     snapshot: dict[str, Any] = {
         "checked_at": utc_now(),
-        "pixverse_found": bool(which("pixverse")),
+        "pixverse_found": bool(cli_shell.which("pixverse")),
         "account_info": {},
         "auth": {},
         "slots": {},
@@ -74,7 +83,8 @@ def billing_snapshot(
     with ThreadPoolExecutor(
         max_workers=len(commands), thread_name_prefix="pixverse-runtime-billing"
     ) as executor:
-        outcomes = list(executor.map(_billing_query, commands.items()))
+        query = partial(_billing_query, cli_shell=cli_shell, deadline=deadline)
+        outcomes = list(executor.map(query, commands.items()))
     for key, argv, result, payload, issue in outcomes:
         if issue:
             snapshot["issues"].append(issue)
@@ -100,11 +110,18 @@ def billing_snapshot(
 
 
 def _billing_query(
-    item: tuple[str, list[str]],
+    item: tuple[str, list[str]], *, cli_shell: ModuleType, deadline: float | None
 ) -> tuple[str, list[str], CommandResult | None, dict[str, Any], dict[str, Any] | None]:
     (key, argv) = item
     try:
-        (result, payload) = run_json(argv, timeout=BILLING_QUERY_TIMEOUT_SECONDS)
+        timeout = (
+            BILLING_QUERY_TIMEOUT_SECONDS
+            if deadline is None
+            else min(BILLING_QUERY_TIMEOUT_SECONDS, deadline - time.monotonic())
+        )
+        if timeout <= 0:
+            raise subprocess.TimeoutExpired(argv, 0)
+        (result, payload) = cli_shell.run_json(argv, timeout=timeout)
         return (key, argv, result, payload, None)
     except subprocess.TimeoutExpired as exc:
         return (

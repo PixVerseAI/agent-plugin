@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 import shlex
 import subprocess
 import sys
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeoutError
 from pathlib import Path
@@ -604,15 +607,32 @@ def asset_info(task_id: str, kind: str) -> dict[str, Any]:
     return payload
 
 
+def asset_cache_directory(
+    project_path: Path, media_type: str, task_id: str, identity: dict[str, Any] | None
+) -> Path:
+    """Keep bound assets outside the directory tree searched by legacy lookups."""
+    root = (project_path / "assets").resolve()
+    if identity is not None:
+        scope = [identity[key] for key in ("region", "account", "workspace")]
+        digest = hashlib.sha256(json.dumps(scope, separators=(",", ":")).encode()).hexdigest()
+        root = root / "by-identity" / digest
+    directory = {"image": "images", "video": "videos", "audio": "audio"}.get(media_type, "media")
+    name = re.sub(r"[^A-Za-z0-9._-]+", "-", task_id).strip("-.") or "unknown-task"
+    destination = root / directory / name
+    return destination if identity is not None else destination.resolve()
+
+
 def ensure_local_asset(
     *,
     task_id: str,
     media_type: str,
     project_path: Path,
+    identity: dict[str, Any] | None = None,
     existing_path: str = "",
     progress: bool = False,
     label: str = "",
     expected_bytes: int | None = None,
+    download_with_feedback: Callable[..., tuple[CommandResult, dict[str, Any]]] | None = None,
 ) -> dict[str, str]:
     """Download a generated asset to a stable project-local preview path.
 
@@ -622,17 +642,22 @@ def ensure_local_asset(
     and project QA a real local file. A task-specific directory also makes this
     operation idempotent when a queue is resumed or reconciled.
     """
-    if existing_path:
-        existing = Path(existing_path).expanduser()
-        if _usable_local_file(existing):
-            return {"local_path": str(existing.resolve()), "status": "ready", "error": ""}
     normalized_type = media_type if media_type in {"image", "video", "audio"} else ""
-    directory_name = {"image": "images", "video": "videos", "audio": "audio"}.get(
-        normalized_type, "media"
-    )
-    safe_task_id = re.sub("[^A-Za-z0-9._-]+", "-", task_id).strip("-.") or "unknown-task"
-    destination = (project_path / "assets" / directory_name / safe_task_id).resolve()
-    cached = _latest_local_asset(destination, normalized_type)
+    destination = asset_cache_directory(project_path, normalized_type, task_id, identity)
+    if identity is not None and destination.resolve() != destination:
+        return {
+            "local_path": "",
+            "status": "download_failed",
+            "error": "The cache directory does not belong to the original receipt.",
+        }
+    if existing_path:
+        existing = Path(existing_path).expanduser().resolve()
+        if (identity is None or existing.is_relative_to(destination)) and _usable_local_file(
+            existing
+        ):
+            return {"local_path": str(existing), "status": "ready", "error": ""}
+
+    cached = latest_local_asset(destination, normalized_type)
     if cached is not None:
         return {"local_path": str(cached), "status": "ready", "error": ""}
     if not task_id:
@@ -647,7 +672,8 @@ def ensure_local_asset(
         argv.extend(["--type", normalized_type])
     argv.extend(["--dest", str(destination), "--json"])
     try:
-        (result, payload) = _run_json_with_download_feedback(
+        download = download_with_feedback or _run_json_with_download_feedback
+        result, payload = download(
             argv,
             timeout=5 * 60,
             progress=progress,
@@ -669,9 +695,17 @@ def ensure_local_asset(
         if not reported.is_absolute():
             candidates.append(destination / reported)
     candidates.extend(
-        (path for path in [_latest_local_asset(destination, normalized_type)] if path is not None)
+        (path for path in [latest_local_asset(destination, normalized_type)] if path is not None)
     )
-    downloaded = next((path.resolve() for path in candidates if _usable_local_file(path)), None)
+    downloaded = next(
+        (
+            path.resolve()
+            for path in candidates
+            if _usable_local_file(path)
+            and (identity is None or path.resolve().is_relative_to(destination))
+        ),
+        None,
+    )
     if result.ok and downloaded is not None:
         return {"local_path": str(downloaded), "status": "ready", "error": ""}
     return {
@@ -683,7 +717,7 @@ def ensure_local_asset(
     }
 
 
-def _latest_local_asset(destination: Path, media_type: str = "") -> Path | None:
+def latest_local_asset(destination: Path, media_type: str = "") -> Path | None:
     if not destination.is_dir():
         return None
     suffixes = {
@@ -698,6 +732,7 @@ def _latest_local_asset(destination: Path, media_type: str = "") -> Path | None:
             if not path.name.startswith(".")
             and (not suffixes or path.suffix.lower() in suffixes)
             and _usable_local_file(path)
+            and path.resolve().is_relative_to(destination)
         ),
         key=lambda path: path.stat().st_mtime,
         reverse=True,

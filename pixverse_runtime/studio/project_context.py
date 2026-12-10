@@ -6,6 +6,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from .pixverse import unresolved_queue_rows
 from .state import list_projects, project_dir, project_handoff, read_jsonl, runtime_command, slugify
 
 MEDIA_SUFFIXES = {
@@ -272,21 +273,46 @@ def project_portfolio(
     }
 
 
+def ledger_asset_key(item: dict[str, Any]) -> str:
+    stable = item.get("task_id") or item.get("url") or item.get("path") or item.get("cover_url")
+    if stable and item.get("identity") is not None:
+        return json.dumps([item["identity"], item.get("media_type"), str(stable)], sort_keys=True)
+    return str(stable or "")
+
+
 def project_run_totals(runs: list[dict[str, Any]]) -> dict[str, Any]:
     """Summarize unique generated assets without double-counting idempotent reruns."""
+    ledgers = [
+        run["asset_ledger"] if isinstance(run.get("asset_ledger"), list) else [] for run in runs
+    ]
+    # Earlier billing rows lack the receipt identity. An unchanged provider
+    # media path or URL can still identify a rerun for accounting purposes.
+    by_media: dict[tuple[str, str], set[str]] = {}
+    for ledger in ledgers:
+        for item in ledger:
+            if isinstance(item, dict) and item.get("identity") is not None:
+                media = item.get("path") or item.get("url")
+                if media and item.get("task_id"):
+                    by_media.setdefault((str(item["task_id"]), str(media)), set()).add(
+                        ledger_asset_key(item)
+                    )
+
+    def accounting_key(item: dict[str, Any]) -> str:
+        if item.get("identity") is None:
+            media = str(item.get("path") or item.get("url") or "")
+            matches = by_media.get((str(item.get("task_id") or ""), media))
+            if matches and len(matches) == 1:
+                return next(iter(matches))
+        return ledger_asset_key(item)
+
     unique: dict[str, dict[str, Any]] = {}
     anonymous_index = 0
-    for run in runs:
-        run_ledger = run.get("asset_ledger") if isinstance(run.get("asset_ledger"), list) else []
-        for item in run_ledger:
+    for ledger in ledgers:
+        for item in ledger:
             if not isinstance(item, dict):
                 continue
-            stable = (
-                item.get("task_id") or item.get("url") or item.get("path") or item.get("cover_url")
-            )
-            if stable:
-                key = str(stable)
-            else:
+            key = accounting_key(item)
+            if not key:
                 anonymous_index += 1
                 key = f"anonymous:{anonymous_index}:{item.get('id') or ''}"
             unique[key] = item
@@ -299,24 +325,12 @@ def project_run_totals(runs: list[dict[str, Any]]) -> dict[str, Any]:
     ]
     invoice_fallback_credits: list[float] = []
     seen_run_signatures: set[tuple[str, ...]] = set()
-    for run_index, run in enumerate(runs):
-        run_ledger = run.get("asset_ledger") if isinstance(run.get("asset_ledger"), list) else []
+    for run_index, (run, run_ledger) in enumerate(zip(runs, ledgers)):
         stable_keys = tuple(
             sorted(
-                str(
-                    item.get("task_id")
-                    or item.get("url")
-                    or item.get("path")
-                    or item.get("cover_url")
-                )
+                key
                 for item in run_ledger
-                if isinstance(item, dict)
-                and (
-                    item.get("task_id")
-                    or item.get("url")
-                    or item.get("path")
-                    or item.get("cover_url")
-                )
+                if isinstance(item, dict) and (key := accounting_key(item))
             )
         )
         signature = stable_keys or (f"anonymous-run:{run_index}",)
@@ -771,32 +785,26 @@ def _latest_qa(path: Path) -> dict[str, Any] | None:
 
 
 def _unresolved_tasks(path: Path, manifest: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    pending_file = path / "pending-reconcile.jsonl"
-    if pending_file.exists():
-        rows = read_jsonl(pending_file)
-        if rows:
-            return [
-                {
-                    "id": row.get("id") or "",
-                    "task_id": row.get("task_id") or "",
-                    "reason": row.get("error_class") or "pending_reconcile",
-                }
-                for row in rows
-            ]
-    latest_by_id: dict[str, dict[str, Any]] = {}
-    for row in manifest:
-        event = str(row.get("event") or "")
-        task_id = str(row.get("task_id") or "")
-        if task_id and event.startswith("task."):
-            latest_by_id[task_id] = row
+    unresolved = unresolved_queue_rows(manifest)
+
+    # The append-only sidecar can outlive a successful reconcile. Use it for
+    # legacy receipts only when the journal has no record of that task.
+    def key(row: dict[str, Any]) -> tuple[str, str]:
+        return str(row.get("id") or ""), str(row.get("task_id") or "")
+
+    known = {key(row) for row in manifest if str(row.get("event") or "").startswith("task.")}
+    known.update(key(row) for row in unresolved)
+    for row in read_jsonl(path / "pending-reconcile.jsonl"):
+        if key(row) not in known:
+            unresolved.append(row)
+            known.add(key(row))
     return [
         {
             "id": row.get("id") or "",
-            "task_id": task_id,
-            "reason": row.get("error_class") or row.get("event"),
+            "task_id": row.get("task_id") or "",
+            "reason": row.get("error_class") or row.get("event") or "pending_reconcile",
         }
-        for task_id, row in latest_by_id.items()
-        if row.get("event") in {"task.submitted", "task.progress", "task.unresolved"}
+        for row in unresolved
     ]
 
 
@@ -884,7 +892,7 @@ def _next_action(snapshot: dict[str, Any]) -> dict[str, str]:
         return {
             "label": "Reconcile submitted tasks",
             "command": f"{runtime_command()} queue reconcile {slug}",
-            "reason": "At least one billed or submitted task has no terminal result in project memory.",
+            "reason": "At least one submission has no confirmed outcome in the project journal.",
         }
     if stage == "needs_attention":
         return {

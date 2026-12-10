@@ -83,17 +83,18 @@ relevant stage work; do not add a compulsory completion stage to simple generati
 Use [generation confirmation](./generation-confirmation.md) for automatic generation
 and the optional per-batch confirmation preference.
 
-- Preflight every paid batch, including first generation, later stages, retries, reworks
-  and extra variants. Default effective policy is `skip`: give a brief progress update
-  and continue. The user's request authorizes the agreed deliverable and bounded repairs;
-  no previous generation or additional confirmation reply is required.
+- Preflight every paid batch. For ordinary batches and bounded repairs under effective
+  `skip`, give a brief progress update and proceed with the agreed deliverable.
+- For a paid replacement of a confirmed failed task, wait for the user to choose the
+  retry or revision before submitting, including under `skip`. Use `--run-if-allowed`
+  for a replacement only after that choice.
 - If the user asks to confirm spending or control cost, record project `require` before
-  the next submission. Only effective `require` waits for explicit batch approval and
-  uses `queue run --confirmed`. Offer “Allow future generation” to restore automatic execution.
-  Follow the effective policy, not raw global flags. A later global choice supersedes
-  older project choices; a newer project choice applies within that project.
-- `--run-if-allowed` may combine preflight/run under default or explicitly selected
-  automatic execution. It preserves setup, balance and effective confirmation checks.
+  the next submission. Under effective `require`, obtain approval for the prepared
+  batch and pass `--confirmed` to `queue run`. Under `skip`, an explicitly chosen
+  replacement runs with the ordinary queue command. Offer “Allow future generation”
+  to restore automatic execution. Apply the effective project or global preference.
+- For ordinary batches, `--run-if-allowed` may combine preflight and execution under
+  the automatic policy. It preserves setup, balance and effective confirmation checks.
 - On `authentication_required`, read `./web-handoff.md`, run
   `"${PIXVERSE_RUNTIME}" pixverse auth login --json`, open the emitted URL in Codex IAB, then doctor.
   If an authenticated MCP connection is present, first use [MCP CLI login](./mcp-cli-login.md)
@@ -119,3 +120,8 @@ and the optional per-batch confirmation preference.
   when decisions, references, preferences or rejections should carry forward.
 - Generated media and project state belong under `projects/`. `route queue` already
   persists the queue and route intent; simple tasks need no separate project-init stage.
+
+
+## Failed generations
+
+Use the creation panel's public failure title and next action when available. For a confirmed input error, identify the actionable field or reference. For an unapproved generation, offer to revise the affected shot or replace a supplied reference. Never reveal provider messages, review categories or rules, speculate about an infringement, or infer refunds from a balance. For an unexplained failure offer a fresh submission or revision. Preserve completed shots, pause dependent work and ask before submitting a replacement. For an unknown status, timeout or preview error, recover the existing task by ID without generating again.
