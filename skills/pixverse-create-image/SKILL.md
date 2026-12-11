@@ -27,6 +27,12 @@ When the requested result is a new or replaced placement in an existing PixVerse
 
 # Create Images
 
+For requested character-asset design or an unresolved production brief, use
+[Creative Routing](../pixverse-creative-routing/SKILL.md) to resolve the owning workflow
+and whether new asset work is needed. Supplied character references alone do not request
+another sheet. A clear standalone still stays here. When another Skill selected this
+image step, reuse its references, keep its recipe, and return to it without rerouting.
+
 
 
 ## CLI Execution

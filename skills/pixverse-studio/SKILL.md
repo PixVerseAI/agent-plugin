@@ -26,6 +26,11 @@ and a stopped upgrade/fallback choice for Free/Basic or model-entitlement reject
 Help the user choose the existing workflow that fits the requested result.
 This is a planning and discovery entry, not a prerequisite for other public skills.
 
+For unresolved website, character, narrative, advertising, animation or existing-footage briefs,
+use [Creative Routing](../pixverse-creative-routing/SKILL.md) to choose the owning workflow
+and its prompt priorities. Skip this extra selection when the workflow is already clear.
+Explicit Canvas and website requests keep their direct paths below.
+
 ## Installed Command
 
 Before running helper commands, resolve the absolute plugin root from this `SKILL.md` path: it is two directories above this skill directory and contains `scripts/pixverse-runtime`. In every new shell session, set:
@@ -62,7 +67,8 @@ Canvas first-confirmation fast path:
    A directory binding alone never activates that policy. For Canvas continuation use
    `project resume [hint] --surface canvas --format markdown`; use the same explicit surface on
    portfolio and handoff. No local media is required for cloud delivery.
-2. For ordinary generation, select the matching public workflow below and read it directly.
+2. For ordinary generation, read the clear or already selected workflow directly. Use
+   Creative Routing only when its owner is unresolved.
    Read `../../skills-shared/cli-workflow.md` when execution starts; it preserves the existing
    preflight, paid retry, preview and handoff rules.
 3. For setup, login or dependency problems, use `../pixverse-setup/SKILL.md`.
@@ -70,43 +76,11 @@ Canvas first-confirmation fast path:
 
 ## Existing Workflows
 
-| Requested result | Public workflow |
-|---|---|
-| Build or revise a working website | [Web Design](../pixverse-web-design/SKILL.md) |
-| Create Images | `../pixverse-create-image/SKILL.md` |
-| Create Videos | `../pixverse-create-video/SKILL.md` |
-| Music and songs | `../pixverse-create-music/SKILL.md` |
-| Product Videos | `../pixverse-product-video/SKILL.md` |
-| UGC Videos | `../pixverse-ugc-video/SKILL.md` |
-| Music Videos | `../pixverse-music-video/SKILL.md` |
-| Cinematic Story Clips | `../pixverse-cinematic-story/SKILL.md` |
-| Short Drama | `../pixverse-short-drama/SKILL.md` |
-| Game Trailers | `../pixverse-game-trailer/SKILL.md` |
-| Character Sheets | `../pixverse-character-sheet/SKILL.md` |
-| Video Editing | `../pixverse-video-editing/SKILL.md` |
-| Product photography and still try-on | `../pixverse-product-stills/SKILL.md` |
-| Product detail cards and exact specifications | `../pixverse-listing-images/SKILL.md` |
-| Video thumbnails and covers | `../pixverse-cover-art/SKILL.md` |
-| Specific image treatments or short motion effects | `../pixverse-visual-recipes/SKILL.md` |
-| Try-on and wearable demonstrations | `../pixverse-fashion-video/SKILL.md` |
-| Package opening and product reveals | `../pixverse-unbox-video/SKILL.md` |
-| Step-by-step product operation | `../pixverse-howto-video/SKILL.md` |
-| Independent variations of a supplied ad | `../pixverse-ad-variants/SKILL.md` |
-| Complete narrator-led explainers | `../pixverse-explainer/SKILL.md` |
-| Recurring presenter episodes | `../pixverse-presenter/SKILL.md` |
-| Full spoken scripts without media generation | `../pixverse-video-script/SKILL.md` |
-| Natural narration or fixed-window takes | `../pixverse-create-voice/SKILL.md` |
-| Captions burned into video | `../pixverse-captions/SKILL.md` |
-| Fast music-led motion, beat-synced typography and graphics | `../pixverse-motion-design/SKILL.md` |
-| Generated brand visuals and mockups | `../pixverse-brand-system/SKILL.md` |
-| Rebuild a reference video as your own version | `../pixverse-video-remake/SKILL.md` |
-| Change the look of existing footage, keep its motion | `../pixverse-video-restyle/SKILL.md` |
-| Tier lists, top-N, comparisons with a live board | `../pixverse-ranking-video/SKILL.md` |
-| Two-host podcast or interview clips | `../pixverse-podcast-clip/SKILL.md` |
-| Street interviews with timed reveals | `../pixverse-street-interview/SKILL.md` |
-| Speaking takes with word timing | `../pixverse-talking-head/SKILL.md` |
-| Many versions of one generated project | `../pixverse-video-variants/SKILL.md` |
-| The same video in another language | `../pixverse-video-translate/SKILL.md` |
+[Creative Routing](../pixverse-creative-routing/SKILL.md) and its
+[additional workflows](../pixverse-creative-routing/references/other-workflows.md)
+maintain the shared selection rules. Read them only when the requested workflow is
+unresolved. A clear or already selected workflow continues directly; keep the website,
+Canvas, setup, and recovery fast paths above.
 
 For unresolved production depth, model-route comparison, or production scaffolds, read
 `../../skills-internal/pixverse-production/SKILL.md` only when that guidance is needed.

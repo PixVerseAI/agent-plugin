@@ -71,7 +71,11 @@ Read:
 
 ## Character Rules
 
-If the user wants a series, use `../pixverse-character-sheet/SKILL.md` first or create character boards. Consistency beats novelty.
+For a series, apply [character-asset reuse](../pixverse-creative-routing/SKILL.md#reuse-existing-character-assets).
+Reuse suitable supplied or accepted character references and continue the episode. Invoke
+Character Sheet only for requested asset creation/revision or a concrete missing input
+within the authorized scope, then return its references to this workflow. Consistency
+alone does not require another sheet or a repeated character-selection step.
 
 ## CLI Shape
 

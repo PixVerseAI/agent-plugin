@@ -55,7 +55,10 @@ Read:
 4. Render the clip.
 5. QA for continuity and emotional readability.
 
-For a multi-shot story, establish character and scene/look assets, write the detailed storyboard, and create one approved control frame per shot. Once those are approved, batch the motion stage:
+For a multi-shot story, apply [character-asset reuse](../pixverse-creative-routing/SKILL.md#reuse-existing-character-assets).
+Reuse accepted character, scene/look assets and suitable per-shot control frames. Write or
+update the detailed storyboard, and fill only necessary authorized asset/frame gaps under
+the existing confirmation policy. Once the required inputs are ready, batch the motion stage:
 
 ```bash
 "${PIXVERSE_RUNTIME}" story queue projects/<slug>/story.json --project <slug> --shot <shot-1> --shot <shot-2> --shot <shot-3> --shot-reference <shot-1-board> --shot-reference <shot-2-board> --shot-reference <shot-3-board> --reference <character-or-world-lock> --target-duration 30 --music-prompt <instrumental-score-prompt-or-file> --audio --preflight --format markdown
