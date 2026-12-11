@@ -1,0 +1,6 @@
+interface:
+  display_name: "PixVerse Creative Routing"
+  short_description: "Route website and media briefs to workflows"
+  default_prompt: "Use $pixverse-creative-routing to choose the PixVerse workflow that fits my website or media deliverable, references and creative constraints."
+policy:
+  allow_implicit_invocation: true

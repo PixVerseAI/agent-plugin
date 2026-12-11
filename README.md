@@ -23,7 +23,7 @@ Install for your assistant: [ChatGPT and Codex](#chatgpt-and-codex) ·
 
 ## What You Can Create
 
-The plugin includes 41 Skills for creation, production, editing, Mini Apps, Canvas and delivery. The basic creation workflows include:
+The plugin includes 42 Skills for creation, production, editing, Mini Apps, Canvas and delivery. The basic creation workflows include:
 
 | Skill | What it does |
 | :--- | :--- |

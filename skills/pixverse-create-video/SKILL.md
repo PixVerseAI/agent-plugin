@@ -27,6 +27,11 @@ When the requested result is a new or replaced placement in an existing PixVerse
 
 # Create Videos
 
+For narrative, advertising, animation or existing-footage requests whose production
+workflow is unresolved, use [Creative Routing](../pixverse-creative-routing/SKILL.md)
+before generation. A clear simple clip stays here. When another Skill already selected
+this video step, keep its recipe and do not restart routing.
+
 
 
 ## CLI Execution
@@ -87,17 +92,18 @@ Use Seedance 2.5 at 1080p for all supported video modes. Apply `../../skills-int
 
 ## Pick Production Skill
 
-- product/brand/ecommerce: `../pixverse-product-video/SKILL.md`
-- creator/social ad: `../pixverse-ugc-video/SKILL.md`
-- music/dance/lyrics/performance: `../pixverse-music-video/SKILL.md`
-- narrative/trailer/story scene: `../pixverse-cinematic-story/SKILL.md`
-- vertical short drama: `../pixverse-short-drama/SKILL.md`
-- game teaser: `../pixverse-game-trailer/SKILL.md`
-- recurring cast/props: `../pixverse-character-sheet/SKILL.md`
+When the production owner is unresolved, use [Creative Routing](../pixverse-creative-routing/SKILL.md),
+including its additional workflows for specific deliverables such as music videos or game
+trailers. Keep a clear or already selected specialist primary. A video step requested by that
+specialist returns to it; do not classify the whole project again.
 
 ## Default Work Shape
 
-Classify dynamically before routing:
+Classify only the remaining work within the selected workflow. Apply
+[character-asset reuse](../pixverse-creative-routing/SKILL.md#reuse-existing-character-assets):
+locking identity means binding suitable existing references, not generating another sheet.
+Create only concrete missing control assets within the authorized scope.
+
 
 - Quick task: usually one shot/beat, no recurring identity, no exact plate, low revision stakes. Generate the requested medium directly.
 - Controlled shot: short can still be serious when product, character, exact first frame, UI/text, or brand fidelity matters. Add only the necessary explicit control asset.

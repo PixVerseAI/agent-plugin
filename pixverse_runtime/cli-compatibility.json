@@ -1,5 +1,5 @@
 {
-  "plugin_version": "1.7.2",
+  "plugin_version": "1.7.3",
   "pixverse_cli": {
     "package": "pixverse",
     "minimum_version": "1.4.30",
