@@ -2,7 +2,9 @@
 
 ## Default: Continue Automatically
 
-The user's generation request authorizes work within the agreed deliverable. Run the
+Only a clear request to generate authorizes work within the agreed deliverable.
+Ideas, examples, a reference upload or approval of a draft alone do not authorize
+paid creation. Resolve unclear intent before account lookup or generation. Run the
 read-only preflight for every paid batch, including the first batch, later stages and
 bounded repairs. With the default effective `skip` policy, briefly state what is being
 made and proceed immediately. Do not ask “Would you like to generate?”, request a confirmation keyword,
@@ -31,19 +33,20 @@ For ordinary queues, use the prepared queue's preflight or inspect an existing b
 ```
 
 Keep media types, task counts, model/mode, key parameters, prompt previews, editable
-queue path and balance state available. For a paid replacement of a confirmed failed task, wait for the user to choose the replacement before running the queue, including with `--run-if-allowed`. For ordinary batches under effective `skip`, summarize and run
-`"${PIXVERSE_RUNTIME}" queue run <queue.json>`. Under `require`, obtain approval for
-that prepared batch and use `queue run --confirmed`. `--run-if-allowed` may combine
-preparation and execution only when the effective policy allows it; it still prints
-preflight and stops when confirmation is required.
+queue path and balance state available. For a paid replacement of a confirmed failed task,
+wait for the user's choice even with `--run-if-allowed`. For one authorized new
+standalone still or simple clip, use `--standalone` as in `./cli-workflow.md`. It prints preflight
+and starts automatically under effective `skip`. Use a separate
+`"${PIXVERSE_RUNTIME}" queue run <queue.json>` only for a prepared queue that has
+yet to start. Under `require`, wait for approval of that batch and use
+`queue run --confirmed`. Never submit again to check progress.
 
 For Canvas, use its bound `canvas paid preflight` and exact returned command instead
 of the queue commands above. Preserve bound-plan and recovery checks in both modes.
 Follow `./cli-workflow.md` for authentication and account blockers and
 `./quality-policy.md` for entitlement, upgrade and explicit fallback choices. Empty or
 unknown balance, invalid parameters and uncertain submissions stop new paid work.
-Preserve accepted assets and unresolved task IDs. An unrestricted test-account override
-requires an explicit user statement and preserves all other gates.
+Preserve accepted assets and unresolved task IDs.
 
 ## Confirmation Is An Explicit User Preference
 

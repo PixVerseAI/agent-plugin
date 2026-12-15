@@ -24,7 +24,7 @@ Run helper commands through `"${PIXVERSE_RUNTIME}"`. Do not assume the user's cu
 ## CLI Execution
 
 Apply `../../skills-shared/quality-policy.md` to all generated images/videos: GPT Image 2.6 Sunburst 2K/high (prefer 4K/high for advertising),
-Seedance 2.5 1080p with automatic prompt enhancement, and an explicit upgrade/fallback
+PixVerse V7 1080p first, then Seedance 2.5 1080p with its prompt enhancement, and an explicit upgrade/fallback
 choice for Free/Basic or model-entitlement rejection.
 
 For an explicitly selected Canvas project or node, read
@@ -51,11 +51,14 @@ Read:
 
 1. Compress the idea into one emotional turn.
 2. Define character, want, obstacle, image hook, ending image.
-3. For a simple one-shot story, generate video directly. Generate a board only when character/world/composition continuity makes it useful and the user approves that paid stage.
+3. For a simple one-shot story, generate video directly, using supplied shot or identity references when applicable. Add a board only for an unresolved control need within the approved scope.
 4. Render the clip.
 5. QA for continuity and emotional readability.
 
-For a multi-shot story, establish character and scene/look assets, write the detailed storyboard, and create one approved control frame per shot. Once those are approved, batch the motion stage:
+For a multi-shot story, apply [character-asset reuse](../pixverse-creative-routing/SKILL.md#reuse-existing-character-assets).
+Reuse accepted character, scene/look assets and suitable per-shot control frames. Write or
+update the detailed storyboard, and fill only necessary authorized asset/frame gaps under
+the existing confirmation policy. Once the required inputs are ready, batch the motion stage:
 
 ```bash
 "${PIXVERSE_RUNTIME}" story queue projects/<slug>/story.json --project <slug> --shot <shot-1> --shot <shot-2> --shot <shot-3> --shot-reference <shot-1-board> --shot-reference <shot-2-board> --shot-reference <shot-3-board> --reference <character-or-world-lock> --target-duration 30 --music-prompt <instrumental-score-prompt-or-file> --audio --preflight --format markdown

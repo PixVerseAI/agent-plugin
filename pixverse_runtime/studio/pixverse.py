@@ -25,6 +25,9 @@ from ..core.generation_contract import (
     valid_media_id,
 )
 from ..core.generation_contract import (
+    INSUFFICIENT_BALANCE_CODES as INSUFFICIENT_BALANCE_CODES,
+)
+from ..core.generation_contract import (
     _parse_error_payload as _parse_error_payload,
 )
 from ..core.generation_contract import (
@@ -82,9 +85,6 @@ from ..core.pixverse import (
     _validate_integer_parameter as _validate_integer_parameter,
 )
 from ..core.pixverse import (
-    apply_generation_defaults as apply_generation_defaults,
-)
-from ..core.pixverse import (
     create_kind as create_kind,
 )
 from ..core.pixverse import (
@@ -107,24 +107,11 @@ from .template import is_canvas_template, output_media, template_detail, templat
 UNRESOLVED_ERROR_CLASSES = {"deadline", "deadline_unresolved"}
 GENERIC_CREATE_ERRORS = {"generation_failed", "timeout", "unknown"}
 
-CREATE_KINDS = {
-    "video",
-    "image",
-    "transition",
-    "voice",
-    "music",
-    "extend",
-    "modify",
-    "upscale",
-    "reference",
-    "motion-control",
-    "template",
-}
+# Historical manifest rows include retired operations.
+CREATE_KINDS = creation_core.CREATE_KINDS | creation_core.RETIRED_CREATE_KINDS
 
-INSUFFICIENT_BALANCE_CODES = {500043}
 PROMPT_CODES = {400018, 400038}
 PARAM_CODES = {400017}
-MEMBERSHIP_CODES = {500323, 500342}
 SUBMISSION_FEEDBACK_MIN_SECONDS = 1.0
 DOWNLOAD_INITIAL_FEEDBACK_SECONDS = 2.0
 DOWNLOAD_MAX_FEEDBACK_SECONDS = 30.0
@@ -371,7 +358,7 @@ PLACEHOLDER_RE = re.compile(r"\{\{([\w-]+)\.(url|cover_url|path|task_id)\}\}")
 def canonicalize_internal_asset_placeholders(command: str) -> str:
     """Keep PixVerse-generated dependencies inside PixVerse's media store.
 
-    A generated image URL can point at a PNG larger than the CLI's 10 MB
+    A generated image URL can point at a PNG larger than the selected model's
     upload ceiling. Feeding that URL back into another create command makes the
     CLI download and re-upload its own asset, which is both unnecessary and can
     fail after the paid upstream task has completed. Internal queue references
@@ -419,7 +406,7 @@ def _localized_internal_image_command(
     PixVerse media path. If the downstream endpoint rejects that generated image
     for dimensions or payload size before returning a task id, this helper
     downloads only the affected internal image(s). PixVerse CLI already resizes
-    oversized *local* image inputs to its safe 1920x1920 envelope, so the retry
+    oversized *local* image inputs to the selected model's limits, so the retry
     reuses that established path instead of duplicating image inspection logic in
     pixverse_runtime. Direct user paths and external URLs are deliberately untouched.
     """
@@ -1585,6 +1572,7 @@ def run_queue(
     project_path: Path,
     dry_run: bool = False,
     approved_submission_keys: set[str] | None = None,
+    preflight_identity: dict[str, Any] | None = None,
     poll_interval: float = 15.0,
     status_interval: float = 30.0,
     deadline_seconds: float = 25 * 60,
@@ -1602,6 +1590,7 @@ def run_queue(
             download_executor=download_executor,
             dry_run=dry_run,
             approved_submission_keys=approved_submission_keys,
+            preflight_identity=preflight_identity,
             poll_interval=poll_interval,
             status_interval=status_interval,
             deadline_seconds=deadline_seconds,
@@ -1616,6 +1605,7 @@ def _run_queue(
     download_executor: ThreadPoolExecutor,
     dry_run: bool = False,
     approved_submission_keys: set[str] | None = None,
+    preflight_identity: dict[str, Any] | None = None,
     poll_interval: float = 15.0,
     status_interval: float = 30.0,
     deadline_seconds: float = 25 * 60,
@@ -1777,7 +1767,9 @@ def _run_queue(
             append_jsonl(manifest, _terminal_event("task.failed", pending))
         progress_once(
             "account-blocked",
-            "Account access stopped new submissions. Keep existing task IDs; show the subscription link and wait for upgrade or explicit fallback choice.",
+            "Insufficient credits. Keep existing task IDs and check the active balance before offering alternatives. Do not retry."
+            if blocker.error_class == "insufficient_balance"
+            else "Account access stopped new submissions. Keep existing task IDs; show the subscription link and wait for upgrade or explicit fallback choice.",
         )
 
     pending_reference: TaskState | None = None
@@ -1883,6 +1875,10 @@ def _run_queue(
                 collect_downloads(wait=True)
                 state.error_message = str(exc)
                 return pause_for_identity(exc)
+            if preflight_identity is not None and preflight_identity != current_identity:
+                raise QueueIdentityMismatch(
+                    "Account, workspace or region changed since preflight. Run a fresh preflight."
+                )
             if state.identity is not None and state.identity != current_identity:
                 raise QueueIdentityMismatch(
                     "Restore the original CLI account, workspace and region before resuming this queue."
@@ -2140,7 +2136,10 @@ def _run_queue(
                     if receipt_id and state.error_class in GENERIC_CREATE_ERRORS:
                         state.error_class = "submission_unknown"
                     state.status = (
-                        "unresolved" if state.error_class == "submission_unknown" else "failed"
+                        "unresolved"
+                        if state.error_class == "submission_unknown"
+                        or (receipt_id and state.error_class == "insufficient_balance")
+                        else "failed"
                     )
                     if state.status == "unresolved":
                         state.task_id = receipt_id or ""
@@ -2384,6 +2383,11 @@ def _format_elapsed(seconds: float) -> str:
     if minutes:
         return f"{minutes}m{remainder:02d}s"
     return f"{remainder}s"
+
+
+def apply_generation_defaults(argv: list[str]) -> list[str]:
+    # Studio can use a bundled capability manifest different from the public CLI.
+    return creation_core.apply_generation_defaults(argv, capabilities=load_create_capabilities())
 
 
 def validate_create_argv(argv: list[str]) -> str:

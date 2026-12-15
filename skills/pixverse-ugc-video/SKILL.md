@@ -24,7 +24,7 @@ Run helper commands through `"${PIXVERSE_RUNTIME}"`. Do not assume the user's cu
 ## CLI Execution
 
 Apply `../../skills-shared/quality-policy.md` to all generated images/videos: GPT Image 2.6 Sunburst 2K/high (prefer 4K/high for advertising),
-Seedance 2.5 1080p with automatic prompt enhancement, and an explicit upgrade/fallback
+PixVerse V7 1080p first, then Seedance 2.5 1080p with its prompt enhancement, and an explicit upgrade/fallback
 choice for Free/Basic or model-entitlement rejection.
 
 For an explicitly selected Canvas project or node, read
@@ -40,6 +40,10 @@ Creation command examples below are queue-task fragments, not permission to subm
 `pixverse create` commands directly.
 
 ## Select And Read The Full Recipe
+
+For an unassigned hook-first phone demo of one selling point, use
+[Viral UGC](../pixverse-viral-ugc/SKILL.md) before planning boards. Keep explicitly
+selected UGC recipes here.
 
 | Intent | Required reading | Production structure |
 | --- | --- | --- |

@@ -1,0 +1,6 @@
+interface:
+  display_name: "PixVerse Viral UGC"
+  short_description: "Make hook-first phone demos"
+  default_prompt: "First apply the execution-surface gate. Use desktop or callable cloud sandbox tools for media finishing. Use $pixverse-viral-ugc to turn this product reference into one short phone demo with a strong opening and a visible proof shot."
+policy:
+  allow_implicit_invocation: true

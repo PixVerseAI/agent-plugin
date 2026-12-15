@@ -7,7 +7,7 @@ combination; it is authoritative for parameters and media limits. Catalog presen
 does not prove account entitlement or live Canvas support.
 
 Plugin defaults are GPT Image 2.6 Sunburst 2K/high for images (prefer 4K/high for
-advertising) and Seedance 2.5 1080p for video.
+advertising) and PixVerse V7 1080p followed by Seedance 2.5 1080p for video.
 Apply `./quality-policy.md` and membership/preflight gates. This reference supports
 explicit alternatives; it does not automatically change the selected route.
 
@@ -20,11 +20,12 @@ For images the catalog also includes `minimax-h3-image` and `seedream-5.5`.
 
 | Model id | Quality | Duration | Aspect notes |
 |---|---|---|---|
+| `pixverse-v7` | 480p, 720p, 1080p, 1440p | 3–60s | 16:9, 21:9, 4:3, 1:1, 3:4, 9:16, 3:2, 2:3 and contextual auto |
 | `v6` | 360p–1080p | 1–15s | broad ratios including `3:2`, `2:3`, `21:9` |
 | `pixverse-c1` | 360p–1080p | 1–15s | broad ratios through `2:3` |
 | `seedance-2.0-standard` | 480p–2160p | 4–15s | `16:9`, `4:3`, `1:1`, `3:4`, `9:16`, `21:9` |
 | `seedance-2.0-fast`, `seedance-2.0-mini` | 480p, 720p | 4–15s | same Seedance ratios |
-| `seedance-2.5` | 480p–1080p | 4–30s | automatic framing/duration and expanded references; no CLI audio toggle, native sound uses provider defaults |
+| `seedance-2.5` | 480p–1080p and 2160p when advertised | 4–30s | automatic framing/duration and expanded references; no CLI audio toggle, native sound uses provider defaults |
 | `minimax-h3-max` | 480p, 768p, 1080p | 5–15s | contextual framing; see below |
 | `minimax-h3` | 768p, 1440p | 5–15s | T2V fixed ratios, I2V auto; mixed reference and two-frame transition |
 | `flux-3.0` | 720p, 1080p | 5–20s | video/I2V only; includes `2:1`; generated audio supported |
@@ -32,24 +33,28 @@ For images the catalog also includes `minimax-h3-image` and `seedream-5.5`.
 | `wan-3.0` | 480p–1080p | 2–30s | video, reference, and two-frame transition; generated audio supported |
 | `gemini-omni-flash` | 720p | 3–10s | `16:9`, `9:16` |
 | `kling-o3-pro`, `kling-o3-standard`, `kling-3.0-pro`, `kling-3.0-standard` | model-controlled; omit `--quality` | 3–15s | `16:9`, `9:16`, `1:1` |
-| `kling-o3-4k`, `kling-3.0-4k` | 4K model tier; omit `--quality` | 3–15s | same Kling ratios; O3 also supports reference |
+| `kling-o3-4k`, `kling-3.0-4k` | 4K model tier; omit `--quality` | 3–15s | video only, same Kling ratios |
 | `grok-imagine-1.5` | 480p, 720p, 1080p | 1–15s | image-to-video only; ratio comes from input image |
 | `grok-imagine` | 480p, 720p | 1–15s | broad ratios through `2:3` |
 | `veo-3.1-lite` | 720p, 1080p | 4/6/8s | `16:9`, `9:16` |
 | `veo-3.1-standard`, `veo-3.1-fast` | 720p–2160p | 4/6/8s | `16:9`, `9:16` |
 
+Older catalogs can still list `v5.5` and `v5.6`. Both are retired. Recover
+existing submissions by ID and stop new requests for either model.
+
 ## Mode Support
 
 | Mode | Supported model families |
 |---|---|
-| `create video` | v6, C1, Seedance 2.0/2.5, MiniMax H3/H3 Max, FLUX 3, Wan 3.0, HappyWan, Gemini Omni, Kling including 4K, Grok, Veo |
-| `create reference` | v6, C1, Seedance 2.0/2.5, MiniMax H3/H3 Max, Wan 3.0, HappyWan, Gemini Omni, Kling 4.0 and O3 including 4K, Grok Imagine |
-| two-frame `create transition` | v6, C1, Seedance 2.0/2.5, MiniMax H3/H3 Max, Wan 3.0, HappyWan, Kling including 4K, Veo 3.1 |
+| `create video` | PixVerse V7, v6, C1, Seedance 2.0/2.5, MiniMax H3/H3 Max, FLUX 3, Wan 3.0, HappyWan, Gemini Omni, Kling including 4K, Grok, Veo |
+| `create reference` | PixVerse V7, v6, C1, Seedance 2.0/2.5, MiniMax H3/H3 Max, Wan 3.0, HappyWan, Gemini Omni, Kling 4.0 and O3 Pro/Standard, Grok Imagine |
+| two-frame `create transition` | v6, C1, Seedance 2.0/2.5, MiniMax H3/H3 Max, Wan 3.0, HappyWan, Kling excluding 4K, Veo 3.1 |
 | 3+ ordered transition keyframes | No single CLI transition supports these. Keep every frame and ask before splitting the sequence. |
-| `create extend` | v6 or `grok-imagine` |
-| `create modify` | `v5.5` only |
-| `create motion-control` | `v5.6` only |
 | `create upscale` | 2160p only |
+
+Select `pixverse-v7` at 1080p for compatible global requests with no named model. Follow the V7 section of
+`../skills/pixverse-create-video/SKILL.md` for framing, duration, prompt and entitlement.
+Explicit V7 requests with omitted settings use 720p, 5 seconds and 16:9 for fixed inputs. Audio is always on.
 
 Seedance 2.5 reference accepts up to 30 images, 10 videos, 10 audios, and 50 reference items total.
 Wan 3.0 reference accepts up to 10 images, 5 videos, 5 audios, and 20 items total; audio-only input is
@@ -74,7 +79,7 @@ defaults.
 | Nano Banana Pro | `gemini-3.0` | 1080p, 1440p, 2160p |
 | Nano Banana | `gemini-2.5-flash` | 1080p |
 | Seedream 5.0 Pro | `seedream-5.0-pro` | 1080p, 1440p; up to 10 references |
-| Seedream 5.5 | `seedream-5.5` | 1080p, 1.5K, 1440p, 1800p; up to 10 references |
+| Seedream 5.5 | `seedream-5.5` | 1080p, 1.5K, 1440p; up to 10 references |
 | Seedream 4.0 | `seedream-4.0` | 1080p, 1440p, 2160p; up to 6 references |
 | Kling Image O3 / V3 | `kling-image-o3`, `kling-image-v3` | O3: 1080p–2160p; V3: 1080p/1440p |
 
@@ -89,7 +94,7 @@ defaults.
 ## MiniMax H3 Max
 
 Use this route for an explicit H3 Max request. It does not replace the plugin's
-Seedance 2.5 1080p video default or GPT Image 2.6 Sunburst image default (2K/high normally, preferably 4K/high for advertising).
+PixVerse V7 then Seedance 2.5 video priority at 1080p or GPT Image 2.6 Sunburst image default (2K/high normally, preferably 4K/high for advertising).
 
 | Property | Contract |
 |---|---|
@@ -105,7 +110,7 @@ Seedance 2.5 1080p video default or GPT Image 2.6 Sunburst image default (2K/hig
 | References | ≤9 images, ≤3 videos, ≤3 audios, **≤12 total** |
 | Audio references | require at least one image or video |
 | Prompt | required in all three supported modes |
-| Unsupported | generated audio, multi-shot, off-peak, native extend/modify/motion-control, 3+ frame transitions |
+| Unsupported | generated audio, multi-shot, off-peak, 3+ frame transitions |
 
 Audio input is a reference role, not a promise of generated sound. Omit audio
 toggles, `--multi-shot`, `--off-peak`, and Seedance-only `--task-type`. Do not invent
@@ -158,10 +163,10 @@ Check the active offline capability before using it on an older supported runtim
 
 ## Audio Parameter Differences
 
-`music-3.0`, `music-2.6`, `music-v2` and `music-v1` accept model-specific lyrics,
-auto lyrics or instrumental settings. `music-2.6` remains the default. The CLI lists
-`--duration-seconds`, but the service rejects fixed targets (400017), so the queue
-refuses it and audio is trimmed locally. `lyria-3-pro-preview` accepts up to 10 image
+`music-3.0` and `music-2.6` accept separate lyrics. For `music-v2` and
+`music-v1`, use automatic lyrics or instrumental settings. `music-2.6`
+remains the default. Music duration is automatic. Trim locally when needed.
+`lyria-3-pro-preview` accepts up to 10 image
 references and lyric direction in the prompt, but no separate `--lyrics` value.
 See `./audio-craft.md`; consult the active manifest for text limits rather than
 copying removed limits from historical snapshots.
@@ -184,8 +189,8 @@ copying removed limits from historical snapshots.
 | generated multi-shot | unsupported |
 | off-peak | unsupported |
 
-Plugin defaults follow `./quality-policy.md`: Seedance 2.5 at 1080p for supported video modes,
-with `../skills-internal/pixverse-seedance-prompt-enhance/SKILL.md` before prompt/preflight. Its expanded
+Plugin defaults follow `./quality-policy.md`: PixVerse V7 first, then Seedance 2.5 at 1080p for supported video modes,
+with `../skills-internal/pixverse-seedance-prompt-enhance/SKILL.md` only for Seedance. Seedance's expanded
 duration/reference domain also covers ordinary 4–15 second shots. If this runtime lacks the
 model, refresh setup instead of silently reverting. Do not attach `--audio`, `--no-audio`,
 `--multi-shot`, or `--off-peak`. Preserve requested sound in the prompt; separate sound production

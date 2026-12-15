@@ -38,8 +38,8 @@ published-template output receipt. Published Canvas templates own fixed settings
 and reject idempotency overrides; unknown submissions must not be retried.
 MiniApps paid creation remains outside the queue.
 
-For animated faceless production, `pixverse-explainer` keeps this Seedance 2.5 1080p
-default and submits its filled block template as the prompt; follow its
+For animated faceless production, `pixverse-explainer` keeps the same PixVerse V7 then Seedance 2.5
+priority at 1080p and submits its filled block template as the prompt; follow its
 `../../skills/pixverse-explainer/references/model-route.md`. Gemini Omni Flash is an
 on-request alternative there.
 
@@ -51,7 +51,7 @@ Resolve membership, then choose the creative control layer. Automatic route comp
 "${PIXVERSE_RUNTIME}" route queue projects/<slug>/queue.json --project <slug> --kind <image|video> --membership-tier auto --prompt <prompt-or-file> --preflight --format markdown
 ```
 
-Default to GPT Image 2.6 Sunburst 2K/high (prefer 4K/high for advertising) and Seedance 2.5 1080p. Free/Basic pauses for upgrade or explicit fallback consent; see the shared quality policy. Only accepted fallback uses Nano Banana 2 Lite 1080p and v6 540p.
+Default to GPT Image 2.6 Sunburst 2K/high (prefer 4K/high for advertising) and PixVerse V7 1080p, then Seedance 2.5 1080p when V7 cannot meet the brief. Free/Basic pauses for upgrade or explicit fallback consent; see the shared quality policy. Only accepted fallback uses Nano Banana 2 Lite 1080p and v6 540p.
 
 | Need | Prefer |
 |---|---|
@@ -59,15 +59,15 @@ Default to GPT Image 2.6 Sunburst 2K/high (prefer 4K/high for advertising) and S
 | Explicitly accepted fallback video | compatible `pixverse create ... --model v6 --quality 540p`; do not add an image for a simple prompt-only clip |
 | advertising image or ad control plate | Prefer `pixverse create image --model gpt-image-2.6-sunburst --quality 2160p --detail-level high` |
 | premium visual lock, product plate, character sheet, UI/text plate | `pixverse create image --model gpt-image-2.6-sunburst --quality 1440p --detail-level high` |
-| premium simple prompt-only video preview | one direct Seedance 2.5 1080p video task; do not add an image |
-| premium serious reference-heavy video | `pixverse create reference --model seedance-2.5` |
-| premium 16–30s / automatic duration-framing / 10–30 image-reference shot | capability-gated `seedance-2.5`; no CLI audio toggle; preserve sound intent in the prompt and inspect output |
+| premium simple prompt-only video preview | one direct 1080p video task using the shared order; do not add an image |
+| premium serious reference-heavy video | `pixverse create reference` |
+| premium 16–30s / automatic duration-framing / 10–30 image-reference shot | check V7 first, then `seedance-2.5` without a CLI audio toggle; preserve sound intent in the prompt and inspect output |
 | explicitly selected FLUX 3 video | validate the video-only 5–20s contract from offline capabilities |
 | explicitly selected MiniMax H3 Max | `minimax-h3-max` video/reference/two-frame transition; 5–15s; ≤12 mixed references; see the 1.4.4 review for framing and audio boundaries |
 | explicitly selected Wan 3.0 | validate video/reference/two-frame transition parameters; audio-only reference is allowed |
 | exact first frame to motion | image-to-video from a locked board |
 | first and last frames are known | `pixverse create transition` |
-| continue a successful clip | `pixverse create extend` |
+| continue a successful clip | Seedance 2.5 `create reference --task-type extend` with an approved video source |
 | Canvas-bound edit or composition | read the Canvas skill, inspect runtime capabilities, then reuse graph assets through native nodes first |
 | non-Canvas or explicitly local-only editorial need | download asset, then use local post tools |
 
@@ -106,12 +106,12 @@ For a one-off automatic task, prefer account-aware `route queue`. Use manual `qu
 For dependent multi-step queues, append tasks instead of hand-editing JSON:
 
 ```bash
-"${PIXVERSE_RUNTIME}" queue append projects/<slug>/queue.json --id film --label "Seedance reference film" --preflight --format markdown -- pixverse create reference --model seedance-2.5 --images "{{board.path}}" --prompt "..."
+"${PIXVERSE_RUNTIME}" queue append projects/<slug>/queue.json --id film --label "Reference film" --preflight --format markdown -- pixverse create reference --images "{{board.path}}" --prompt "..."
 ```
 
 `queue append --reuse <project-slug>:<task-id>` (or `<manifest.jsonl>:<task-id>`) appends an accepted
 asset from an earlier run instead of a create command; preflight counts it as reused with no charge
-and `{{id.path}}` resolves from its recorded provider path. `queue append` merges explicit `--depends-on` values with placeholder references like `{{board.path}}` and rejects unknown dependencies before quote/run. For assets created by an earlier PixVerse queue task, always pass the provider media `path`, not its public `url`: the URL route downloads and re-uploads PixVerse's own file and can hit the 10 MB upload limit. Direct user assets may still be passed as local paths or external URLs. Old internal `{{board.url}}` placeholders are normalized to `.path` when a queue is loaded. Do not add a separate dimension probe to the normal path. If PixVerse explicitly rejects a generated image path for its image dimension or payload wall before returning a task id, the queue runner downloads that internal image into the project cache and retries once through PixVerse CLI's existing local-image auto-resize path.
+and `{{id.path}}` resolves from its recorded provider path. `queue append` merges explicit `--depends-on` values with placeholder references like `{{board.path}}` and rejects unknown dependencies before quote/run. For assets created by an earlier PixVerse queue task, always pass the provider media `path`, not its public `url`: the URL route downloads and re-uploads PixVerse's own file and can hit the model’s upload limit. Direct user assets may still be passed as local paths or external URLs. Old internal `{{board.url}}` placeholders are normalized to `.path` when a queue is loaded. Do not add a separate dimension probe to the normal path. If PixVerse explicitly rejects a generated image path for its image dimension or payload wall before returning a task id, the queue runner downloads that internal image into the project cache and retries once through PixVerse CLI's existing local-image auto-resize path.
 
 `--preflight` folds queue mutation, setup gating, spec validation, balance lookup, preference lookup, and the generation confirmation into the same CLI call. For multi-task preparation, run all deterministic helper commands in one fail-fast host-tool call and add `--preflight` only to the final append.
 
@@ -119,11 +119,13 @@ For ordinary batches under the automatic policy, add `--run-if-allowed` to that 
 
 For a straightforward direct image/video route, `"${PIXVERSE_RUNTIME}" route queue ... --preflight` composes one task. The extra board exists only under explicit `--mode board-to-video`; never infer it from a text-only final video. Do not use a combined board-to-video queue when a human/model must inspect and select the board before video.
 
-For an already-designed multi-shot story, `"${PIXVERSE_RUNTIME}" story queue ... --shot-reference <board> ... --membership-tier auto --preflight` composes ordered account-compatible reference shots from approved per-shot boards: Seedance 2.5 1080p for supported shots; v6 540p only after explicit fallback consent. It enforces each selected model's duration and reference limits. The optional shared `--board-prompt` path is a lower-control compact workflow, not the default for a serious film.
+For an already-designed multi-shot story, `"${PIXVERSE_RUNTIME}" story queue ... --shot-reference <board> ... --membership-tier auto --preflight` composes ordered account-compatible reference shots from approved per-shot boards: PixVerse V7 1080p first, then Seedance 2.5 1080p for supported shots; v6 540p only after explicit fallback consent. It enforces each selected model's duration and reference limits. The optional shared `--board-prompt` path is a lower-control compact workflow, not the default for a serious film.
 
 Use `"${PIXVERSE_RUNTIME}" queue run <spec.json>` for multiple paid tasks, dependent image-to-video chains, or concurrency-limited work. Default automatic execution needs no `--confirmed`; add it only after batch approval when confirmation is enabled.
 
 ## Queue Spec Contract
+
+For handwritten JSON, replace `<selected-model>` with the compatible model ID from the quality policy. Existing saved commands and receipts are immutable.
 
 ```json
 {
@@ -138,13 +140,13 @@ Use `"${PIXVERSE_RUNTIME}" queue run <spec.json>` for multiple paid tasks, depen
       "id": "film",
       "label": "15s film",
       "depends_on": ["board"],
-      "cmd": "pixverse create reference --model seedance-2.5 --quality 1080p --duration 15 --aspect-ratio 9:16 --images {{board.path}} --prompt \"...\""
+      "cmd": "pixverse create reference --model <selected-model> --quality 1080p --duration 15 --aspect-ratio 9:16 --images {{board.path}} --prompt \"...\""
     }
   ]
 }
 ```
 
-Use Seedance 2.5 at 1080p for both previews and finals; only an explicit user choice changes quality.
+Use the shared 1080p model order for previews and finals. Only an explicit user choice changes quality.
 
 Validate only as much as the job needs. For a simple one-task generation or edit, write the queue and go straight to the paid-work preflight; do not spend minutes running route boards, graphs, dry-runs, or extra inspections.
 
@@ -177,7 +179,7 @@ Hard preflight blockers are user journeys, not retry signals:
   `../../skills-shared/quality-policy.md`. Refresh account/entitlement after upgrade; only an
   accepted fallback permits rebuilding with v6 540p and Nano Banana 2 Lite 1080p. Preflight again.
 - `membership_unknown`: verify `auth status`, `account info`, and `doctor`; keep the premium plan pending and do not spend yet.
-- `insufficient_balance` or `balance_unknown`: stop paid work. When useful, let the user open the PixVerse main-site subscription page with:
+- Stop paid work on `insufficient_balance` or `balance_unknown`. Refresh unknown balances first. For a confirmed video shortfall, compare one clip with the available credits under `../../skills-shared/quality-policy.md` and ask before changing settings. For personal recharge when appropriate, use the following command.
 
 ```bash
 "${PIXVERSE_RUNTIME}" pixverse subscribe

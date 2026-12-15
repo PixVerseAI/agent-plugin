@@ -1,15 +1,13 @@
 # Restyle Routes
 
 Verify the offline contract before composing: `"${PIXVERSE_RUNTIME}" pixverse capabilities create
-reference --model seedance-2.5 --json`, `... create motion-control --json`,
-`... create modify --model v5.5 --json`.
+reference --model seedance-2.5 --json`. Stop if an explicitly requested operation is
+unavailable. Confirm a different route before submission.
 
 | Need | Route | Keeps | Does not keep |
 |---|---|---|---|
-| New look, world, wardrobe, medium on the same footage | Seedance 2.5 `create reference --task-type edit --videos <source> --duration auto --aspect-ratio auto` | motion, cuts, framing, timing (model-dependent) | exact audio (restore at export), pixel-exact untargeted areas |
+| New look, world, wardrobe, medium on the same footage | First compatible model with `create reference --task-type edit --videos <source> --duration auto --aspect-ratio auto` | motion, cuts, framing, timing (model-dependent) | exact audio (restore at export), pixel-exact untargeted areas |
 | Same performance, different person | same edit route with the person reference in `--images`, prompt replaces every appearance | motion, cuts, timing | original face; speech reuse if lips change |
-| Motion onto a new character | `create motion-control --image <character> --video <motion>` | motion path | scene, voice, edit |
-| Small localized change at a frame | `create modify --video <source> --prompt ... --keyframe-time <ms>` (v5.5, ≤720p) | most pixels | resolution above 720p |
 | Colour, crop, speed, letterbox, titles | FFmpeg through the editing workflow | everything | nothing generative |
 
 ## Prompt shape for an edit

@@ -24,10 +24,13 @@ references to make an error disappear.
 | 500323 | External model requires a qualifying paid tier | Stop remaining paid tasks; explain the selected model's restriction and link subscription. Non-basic membership alone does not guarantee access. |
 | 500342 | Image model requires Standard or higher | Stop; explain the image model's tier restriction. Offer upgrade or an explicitly accepted supported fallback, never silently substitute. |
 | 500608 | Feature unavailable to non-members | Stop; explain the feature restriction; offer upgrade or a supported alternative only with consent. |
+| 500072 | The plan does not permit this model or quality | Stop new submissions. Personal Basic requires an upgrade for V7 at every quality. Preserve the selected model and quality pending the user's choice. |
+| 500067 | Insufficient HD trials for this request | Stop the batch. V7 promotional uses cannot replace Standard HD trials. Obtain consent before lowering the quality or count. |
 | 500340 | Upgrade begins next billing cycle | Explain that premium access is not active yet; do not promise immediate access after payment or keep retrying. Refresh account when the user reports the plan is effective. |
-| 500043, 500090, 666666 | Insufficient credits | Stop the batch; offer subscription/recharge. A cheaper model is not guaranteed to fit the balance or be free. |
+| 500043, 500090, 666666 | Insufficient credits | Stop. For video, compare one clip with spendable credits using `./quality-policy.md`. Ask before any change. Never auto-retry. |
 | 500108 | Daily free credits used | Explain the returned daily reset guidance or offer recharge. Do not invent a timezone or reset timestamp. |
 | 500930, 500931, 500932 | Team credits, personal cap, or guest spending restriction | Follow the returned owner/admin guidance; a personal subscription link is not automatically the solution. |
+| 500934 | Team subscription expired | Stop and direct the user to the team owner or administrator for renewal. Keep the selected workspace. |
 | 500044, 500094, HTTP 429 with matching concurrency/rate message | Concurrent-generation or rate limit | Keep accepted task IDs and cards; wait for those tasks. Do not resubmit them or label queued work failed. A new submission requires evidence of non-acceptance and the original stable key/retry rules. |
 | 500069 | Service busy | Explain temporary capacity limits. Do not silently change transport/model or assume a failed create was never accepted. |
 | 400039, 500321, 500322, 500324, 500325, 500326 | Deprecated model or unsupported quality/parameters/duration/ratio | Explain the actual rejected field using the live schema/server message. Preserve explicit requirements; ask for an alternative when it materially changes the result. No repeated identical invalid request. |

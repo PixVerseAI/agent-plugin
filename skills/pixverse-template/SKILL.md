@@ -19,9 +19,11 @@ Browse categories, search and inspect the selected template before generating. B
 
 List accessible workspaces or inspect the current selection. Switch only to the user's explicitly requested workspace using the freshly verified expected_current_workspace_id. This does not authorize spending or team administration.
 
-Search or list relevant templates, inspect the selected template detail, and preserve ordered input slots. Respect fixed template output settings. Keep every output ID and media type, including partial receipts. Never replay an ambiguous template submission; its outputs can include both images and videos.
+Search or list relevant templates, inspect the selected template detail, and preserve ordered input slots. Use video input only when a Canvas template declares a video slot in `input_fields`. Ordinary effects accept their declared images and text. Respect fixed template output settings. Keep every output ID and media type, including partial receipts. Never replay an ambiguous template submission; its outputs can include both images and videos.
 
 For execution, read `../../skills-shared/execution-surface.md`. It selects the supported CLI or MCP branch, checks account and quality requirements, and preserves submission identity through delivery.
+
+Use the template’s own model for both required and optional image uploads. Respect stricter slot limits. Check the installed surface before preparing files.
 
 ## Explain The Required Materials
 
@@ -150,8 +152,7 @@ collect only the missing inputs. Keep the user's subject/product media intact.
   declares the required image count; `optional_image_num` adds optional references.
   Keep required images first, optional images last in `--image`. Zero is text-only.
   `enable_user_prompt` permits optional user text for ordinary video effects;
-  `display_prompt` is not a requirement to ask the user for a description. Video input is allowed only where
-  the detail supports it. Image-template prompts are not editable through the
+  `display_prompt` is not a requirement to ask the user for a description. Ordinary effects do not accept video input. Image-template prompts are not editable through the
   ordinary image-template route; do not promise that a supplied prompt changes it.
 - Published Canvas templates: `template_source` 19, 20, 21 or 22 uses ordered
   `input_fields`. Describe each slot by its name and content type, preserve image

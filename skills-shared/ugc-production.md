@@ -150,7 +150,7 @@ playful beat, outside the peak; omit these when they violate the requested susta
 tone. Product-only uses mechanism/environmental changes instead of face reactions.
 Give the densest visible speech at least one brief closed-mouth recovery between phrases.
 
-Native Seedance speech/VO is the voice source for these recipes. Do not activate a
+Require native speech support from the selected model for these recipes. Do not activate a
 separate narrator or paste unrelated TTS over visible lips. Use `create reference`
 with clean board, creator, product in that order (omit inapplicable roles). Current
 Seedance 2.5 CLI has no audio toggle; express native sound in the prompt and preserve

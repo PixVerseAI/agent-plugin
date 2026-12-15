@@ -12,7 +12,7 @@ For cloud finishing, follow `../../skills-shared/cloud-sandbox.md` when the sand
 Cloud finishing requires the sandbox tools.
 
 When this workflow generates images or video, apply `../../skills-shared/quality-policy.md`:
-GPT Image 2.6 Sunburst 2K/high for images (prefer 4K/high for advertising), Seedance 2.5 1080p with automatic prompt enhancement for video,
+GPT Image 2.6 Sunburst 2K/high for images (prefer 4K/high for advertising), PixVerse V7 1080p first for video, then Seedance 2.5 1080p with its prompt enhancement,
 and a stopped upgrade/fallback choice for Free/Basic or model-entitlement rejection.
 
 Start from the reference the user supplied (a file or a link) and the change they want:
@@ -61,7 +61,7 @@ action while giving it a form that fits the new body, product and platform.
 2. Generate material with the matching workflows: host image and speaking takes through
    `../pixverse-talking-head/SKILL.md` (or `../pixverse-podcast-clip/SKILL.md`,
    `../pixverse-street-interview/SKILL.md` for those formats), B-roll stills with
-   `../pixverse-create-image/SKILL.md`, montages through Seedance reference video,
+   `../pixverse-create-image/SKILL.md`, montages through the selected reference video model,
    product identity from supplied photos. Use `../../skills-shared/prompt-kits.md` wording.
    Real people, logos and screens come from supplied assets, never lookalikes.
 3. Align the takes and render with `../../skills-shared/word-timing.md` and

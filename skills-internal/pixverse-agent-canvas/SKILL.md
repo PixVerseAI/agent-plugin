@@ -255,7 +255,7 @@ approving a not-yet-bound plan.
 
 Read `../../skills-shared/quality-policy.md` for all image/video generation and account choices.
 Apply `../pixverse-seedance-prompt-enhance/SKILL.md` before writing Seedance prompts.
-New image nodes use GPT Image 2.6 Sunburst 2K/high (prefer 4K/high for advertising through live selector fields); new video nodes use Seedance 2.5 1080p through the
+New image nodes use GPT Image 2.6 Sunburst 2K/high (prefer 4K/high for advertising through live selector fields); new video nodes prefer PixVerse V7 1080p, then Seedance 2.5 1080p through the
 live adapter mappings. Existing explicit user choices and paid nodes remain intact.
 
 ## Video Model And Mode Preference
@@ -266,7 +266,7 @@ For Canvas `video_generate`, resolve model and generation mode independently in 
 2. an applicable user or project preference already recorded for this Canvas work
 3. the Canvas fallback for the still-unspecified field
 
-The fallback model is `seedance-2.5` with 1080p quality. The fallback mode is the reference mode with canonical
+For an unspecified model, check the live Canvas selector for PixVerse V7 at 1080p first. The fallback model is `seedance-2.5` with 1080p quality. Stop if neither supports the requested inputs. The fallback mode is the reference mode with canonical
 `gen_type=reference_to_video`. If the user specified only one field, preserve it and apply the fallback
 only to the other field. Never replace an explicit or recorded preference merely because the fallback
 is available.

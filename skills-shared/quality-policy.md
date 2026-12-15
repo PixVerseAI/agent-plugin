@@ -15,9 +15,40 @@ Do not apply the generation model, 1080p default or premium-model fallback to an
 |---|---|---|---|
 | Images, drafts, boards, references, realism refinements, image edits, mockups and final stills | GPT Image 2.6 Sunburst (`gpt-image-2.6-sunburst`) | 2K (`--quality 1440p`) | `--detail-level high` |
 | Advertising images, campaign KVs, ad posters, product hero/banner images and ad control plates | GPT Image 2.6 Sunburst (`gpt-image-2.6-sunburst`) | Prefer 4K (`--quality 2160p`) | `--detail-level high` |
-| Video, previews and final shots | Seedance 2.5 (`seedance-2.5`) | `--quality 1080p` | enhance the prompt before preflight |
+| Video, previews and final shots | PixVerse V7 (`pixverse-v7`) first, then Seedance 2.5 (`seedance-2.5`) | `--quality 1080p` | Use the first compatible model. Enhance only Seedance prompts. |
 | Image fallback, only after the user's choice | Nano Banana 2 Lite (`gemini-3.1-flash-lite`) | `1080p` | no GPT detail flag |
 | Video fallback, only after the user's choice | PixVerse `v6` | `540p` | keep the creative brief and supported references |
+
+## Select before spending
+
+Apply this order only when the user has left the video model open. Check the actual
+mode, resolution, duration, aspect, reference roles and controls against the installed
+CLI capabilities or live MCP/Canvas selector. V7 currently supports only the
+`video` and `reference` modes in the global region. If V7 is unavailable or
+incompatible, check Seedance 2.5 before submission. If neither fits, ask which constraint may
+change. Never probe V7 with a paid call, silently replace a named model, or switch
+after an entitlement, balance, network or submission failure. Keep existing receipts.
+Use V7's own controls. Seedance limits, prompt recipes and audio flags are model-specific.
+
+## When one video exceeds the balance
+
+Stop on a verified shortfall or service credit rejection. Retain completed tasks and
+recover uncertain submissions by ID. Verify the active wallet and member limit.
+Compare the cost of **one** requested clip with spendable credits. Give the shortfall
+only when both amounts are known. Do not infer it from a batch price or past usage.
+
+1. First check equivalent, eligible options that keep the requested output. Respect a
+   named model. If needed, compare the same model at the next lower supported resolution
+   or a shorter preview. Preserve references, framing, timing and audio unless the user
+   accepts a specific change. Never use a paid submission to test affordability.
+2. Use live quotes when available. Offer one fitting option with its price, savings
+   and trade-off. Without pricing, describe it as a possibility and make clear that
+   the balance may still be insufficient. If credits are zero or no option fits,
+   explain how to restore the current workspace balance or wait. Follow `./chat-membership.md`.
+3. Ask whether to use the option or keep the original plan. Wait even under `skip`.
+   After explicit consent, refresh balance, capability and preflight for only the
+   ungenerated work. Do not change saved defaults, reuse failed request IDs or retry
+   automatically. A membership denial or unknown balance is a separate blocker.
 
 Advertising is the resolution exception to the general 2K image default, including
 image edits and refinements for that use. Keep high detail, aspect ratio, count, references

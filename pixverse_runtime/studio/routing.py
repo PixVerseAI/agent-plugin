@@ -2,13 +2,16 @@ from __future__ import annotations
 
 from typing import Any
 
+from ..core.pixverse import RETIRED_CREATE_KINDS, preferred_video_model
 from .capabilities import create_model_parameter, create_model_supported, load_create_capabilities
 from .model_defaults import (
+    DEFAULT_VIDEO_MODELS,
     FALLBACK_VIDEO_QUALITY,
     IMAGE_DETAIL,
     IMAGE_MODEL,
     IMAGE_QUALITY,
     PROMPT_ENHANCE_SKILL,
+    SECONDARY_VIDEO_MODEL,
     VIDEO_MODEL,
     VIDEO_QUALITY,
 )
@@ -92,7 +95,7 @@ def recommend_route(
     mode: str = "auto",
     references: int = 0,
     image_family: str = "auto",
-    aspect_ratio: str = "16:9",
+    aspect_ratio: str = "",
     duration: float = 8,
     quality: str = "",
     membership_tier: str = "premium",
@@ -101,6 +104,9 @@ def recommend_route(
     membership_tier = (
         membership_tier if membership_tier in {"basic", "premium", "unknown"} else "unknown"
     )
+    if not aspect_ratio:
+        first_frame = kind == "video" and mode == "video" and references == 1
+        aspect_ratio = "auto" if first_frame and not accept_basic_fallback else "16:9"
     if accept_basic_fallback:
         image_family = "nano-banana-2-lite"
     if kind == "image":
@@ -136,7 +142,7 @@ def recommend_route(
             "The user explicitly accepted the fallback. Detail, motion fidelity and consistency "
             "may be more limited than the premium route; preserve the creative brief and references."
         )
-    if route.get("model") == VIDEO_MODEL:
+    if route.get("model") == SECONDARY_VIDEO_MODEL:
         route["prompt_enhance_skill"] = PROMPT_ENHANCE_SKILL
     return route
 
@@ -319,38 +325,66 @@ def _recommend_video(
     reasons: list[str] = []
 
     basic_membership = accept_basic_fallback
-    if basic_membership and selected_mode in {"modify", "motion-control"}:
-        model = "v6"
+    retired = selected_mode in RETIRED_CREATE_KINDS
+    if retired:
+        model = ""
         blocking_issues.append(
-            f"Basic/Free membership is routed through v6, but v6 does not support {selected_mode}. "
-            "Use a v6-compatible video/reference/transition/extend route, or upgrade before using this mode."
-        )
-        reasons.append(
-            "The user explicitly selected the v6 fallback; this operation exceeds its capabilities."
+            f"create {selected_mode} is retired. Confirm a new supported workflow before generation."
         )
     elif basic_membership:
         model = "v6"
         reasons.append("Explicitly accepted fallback uses PixVerse v6 at 540p.")
-    elif selected_mode in {"extend", "modify", "motion-control"}:
-        model = VIDEO_MODEL
-        reasons.append(
-            "Use Seedance 2.5 reference input for this edit, extension or motion-reference brief."
-        )
-        if load_create_capabilities().get("modes") and not create_model_supported(
-            "reference", model
-        ):
-            blocking_issues.append(
-                "The installed CLI does not expose Seedance 2.5 reference mode; refresh setup/capabilities before spending."
-            )
     else:
-        model = VIDEO_MODEL
-        reasons.append("Seedance 2.5 at 1080p is the default for drafts and final video alike.")
-        if load_create_capabilities().get("modes") and not create_model_supported(
-            selected_mode, model
-        ):
+        capabilities = load_create_capabilities()
+        # Validate the same inputs the composer will send, including the generated
+        # board. No reference paths or provider calls are needed for selection.
+        candidate = [
+            "pixverse",
+            "create",
+            selected_mode,
+            "--quality",
+            quality or VIDEO_QUALITY,
+            "--duration",
+            f"{duration:g}",
+            "--prompt",
+            "<prompt>",
+        ]
+        if selected_mode in {"video", "reference"}:
+            candidate += ["--aspect-ratio", aspect_ratio]
+        # The recommendation CLI accepts a count without any files. Do not
+        # materialize an unbounded number of placeholders from a numeric input.
+        max_images = (
+            capabilities.get("modes", {})
+            .get(selected_mode, {})
+            .get("model_parameters", {})
+            .get("images", {})
+            .get(VIDEO_MODEL, {})
+            .get("max_count")
+        )
+        if selected_mode == "video":
+            max_images = 1
+        elif selected_mode == "transition":
+            max_images = 2
+        can_bind_images = not effective_references or (
+            isinstance(max_images, int) and effective_references <= max_images
+        )
+        if effective_references and can_bind_images:
+            candidate += ["--image" if selected_mode == "video" else "--images"]
+            candidate += ["<reference>"] * effective_references
+        model = (
+            preferred_video_model(candidate, capabilities)
+            if can_bind_images
+            else SECONDARY_VIDEO_MODEL
+        )
+        if model == VIDEO_MODEL:
+            reasons.append("PixVerse V7 supports this request and is the first video choice.")
+        else:
+            reasons.append(
+                "PixVerse V7 support is not confirmed for these inputs. Use Seedance 2.5."
+            )
+        if capabilities.get("modes") and not create_model_supported(selected_mode, model):
             blocking_issues.append(
-                "The installed CLI does not expose Seedance 2.5 for this mode. Refresh capabilities/setup; "
-                "do not silently substitute an older model."
+                "Neither PixVerse V7 nor Seedance 2.5 is available for this request. Check capabilities before spending."
             )
 
     supported_seedance_aspects = (
@@ -371,7 +405,7 @@ def _recommend_video(
         issues.append(
             "Seedance starts at 4 seconds; route to v6 to preserve a shorter requested duration."
         )
-    if duration > 30 or (duration > 15 and model != "seedance-2.5"):
+    if (model == SECONDARY_VIDEO_MODEL and duration > 30) or (model == "v6" and duration > 15):
         blocking_issues.append(
             "The selected model cannot produce this duration in one generation; Seedance 2.5 supports up to 30 seconds when its reviewed capability domain is available."
         )
@@ -381,6 +415,11 @@ def _recommend_video(
         "seedance-2.5": {"480p", "720p", "1080p"},
         "v6": {"360p", "540p", "720p", "1080p"},
     }
+    if model == SECONDARY_VIDEO_MODEL and selected_quality == "2160p":
+        if selected_quality in create_model_parameter(selected_mode, model, "quality").get(
+            "enum", []
+        ):
+            known_qualities[model].add(selected_quality)
     if model in known_qualities and selected_quality not in known_qualities[model]:
         blocking_issues.append(
             f"{model} does not support quality {selected_quality}; choose a supported quality."
@@ -389,7 +428,7 @@ def _recommend_video(
         blocking_issues.append(
             "Reference mode needs at least one image, video, or audio reference."
         )
-    if selected_mode == "reference":
+    if selected_mode == "reference" and model != VIDEO_MODEL:
         if model == "seedance-2.5":
             reference_capability = create_model_parameter("reference", model, "images")
             max_references = int(reference_capability.get("max_count") or 30)
@@ -409,14 +448,6 @@ def _recommend_video(
             "A CLI transition requires exactly two ordered keyframes. Keep every input and "
             "confirm a revised plan before submitting."
         )
-    if model == VIDEO_MODEL and selected_mode in {"modify", "extend", "motion-control"}:
-        reference_capability = create_model_parameter("reference", model, "images")
-        max_references = int(reference_capability.get("max_count") or 30)
-        if effective_references > max_references:
-            blocking_issues.append(
-                f"Seedance 2.5 accepts at most {max_references} image references for this task."
-            )
-
     chain: list[dict[str, str]] = []
     if requested_board:
         # A control plate is paid work and must never be silently inserted into
@@ -468,21 +499,6 @@ def _recommend_video(
         aspect_ratio=aspect_ratio,
         references=effective_references,
     )
-    if model == VIDEO_MODEL and selected_mode in {"modify", "extend", "motion-control"}:
-        task_type = {"modify": "edit", "extend": "extend", "motion-control": "reference"}[
-            selected_mode
-        ]
-        command = f"pixverse create reference --model {model} --quality {selected_quality} --task-type {task_type}"
-        command += f" --duration {'auto' if task_type == 'edit' else f'{duration:g}'}"
-        command += f" --aspect-ratio {'auto' if task_type in {'edit', 'extend'} else aspect_ratio} --videos <source-video>"
-        if effective_references:
-            command += (
-                " --images <reference-image>"
-                if effective_references == 1
-                else " --images <reference-images...>"
-            )
-        command += " --prompt <prompt>"
-        selected_mode = "reference"
     chain.append(
         {
             "role": "final motion render" if final else "motion draft",
@@ -493,6 +509,7 @@ def _recommend_video(
         }
     )
     issues.extend(blocking_issues)
+    audio_toggle = model == "v6"
     return {
         "valid": not blocking_issues,
         "kind": "video",
@@ -506,18 +523,22 @@ def _recommend_video(
         "reference_count": effective_references,
         # CLI parameter availability does not describe the provider's native
         # output. Seedance 2.5 omits the toggle and uses provider defaults.
-        "generated_audio_supported": None if model == "seedance-2.5" else True,
-        "audio_flag_supported": model != "seedance-2.5",
-        "audio_control": "provider_default" if model == "seedance-2.5" else "toggle",
+        "generated_audio_supported": True if audio_toggle or model == VIDEO_MODEL else None,
+        "audio_flag_supported": audio_toggle,
+        "audio_control": "toggle"
+        if audio_toggle
+        else "always_on"
+        if model == VIDEO_MODEL
+        else "provider_default",
         "membership_tier": membership_tier,
         "reasons": reasons,
         "issues": issues,
-        "chain": [] if unsupported_transition else chain,
+        "chain": [] if unsupported_transition or retired else chain,
         "alternatives": [],
-        "command_template": "" if unsupported_transition else command,
+        "command_template": "" if unsupported_transition or retired else command,
         "capability_source": (
             "PixVerse CLI normalized create capability domain"
-            if model == "seedance-2.5"
+            if model in DEFAULT_VIDEO_MODELS
             else "PixVerse CLI video/reference help and supported-model table"
         ),
     }
@@ -533,9 +554,9 @@ def _video_command_template(
     references: int,
 ) -> str:
     seconds = f"{duration:g}"
-    base = f"pixverse create {mode} --model {model} --quality {quality}"
-    if mode not in {"modify", "motion-control"}:
-        base += f" --duration {seconds}"
+    if mode in RETIRED_CREATE_KINDS:
+        return ""
+    base = f"pixverse create {mode} --model {model} --quality {quality} --duration {seconds}"
     if mode in {"video", "reference"}:
         base += f" --aspect-ratio {aspect_ratio}"
     if mode == "reference":
@@ -545,21 +566,6 @@ def _video_command_template(
     elif mode == "video" and references:
         base += " --image <locked-opening-frame>"
     elif mode == "transition":
-        base += (
-            " --images <keyframe-images...>"
-            if references >= 3
-            else " --images <first-frame> <last-frame>"
-        )
-    elif mode in {"extend", "modify"}:
-        base += " --video <source-video>"
-        if mode == "modify" and references:
-            base += (
-                " --images <reference-image>"
-                if references == 1
-                else " --images <reference-images...>"
-            )
-    elif mode == "motion-control":
-        base += " --image <subject-image> --video <motion-reference>"
-    if mode != "motion-control":
-        base += " --prompt <prompt>"
+        base += " --images <first-frame> <last-frame>"
+    base += " --prompt <prompt>"
     return base

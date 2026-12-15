@@ -27,12 +27,20 @@ When the requested result is a new or replaced placement in an existing PixVerse
 
 # Create Images
 
-
+Answer requests for ideas or prompts in text. If creation intent is unclear, ask
+before account lookup or generation. Once the user asks to make an image, compose
+the prompt from the brief, choosing ordinary lighting and framing where unspecified.
+Keep a standalone still or an edit here. An explicit sheet or turnaround
+request goes directly to [Character Sheet](../pixverse-character-sheet/SKILL.md).
+Supplied character references alone do not request another sheet.
+Use [Creative Routing](../pixverse-creative-routing/SKILL.md) only when the owner
+is unclear. When another Skill selected this step, reuse its references, keep its recipe
+and return the result to it.
 
 ## CLI Execution
 
 Apply `../../skills-shared/quality-policy.md` to all generated images/videos: GPT Image 2.6 Sunburst 2K/high (prefer 4K/high for advertising),
-Seedance 2.5 1080p with automatic prompt enhancement, and an explicit upgrade/fallback
+PixVerse V7 1080p first, then Seedance 2.5 1080p with its prompt enhancement, and an explicit upgrade/fallback
 choice for Free/Basic or model-entitlement rejection.
 
 For an explicitly selected Canvas project or node, read
@@ -49,8 +57,10 @@ Creation command examples below are queue-task fragments, not permission to subm
 
 Use image generation for standalone stills and as a control layer before video.
 
-For a simple standalone still image, use the shared contract's account-aware `route queue`
-fast path directly. Read `../../skills-shared/prompt-craft.md` for complex composition
+For one explicitly requested new standalone still, use the shared contract's
+one-call `route queue` with `--standalone`. Omit it for edits, boards, sets and
+production steps. Bind a supplied subject or style image with `--reference`.
+Read `../../skills-shared/prompt-craft.md` for complex composition
 or prompt repair; read `../../skills-shared/model-routing.md` for a custom model,
 unfamiliar parameters or route comparison. The supported default needs neither lookup.
 Read `../../skills-shared/capability-priority.md` when the image is part of a video pipeline.
@@ -104,7 +114,8 @@ Use uploaded images with `--image` or `--images` when they define the subject, p
 
 ## Image Before Video
 
-Prefer image-first when:
+Use suitable supplied or accepted images for the controls below. Consider generating
+a still first only when a required control is missing and the user has authorized it.
 
 - subject identity matters
 - product packaging matters

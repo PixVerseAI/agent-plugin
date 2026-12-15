@@ -12,7 +12,7 @@ For cloud finishing, follow `../../skills-shared/cloud-sandbox.md` when the sand
 Cloud finishing requires the sandbox tools.
 
 When this workflow generates images or video, apply `../../skills-shared/quality-policy.md`:
-GPT Image 2.6 Sunburst 2K/high for images (prefer 4K/high for advertising), Seedance 2.5 1080p with automatic prompt enhancement for video,
+GPT Image 2.6 Sunburst 2K/high for images (prefer 4K/high for advertising), PixVerse V7 1080p first for video, then Seedance 2.5 1080p with its prompt enhancement,
 and a stopped upgrade/fallback choice for Free/Basic or model-entitlement rejection.
 
 One editable production, many deliverables. A variant changes one or a few roles (host,
@@ -44,7 +44,7 @@ Carry accepted assets into the new queue without paying again:
 ```bash
 "${PIXVERSE_RUNTIME}" queue append projects/<slug>-v2/queue.json --project <slug>-v2 --id broll-leaves --reuse <slug>:broll-leaves
 "${PIXVERSE_RUNTIME}" queue append projects/<slug>-v2/queue.json --id host-cat --reuse <slug>:host-cat
-"${PIXVERSE_RUNTIME}" queue append projects/<slug>-v2/queue.json --id take --preflight -- pixverse create reference --model seedance-2.5 ... --images "{{host-cat.path}}" --prompt ...
+"${PIXVERSE_RUNTIME}" queue append projects/<slug>-v2/queue.json --id take --preflight -- pixverse create reference ... --images "{{host-cat.path}}" --prompt ...
 ```
 
 `--reuse <project>:<task-id>` copies the accepted asset's provider path and local file from

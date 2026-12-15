@@ -19,20 +19,52 @@ Generate or transform clips using a live-supported mode and model. Preserve ever
 
 List accessible workspaces or inspect the current selection. Switch only to the user's explicitly requested workspace using the freshly verified expected_current_workspace_id. This does not authorize spending or team administration.
 
-Choose the supported mode matching the requested result: video, reference, transition, extend, modify, upscale or motion-control. Use capabilities for required inputs and limits. Default supported video generation to seedance-2.5 at 1080p. A simple clip is one direct video task. If the requested result requires a control image, explain the additional scope before paid execution and follow the shared confirmation policy.
+Choose the supported mode matching the requested result: video, reference, transition or upscale. Transitions require exactly two ordered keyframes and a compatible model. Keep every input and ask before splitting a sequence. Use capabilities for required inputs and limits. Without a user-selected model, check PixVerse V7 at 1080p first, then Seedance 2.5 at 1080p. Use the first compatible model in the active catalog. A simple clip is one direct video task. If the requested result requires a control image, explain the additional scope before paid execution and follow the shared confirmation policy.
 
 For execution, read `../../skills-shared/execution-surface.md`. It selects the supported CLI or MCP branch, checks account and quality requirements, and preserves submission identity through delivery.
 
 When the requested result is a new or replaced placement in an existing PixVerse website, return the completed asset and its receipt to [Web Design](../pixverse-web-design/SKILL.md) for embedding and acceptance of the revised HTML. For a standalone asset request, complete normal media delivery.
 
+## PixVerse V7 eligibility and controls
+
+Check the selected surface for `pixverse-v7` and the requested mode. If either is missing, including on older CLI versions, report unavailability on that surface. Preserve explicit model, audio and quality choices. Recover uncertain submissions on the original account and workspace.
+
+On MCP, use live `capabilities` for the current region, independently of any promotion. V7 supports only `video` and `reference`. Stop for any unavailable model or operation, including retired commands. Confirm a supported alternative before creating a new request. Never convert a retired operation into a paid reference task automatically.
+
+For an explicitly named V7 model with omitted settings, use **720p, 5 seconds and 16:9** for fixed settings. Supported qualities are 480p, 720p, 1080p and 1440p. Use whole seconds from 3 to 60 and fixed ratios of 16:9, 21:9, 4:3, 1:1, 3:4, 9:16, 3:2 or 2:3. Generated audio is always enabled. If silence is essential, agree on audio removal at export before generation. V7 has no multi-shot, off-peak or Seedance task-type controls.
+
+- Use `video` with a prompt and fixed framing for text alone. An opening image uses automatic framing.
+- Use `reference` with at least one media item. Exactly one video defaults to automatic duration and framing, even with images or audio. Each setting can be fixed independently.
+- A single image alone defaults to automatic framing and fixed duration. All other combinations use fixed settings. A prompt is required except with audio alone.
+
+In `reference` mode, verify these limits against live capabilities. Count repeated images toward the total. Keep all references and request a correction if a limit is exceeded.
+
+- Up to 30 JPEG, PNG or WebP images, each at most 20 MiB and 4096 px per side after compression, strictly below 400 MP combined.
+- Up to five MP4 or MOV videos, each at most 50 MiB and 1920 px per side. Each video must be at least 3 seconds, with at most 30 seconds of video in total.
+- Up to five MP3, audio-only M4A or WAV files, each at most 15 MiB and at least 3 seconds, with at most 30 seconds of audio in total.
+
+Check `account` before submitting. Personal Basic requires an upgrade. For personal Standard at 1080p or 1440p, compare `high_quality_times` with the output count. Pause if the reported balance is insufficient. An absent field is unknown. The service decides eligibility. Use the active team plan in a team workspace.
+
+Personal `video_model_free_remaining` entries for V7 share one promotional balance across eligible resolutions and Canvas. Never add them together or count them as HD trials. Standard promotions cover only 480p and 720p. Never promise free generation or request Relax mode for V7. Stop on entitlement errors and obtain consent before any fallback.
+
 # Create Videos
 
+Answer requests for ideas or prompts in text. If creation intent is unclear, ask
+before account lookup or generation. For one explicitly requested simple clip,
+turn the supplied subject, action or source into a single
+coherent shot. Fill routine framing and motion details locally. Preserve an exact
+prompt when requested. Skip concept selection, storyboards and prompt review unless
+requested or required for the result.
 
+For narrative, advertising, animation or existing-footage requests whose production
+workflow is unresolved, use [Creative Routing](../pixverse-creative-routing/SKILL.md)
+before generation. A clear simple clip stays here. When another Skill already selected
+this video step, keep its recipe and return the clip to it without restarting routing.
 
 ## CLI Execution
 
 Apply `../../skills-shared/quality-policy.md` to all generated images/videos: GPT Image 2.6 Sunburst 2K/high (prefer 4K/high for advertising),
-Seedance 2.5 1080p with automatic prompt enhancement, and an explicit upgrade/fallback
+PixVerse V7 1080p first, then Seedance 2.5 1080p with its prompt enhancement, and an explicit upgrade/fallback
 choice for Free/Basic or model-entitlement rejection.
 
 For an explicitly selected Canvas project or node, read
@@ -49,7 +81,10 @@ Creation command examples below are queue-task fragments, not permission to subm
 
 Read this when the user wants a moving-image result. Ordinary single clips deliver directly after generation and download, without automatic playback inspection, frame sampling, audio checks or QA commands. Checks below apply only when a selected specialized production workflow explicitly needs them or the user requests review.
 
-For a simple prompt-only clip, use the shared contract's direct `route queue` fast path.
+For one explicitly requested new standalone shot, use the shared contract's
+one-call `route queue` with `--standalone` and `--prepared-model <model-id>` once the selected model is known. Prepare Seedance prompts before execution. Omit the shortcut for
+ads, multi-shot clips, edits, batches and production steps. A supplied image alone
+requires no new control art.
 Load these references only when the brief needs them:
 
 - `../../skills-shared/capability-priority.md`: exact control assets, motion/reference modes
@@ -68,40 +103,33 @@ For an explicitly requested MiniMax H3 Max or other alternate model, read
 queue. H3 Max supports video/reference/two-frame transition, with distinct framing
 rules and at most 12 mixed references; it has no generated-audio control.
 
-Use Seedance 2.5 at 1080p for all supported video modes. Apply `../../skills-internal/pixverse-seedance-prompt-enhance/SKILL.md` before preflight. Free/Basic must stop for the subscription/fallback choice; only an accepted fallback uses v6 540p. Preserve the requested mode and references, and explain any capability conflict.
+Choose PixVerse V7 1080p first. If the mode or inputs are unsupported, choose Seedance 2.5 1080p. Only for Seedance, apply `../../skills-internal/pixverse-seedance-prompt-enhance/SKILL.md` before preflight. Free/Basic must stop for the subscription/fallback choice; only an accepted fallback uses v6 540p. Preserve the requested mode and references, and explain any capability conflict.
 
 | User intent | Route |
 |---|---|
-| single simple lightweight prompt-only clip | direct video; Seedance 2.5 1080p; v6 540p only after fallback consent; no hidden image task |
-| serious/high-fidelity single clip without identity lock | Seedance 2.5 1080p; v6 540p only after fallback consent |
-| short clip with exact character/product/opening-frame lock | explicitly approved account-compatible image/plate, then v6 or Seedance 2.5 video/reference |
-| style/identity uncertain | image board first, then video |
-| user uploaded subject/product/character | image-to-video or Seedance reference; do not drop the asset |
+| single simple lightweight prompt-only clip | direct video; PixVerse V7 1080p first, then Seedance 2.5 1080p; v6 540p only after fallback consent; no hidden image task |
+| serious/high-fidelity single clip without identity lock | PixVerse V7 1080p first, then Seedance 2.5 1080p; v6 540p only after fallback consent |
+| short clip with exact character/product/opening-frame lock | bind the existing suitable reference or opening frame; create a missing control only within the authorized scope, then use the account-compatible video/reference mode |
+| style/identity uncertain | check existing selections first and add a board only for an authorized unresolved need |
+| user uploaded subject/product/character | image-to-video or compatible reference mode; do not drop the asset |
 | multiple subjects need consistency | `pixverse create reference` |
 | first/last frame transformation | `pixverse create transition` |
-| motion follows a reference video | Seedance `create reference --task-type reference`; assign the video's motion role |
-| continue an existing clip | Seedance reference `--task-type extend` |
-| change an existing clip | Seedance reference `--task-type edit` |
+| motion follows a reference video | compatible `create reference --task-type reference`; assign the video's motion role |
+| continue an existing clip | compatible reference `--task-type extend` |
+| change an existing clip | compatible reference `--task-type edit` |
 | improve resolution | `pixverse create upscale` |
 | stitch clips/subtitle/BGM | `../pixverse-video-editing/SKILL.md` |
 
-## Pick Production Skill
-
-- product/brand/ecommerce: `../pixverse-product-video/SKILL.md`
-- creator/social ad: `../pixverse-ugc-video/SKILL.md`
-- music/dance/lyrics/performance: `../pixverse-music-video/SKILL.md`
-- narrative/trailer/story scene: `../pixverse-cinematic-story/SKILL.md`
-- vertical short drama: `../pixverse-short-drama/SKILL.md`
-- game teaser: `../pixverse-game-trailer/SKILL.md`
-- recurring cast/props: `../pixverse-character-sheet/SKILL.md`
-
 ## Default Work Shape
 
-Classify dynamically before routing:
+For a simple shot with suitable references, proceed directly. Use the planning guidance
+below only when additional production work is needed. Before adding control art, check
+[character-asset reuse](../pixverse-creative-routing/SKILL.md#reuse-existing-character-assets)
+and create only concrete missing assets within the authorized scope.
 
 - Quick task: usually one shot/beat, no recurring identity, no exact plate, low revision stakes. Generate the requested medium directly.
 - Controlled shot: short can still be serious when product, character, exact first frame, UI/text, or brand fidelity matters. Add only the necessary explicit control asset.
-- Short-film project: multiple scenes/beats, recurring cast, animation, dialogue, trailer/advertising delivery, or revision workflow. Lock character, scene/look, and individual shot boards before motion.
+- Short-film project: linked scenes or beats with continuity, dialogue or planned coverage. Lock character, scene/look, and individual shot boards before motion.
 - Long-form project: episodic or feature-length. Lock script and bibles, then divide into acts/reels/scenes/shots and independently approved scene batches.
 
 For serious work:
@@ -109,14 +137,14 @@ For serious work:
 1. clarify only if a missing choice changes cost or format
 2. classify user assets as identity, product, storyboard, style, motion, audio, or raw material
 3. plan 2-4 creative routes when aesthetics are open
-4. generate still control assets only after their own quote and approval
-5. show and approve character/look assets before per-shot boards; show boards before video
+4. reuse supplied or accepted controls; preflight any needed new assets under the effective confirmation policy
+5. carry forward prior character, look and board selections; present new options when a selection is required
 6. render video from the approved per-shot route
 7. surface each successful preview immediately; perform QA only when this specialized workflow names required checks, then record memory and hand off project files
 
 ## Model Bias
 
-- Use `seedance-2.5` at 1080p for drafts and final video, with the prompt-enhancement skill.
+- Apply the same model order to drafts and final video. Check V7 parameters against the selected mode. The following Seedance limits apply only to Seedance.
 - Use its `video`, `reference` or two-frame `transition` contract as appropriate. Edits and
   extensions use `create reference --task-type edit|extend`; motion references also use reference.
 - Preserve the reference chain on creative failure. Account failures stop for user choice.
@@ -125,4 +153,4 @@ For serious work:
   A guaranteed silent export requires removing its audio track through the editing workflow.
 - Ordinary generation still delivers directly; enhancement does not add automatic media QA.
 
-Read `../../skills-shared/exploration-patterns.md` when the user wants "cool", "surprising", "not generic", or "like this reference".
+Read `../../skills-shared/exploration-patterns.md` for requested concept exploration.

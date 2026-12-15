@@ -31,7 +31,7 @@ Run helper commands through `"${PIXVERSE_RUNTIME}"`. Do not assume the user's cu
 ## CLI Execution
 
 Apply `../../skills-shared/quality-policy.md` to all generated images/videos: GPT Image 2.6 Sunburst 2K/high (prefer 4K/high for advertising),
-Seedance 2.5 1080p with automatic prompt enhancement, and an explicit upgrade/fallback
+PixVerse V7 1080p first, then Seedance 2.5 1080p with its prompt enhancement, and an explicit upgrade/fallback
 choice for Free/Basic or model-entitlement rejection.
 
 For an explicitly selected Canvas project or node, read
@@ -63,7 +63,7 @@ Read:
 4. Render the requested duration and count through the account-compatible route. Multi-shot work uses accepted product references and individual shot boards. Standalone still deliverables use `../pixverse-product-stills/SKILL.md`.
 5. QA for product fidelity, crop, logo/text drift, and useful motion.
 
-Use `seedance-2.5` at 1080p for both preview and final shots. Apply `../../skills-internal/pixverse-seedance-prompt-enhance/SKILL.md` before preflight; preserve the workflow-specific creative controls.
+Use the first compatible model for previews and final shots. Prefer PixVerse V7 1080p, then Seedance 2.5 1080p. Apply `../../skills-internal/pixverse-seedance-prompt-enhance/SKILL.md` only for Seedance. Preserve the workflow's creative controls.
 
 If a premium image-model comparison is requested, compare GPT Image 2.6 Sunburst High and Nano Banana Pro
 (`gemini-3.0`) on the same brief. Include both tasks in preflight; comparison is optional.
@@ -100,7 +100,7 @@ pixverse create image --model gpt-image-2.6-sunburst --quality 1440p --detail-le
 Video:
 
 ```bash
-pixverse create reference --model seedance-2.5 --quality 1080p --duration 15 --aspect-ratio 9:16 --images {{board.path}} --prompt "..."
+pixverse create reference --quality 1080p --duration 15 --aspect-ratio 9:16 --images {{board.path}} --prompt "..."
 ```
 
 Use `pixverse-runtime queue` for board-to-video chains.

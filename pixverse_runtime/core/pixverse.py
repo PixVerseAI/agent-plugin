@@ -15,6 +15,9 @@ from typing import Any
 
 from .capabilities import load_create_capabilities
 from .generation_contract import (
+    INSUFFICIENT_BALANCE_CODES as INSUFFICIENT_BALANCE_CODES,
+)
+from .generation_contract import (
     _parse_error_payload as _parse_error_payload,
 )
 from .generation_contract import (
@@ -46,30 +49,30 @@ from .model_defaults import (
     IMAGE_MODEL,
     IMAGE_QUALITY,
     LEGACY_SUNBURST_MODEL,
+    SECONDARY_VIDEO_MODEL,
     VIDEO_MODEL,
     VIDEO_QUALITY,
 )
 from .region import effective_pixverse_region
 from .shell import CommandResult, run_json
 
+# Retain the parser for old receipts and reconciliation only.
+RETIRED_CREATE_KINDS = {"modify", "motion-control", "extend"}
+RETIRED_VIDEO_MODELS = {"v4.5", "v5", "v5.5", "v5.6", "happyhorse-1.0", "sora-2", "sora-2-pro"}
+RETIRED_IMAGE_MODELS = {"seedream-4.5", "seedream-5.0-lite"}
 CREATE_KINDS = {
     "video",
     "image",
     "transition",
     "voice",
     "music",
-    "extend",
-    "modify",
     "upscale",
     "reference",
-    "motion-control",
     "template",
 }
 CONCURRENCY_CODES = {429, 500041, 500042, 500044}
-INSUFFICIENT_BALANCE_CODES = {500043}
 PROMPT_CODES = {400018, 400038}
 PARAM_CODES = {400017}
-MEMBERSHIP_CODES = {500323, 500342}
 DOWNLOAD_INITIAL_FEEDBACK_SECONDS = 2.0
 DOWNLOAD_MAX_FEEDBACK_SECONDS = 30.0
 
@@ -87,7 +90,7 @@ def create_kind(argv: list[str]) -> str:
     normalized = _normalize_pixverse_create_globals(argv)
     if len(normalized) >= 3 and normalized[1] == "create":
         kind = normalized[2]
-        if kind in CREATE_KINDS:
+        if kind in CREATE_KINDS or kind in RETIRED_CREATE_KINDS:
             return kind
     if argv[1:3] == ["miniapps", "create"]:
         raise ValueError(
@@ -96,7 +99,42 @@ def create_kind(argv: list[str]) -> str:
     raise ValueError("queued command must be `pixverse create <kind> ...`")
 
 
-def apply_generation_defaults(argv: list[str], *, legacy_receipt: bool = False) -> list[str]:
+def preferred_video_model(argv: list[str], capabilities: dict[str, Any]) -> str:
+    """Choose before submission, using the selected mode's installed contract.
+
+    Never probe an unreleased model with a paid request. An older CLI keeps
+    Seedance, whose own capability checks still run before any submission.
+    """
+    kind = create_kind(argv)
+    # The V7 contract currently covers global video and reference creation only.
+    if kind not in {"video", "reference"} or effective_pixverse_region(argv[1:]) != "global":
+        return SECONDARY_VIDEO_MODEL
+    mode = capabilities.get("modes", {}).get(kind, {})
+    if VIDEO_MODEL not in mode.get("model_ids", []):
+        return SECONDARY_VIDEO_MODEL
+    quality = _argv_option_value(argv, "--quality", "-q") or VIDEO_QUALITY
+    params = mode.get("model_parameters", {})
+    quality_spec = params.get("quality", {}).get(VIDEO_MODEL, {})
+    if quality not in quality_spec.get("enum", []) or quality_spec.get("supported") is False:
+        return SECONDARY_VIDEO_MODEL
+    task_type = _argv_option_value(argv, "--task-type")
+    if task_type and task_type not in params.get("task_type", {}).get(VIDEO_MODEL, {}).get(
+        "enum", []
+    ):
+        return SECONDARY_VIDEO_MODEL
+    candidate = [*argv, "--model", VIDEO_MODEL]
+    if not _argv_option_value(argv, "--quality", "-q"):
+        candidate += ["--quality", quality]
+    try:
+        validate_create_argv(candidate, capabilities=capabilities)
+    except ValueError:
+        return SECONDARY_VIDEO_MODEL
+    return VIDEO_MODEL
+
+
+def apply_generation_defaults(
+    argv: list[str], *, legacy_receipt: bool = False, capabilities: dict[str, Any] | None = None
+) -> list[str]:
     """Materialize defaults when authoring a new queue, preserving explicit choices.
 
     Do not rewrite saved queues at load/run time: their commands may already have
@@ -108,13 +146,16 @@ def apply_generation_defaults(argv: list[str], *, legacy_receipt: bool = False) 
     except ValueError:
         return args
     model = _argv_option_value(args, "--model", "-m")
+    explicit_model = bool(model)
     if not model:
         if kind == "image":
             model = LEGACY_SUNBURST_MODEL if legacy_receipt else IMAGE_MODEL
-        elif kind in {"video", "reference"}:
-            model = VIDEO_MODEL
-        elif kind == "transition" and len(_argv_list_option_values(args, "--images")) == 2:
-            model = VIDEO_MODEL
+        elif kind in {"video", "reference"} or (
+            kind == "transition" and len(_argv_list_option_values(args, "--images")) == 2
+        ):
+            model = preferred_video_model(
+                args, load_create_capabilities() if capabilities is None else capabilities
+            )
         if model:
             args.extend(["--model", model])
     sunburst_image = kind == "image" and model in {
@@ -126,11 +167,46 @@ def apply_generation_defaults(argv: list[str], *, legacy_receipt: bool = False) 
             legacy_receipt or _argv_option_value(args, "--output-format").lower() != "gif"
         ):
             args.extend(["--quality", IMAGE_QUALITY])
-        elif model == VIDEO_MODEL:
+        elif model == SECONDARY_VIDEO_MODEL or (model == VIDEO_MODEL and not explicit_model):
             args.extend(["--quality", VIDEO_QUALITY])
     if sunburst_image and not _argv_option_value(args, "--detail-level"):
         args.extend(["--detail-level", IMAGE_DETAIL])
+    if model == "pixverse-v7" and kind in {"video", "reference"} and not legacy_receipt:
+        images, videos, audios = _reference_counts(args)
+        single_video = kind == "reference" and videos == 1
+        automatic_framing = (
+            bool(_argv_option_value(args, "--image", "--asset-image"))
+            if kind == "video"
+            else single_video or (images, videos, audios) == (1, 0, 0)
+        )
+        if not _argv_option_value(args, "--quality", "-q"):
+            args.extend(["--quality", "720p"])
+        if not _argv_option_value(args, "--duration", "-d"):
+            args.extend(["--duration", "auto" if single_video else "5"])
+        if not _argv_option_value(args, "--aspect-ratio"):
+            args.extend(["--aspect-ratio", "auto" if automatic_framing else "16:9"])
     return args
+
+
+def _reference_counts(argv: list[str]) -> tuple[int, int, int]:
+    return (
+        len(_argv_list_option_values(argv, "--images")),
+        len(_argv_list_option_values(argv, "--videos")),
+        len(_argv_list_option_values(argv, "--audios")),
+    )
+
+
+def retired_creation_reason(kind: str, model: str) -> str:
+    if kind in RETIRED_CREATE_KINDS:
+        return f"pixverse create {kind} is retired and is not supported for new requests"
+    if (
+        (kind in {"video", "transition", "reference"} and model in RETIRED_VIDEO_MODELS)
+        or (kind == "image" and model in RETIRED_IMAGE_MODELS)
+        or (kind == "transition" and model in {"kling-o3-4k", "kling-3.0-4k"})
+        or (kind == "reference" and model == "kling-o3-4k")
+    ):
+        return f"model {model!r} is no longer supported by pixverse create {kind}"
+    return ""
 
 
 def validate_queue_scope(argv: list[str]) -> None:
@@ -152,6 +228,30 @@ def validate_create_argv(argv: list[str], *, capabilities: dict[str, Any] | None
         if quality and quality != "2160p":
             raise ValueError("PixVerse video upscale supports only --quality 2160p")
     model = _argv_option_value(argv, "--model", "-m")
+    reason = retired_creation_reason(kind, model)
+    if reason:
+        raise ValueError(reason)
+    if kind == "transition" and len(_argv_list_option_values(argv, "--images")) != 2:
+        raise ValueError("PixVerse transition requires exactly two keyframe images")
+    if capabilities is None:
+        capabilities = load_create_capabilities()
+    if model == "pixverse-v7":
+        if effective_pixverse_region(argv[1:]) == "cn":
+            raise ValueError("PixVerse V7 is only supported in the global region")
+        if kind not in {"video", "reference"}:
+            raise ValueError("PixVerse V7 is supported only for video and reference generation")
+        if _argv_has_option(argv, "--no-audio"):
+            raise ValueError(
+                "PixVerse V7 audio is always enabled. A silent export requires local editing."
+            )
+        for flag in ("--multi-shot", "--no-multi-shot", "--off-peak", "--task-type"):
+            if _argv_has_option(argv, flag):
+                raise ValueError(f"PixVerse V7 does not support {flag}")
+        if (
+            _argv_has_option(argv, "--relax-mode")
+            and _argv_option_value(argv, "--relax-mode").lower() != "false"
+        ):
+            raise ValueError("PixVerse V7 does not support Relax mode")
     if model == "seedance-2.5":
         if kind not in {"video", "reference", "transition"}:
             raise ValueError(
@@ -173,7 +273,14 @@ def validate_create_argv(argv: list[str], *, capabilities: dict[str, Any] | None
                 raise ValueError(message)
         quality = _argv_option_value(argv, "--quality", "-q")
         if quality and quality not in {"480p", "720p", "1080p"}:
-            raise ValueError("Seedance 2.5 quality must be 480p, 720p, or 1080p")
+            mode = capabilities.get("modes", {}).get(kind, {})
+            available = (
+                mode.get("model_parameters", {}).get("quality", {}).get(model, {}).get("enum", [])
+            )
+            if quality != "2160p" or quality not in available:
+                raise ValueError(
+                    "Seedance 2.5 quality must be 480p, 720p, 1080p or an advertised 2160p"
+                )
         aspect_ratio = _argv_option_value(argv, "--aspect-ratio")
         if (
             aspect_ratio
@@ -199,8 +306,6 @@ def validate_create_argv(argv: list[str], *, capabilities: dict[str, Any] | None
                 raise ValueError(
                     "Seedance 2.5 --task-type must be auto, reference, edit, or extend"
                 )
-        if kind == "transition" and len(_argv_list_option_values(argv, "--images")) != 2:
-            raise ValueError("Seedance 2.5 transition requires exactly two keyframe images")
         if kind == "reference":
             reference_limits = {"--images": 30, "--videos": 10, "--audios": 10}
             reference_counts = {
@@ -213,6 +318,10 @@ def validate_create_argv(argv: list[str], *, capabilities: dict[str, Any] | None
                     )
             if sum(reference_counts.values()) > 50:
                 raise ValueError("Seedance 2.5 reference accepts at most 50 total media references")
+    if kind == "music" and model in {"music-v1", "music-v2"} and _argv_has_option(argv, "--lyrics"):
+        raise ValueError(
+            f"{model} does not support --lyrics; choose automatic lyrics or instrumental"
+        )
     if kind == "music" and (
         _argv_has_option(argv, "--no-duration-auto")
         or _argv_option_value(argv, "--duration-seconds")
@@ -262,6 +371,8 @@ def _normalize_pixverse_create_globals(argv: list[str]) -> list[str]:
 def _parameter_flags(parameter: dict[str, Any]) -> list[str]:
     if parameter.get("flag") == "--quality":
         return ["--quality", "-q"]
+    if parameter.get("flag") == "--duration":
+        return ["--duration", "-d"]
     declaration = str(parameter.get("flag") or "")
     flags: list[str] = []
     for part in declaration.replace(",", "/").split("/"):
@@ -364,12 +475,58 @@ def _model_parameter_contracts(
     return contracts
 
 
+def _reference_overrides(
+    argv: list[str], mode: dict[str, Any], model: str
+) -> dict[str, dict[str, Any]]:
+    """Apply the CLI's media-count and duration conditions before checking prompt and enums."""
+    counts = dict(zip(("images", "videos", "audios"), _reference_counts(argv)))
+    duration = _argv_option_value(argv, "--duration", "-d")
+
+    def matches(key: str, condition: Any) -> bool:
+        if key == "duration":
+            if isinstance(condition, dict) and "in" in condition:
+                return duration in {str(v) for v in condition["in"]}
+            if not isinstance(condition, dict):
+                return duration == ("auto" if condition == 0 else str(condition))
+            count = int(bool(duration))
+        elif key in counts and isinstance(condition, dict):
+            count = counts[key]
+        else:
+            return False
+        return (
+            not condition.keys() - {"min_count", "max_count", "present"}
+            and condition.get("min_count", 0) <= count <= condition.get("max_count", count)
+            and condition.get("present", bool(count)) == bool(count)
+        )
+
+    overrides = {}
+    for rule in mode.get("model_rules", {}).get(model, []):
+        when = rule.get("when", {})
+        if when and all(matches(key, value) for key, value in when.items()):
+            for name, parameter in rule["parameters"].items():
+                override = dict(parameter)
+                if name == "duration" and "enum" in override:
+                    override["enum"] = [
+                        "auto" if v in (0, "0") else str(v) for v in override["enum"]
+                    ]
+                overrides[name] = override
+    return overrides
+
+
 def _validate_create_capability_argv(
     argv: list[str], *, kind: str, model: str, capabilities: dict[str, Any] | None = None
 ) -> None:
     create = load_create_capabilities() if capabilities is None else capabilities
     modes = create.get("modes") if isinstance(create.get("modes"), dict) else {}
     mode = modes.get(kind) if isinstance(modes, dict) else None
+    if model == "pixverse-v7" and (
+        not isinstance(mode, dict)
+        or not isinstance(mode.get("model_ids"), list)
+        or model not in mode["model_ids"]
+    ):
+        raise ValueError(
+            f"model {model!r} is not supported by the installed CLI for pixverse create {kind}"
+        )
     if not isinstance(mode, dict):
         return
     parameters = mode.get("parameters") if isinstance(mode.get("parameters"), dict) else {}
@@ -384,18 +541,30 @@ def _validate_create_capability_argv(
         **parameters,
     }
     selected_model = model or str(mode.get("default_model") or "")
+    if not model and (reason := retired_creation_reason(kind, selected_model)):
+        raise ValueError(reason)
+    if not model and selected_model == "pixverse-v7":
+        raise ValueError(
+            "The CLI default has changed. Author a new queue with an explicit model before submission."
+        )
     model_ids = mode.get("model_ids")
     if model and isinstance(model_ids, list) and (model not in model_ids):
         raise ValueError(f"model {model!r} is not supported by pixverse create {kind}")
-    if selected_model in {"minimax-h3", "minimax-h3-max"} and kind == "video":
+    if selected_model in {"minimax-h3", "minimax-h3-max", "pixverse-v7"} and kind == "video":
         aspect = _argv_option_value(argv, "--aspect-ratio")
-        image = _argv_option_value(argv, "--image")
+        image = _argv_option_value(argv, "--image", "--asset-image")
         if not image and aspect == "auto":
             raise ValueError(f"{selected_model} text-to-video does not support --aspect-ratio auto")
         if image and aspect and (aspect != "auto"):
             raise ValueError(
                 f"{selected_model} image-to-video forces automatic framing; omit --aspect-ratio or use auto, or choose reference mode for a fixed ratio"
             )
+    overrides = {}
+    if kind == "reference" and selected_model in {"pixverse-v7", "seedance-2.5"}:
+        overrides = _reference_overrides(argv, mode, selected_model)
+        for name, override in overrides.items():
+            if name in parameters:
+                parameters[name] = {**parameters[name], **override}
     for name, parameter in parameters.items():
         if not isinstance(parameter, dict):
             continue
@@ -407,6 +576,8 @@ def _validate_create_capability_argv(
             if parameter_type not in {"boolean", "media_list"}
             else ""
         )
+        if selected_model == "pixverse-v7" and name == "prompt" and not value.strip():
+            value = ""
         if parameter.get("required") is True and (
             not (present and (values or value or parameter_type == "boolean"))
         ):
@@ -433,6 +604,12 @@ def _validate_create_capability_argv(
         _argv_option_value(argv, "--quality", "-q"),
         _argv_has_option(argv, "--image") or _argv_has_option(argv, "--images"),
     )
+    # A parameter may have a deny-by-default contract with model-specific opt-ins.
+    for name, parameter in parameters.items():
+        if isinstance(parameter, dict) and parameter.get("supported") is False:
+            contracts.setdefault(name, parameter)
+    for name, override in overrides.items():
+        contracts[name] = {**contracts.get(name, {}), **override}
     for name, contract in contracts.items():
         parameter = parameters.get(name) or shared.get(name)
         if not isinstance(parameter, dict):
@@ -524,10 +701,7 @@ def _validate_create_capability_argv(
         )
         image_count = len(_parameter_list_values(argv, image_parameter))
         variants = mode.get("variants") if isinstance(mode.get("variants"), dict) else {}
-        variant_name = (
-            "two_frames" if image_count == 2 else "multi_frame" if image_count >= 3 else ""
-        )
-        variant = variants.get(variant_name) if isinstance(variants, dict) else None
+        variant = variants.get("two_frames")
         allowed_models = variant.get("allowed_models") if isinstance(variant, dict) else None
         if (
             selected_model
@@ -565,14 +739,16 @@ def _argv_has_option(argv: list[str], name: str) -> bool:
 
 
 def _argv_list_option_values(argv: list[str], name: str) -> list[str]:
-    try:
-        index = argv.index(name) + 1
-    except ValueError:
-        return []
     values: list[str] = []
-    while index < len(argv) and (not argv[index].startswith("-")):
-        values.append(argv[index])
+    for index, token in enumerate(argv):
+        if token.startswith(f"{name}="):
+            values.append(token.split("=", 1)[1])
+        elif token != name:
+            continue
         index += 1
+        while index < len(argv) and not argv[index].startswith("-"):
+            values.append(argv[index])
+            index += 1
     return values
 
 

@@ -77,6 +77,16 @@ def template_detail(argv: list[str]) -> dict[str, Any]:
 
 
 def validate_template_options(argv: list[str], detail: dict[str, Any]) -> None:
+    if any(arg.split("=", 1)[0] == "--video" for arg in with_literal_prompt(argv)):
+        fields = detail.get("input_fields")
+        if not (
+            is_canvas_template(detail)
+            and isinstance(fields, list)
+            and any(
+                isinstance(field, dict) and field.get("content_type") == "video" for field in fields
+            )
+        ):
+            raise ValueError("--video requires a template with a video slot in input_fields")
     if is_canvas_template(detail):
         argv = canvas_options(argv)
         forbidden = {

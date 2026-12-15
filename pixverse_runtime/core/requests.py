@@ -12,10 +12,12 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
+from .account import VIDEO_GENERATION_KINDS, video_credit_guidance
 from .account import account_identity as identity
 from .billing import _entitlement_issues, billing_snapshot, insufficient_balance_blocker, quote_argv
 from .capabilities import load_create_capabilities
 from .generation_contract import (
+    INSUFFICIENT_BALANCE_CODES,
     MEDIA_ID_ARRAYS,
     MEDIA_ID_FIELDS,
     PUBLIC_FAILURE_MESSAGES,
@@ -26,7 +28,7 @@ from .generation_contract import (
     review_failure,
     valid_media_id,
 )
-from .model_defaults import LEGACY_SUNBURST_MODEL
+from .model_defaults import DEFAULT_VIDEO_MODELS, LEGACY_SUNBURST_MODEL, VIDEO_QUALITY
 from .pixverse import (
     _argv_option_value,
     apply_generation_defaults,
@@ -162,6 +164,10 @@ def prepare(
         "basic_fallback_accepted": accept_basic_fallback,
     }
     quote["blocker"] = insufficient_balance_blocker(quote)
+    if quote["blocker"] == "insufficient_balance" and kind in VIDEO_GENERATION_KINDS:
+        quote["video_credit_guidance"] = video_credit_guidance(
+            line, account.get("credits_total"), load_create_capabilities()
+        )
     quote["identity"] = identity(snapshot)
     return argv, quote
 
@@ -202,7 +208,20 @@ def create(
             # Older receipts store the effective command, including the original model.
             # Rebuild omitted defaults in their original order for fingerprint comparison.
             bound_model = _argv_option_value(bound, "--model", "-m")
-            matches = supplied == bound or apply_generation_defaults(supplied) == bound
+            # A capability refresh may change the default in either direction.
+            # Rebuild the saved invocation without reselecting its model.
+            original = supplied
+            if bound_model in DEFAULT_VIDEO_MODELS and not _argv_option_value(
+                supplied, "--model", "-m"
+            ):
+                original = [*supplied, "--model", bound_model]
+                if bound_model == "pixverse-v7" and not _argv_option_value(
+                    supplied, "--quality", "-q"
+                ):
+                    original += ["--quality", VIDEO_QUALITY]
+            matches = supplied == bound or apply_generation_defaults(original) == bound
+            if not matches and bound_model == "pixverse-v7":
+                matches = apply_generation_defaults(original, legacy_receipt=True) == bound
             if not matches and bound_model == LEGACY_SUNBURST_MODEL:
                 matches = apply_generation_defaults(supplied, legacy_receipt=True) == bound
             snapshot = billing_snapshot(
@@ -281,6 +300,28 @@ def create(
         record["incomplete_receipt"] = not complete
         if not result.ok:
             record["error"] = classify_error(result, payload)
+            if (
+                record["error"] == "insufficient_balance"
+                and kind in VIDEO_GENERATION_KINDS
+                and not ids
+                and not outputs
+                and str(payload.get("code")) in {str(code) for code in INSUFFICIENT_BALANCE_CODES}
+            ):
+                record["status"] = "failed"
+                credits = None
+                try:
+                    refreshed = billing_snapshot(
+                        usage_limit=0, include_slots=False, include_model_catalogs=False
+                    )
+                    if identity(refreshed) == record["identity"]:
+                        credits = refreshed["account"].get("credits_total")
+                except (ValueError, OSError, subprocess.TimeoutExpired):
+                    pass
+                record["video_credit_guidance"] = video_credit_guidance(
+                    quote["lines"][0],
+                    credits,
+                    load_create_capabilities(),
+                )
             record["message"] = PUBLIC_FAILURE_MESSAGES.get(
                 record["error"], result.stderr or result.stdout
             )
@@ -465,6 +506,15 @@ def follow(request_id: str, *, download: bool = False) -> dict:
                         cause, PUBLIC_FAILURE_MESSAGES["generation_failed"]
                     ),
                 )
+                if (
+                    cause == "insufficient_balance"
+                    and create_kind(record["argv"]) in VIDEO_GENERATION_KINDS
+                ):
+                    record["video_credit_guidance"] = video_credit_guidance(
+                        record["quote"]["lines"][0],
+                        snapshot["account"].get("credits_total"),
+                        load_create_capabilities(),
+                    )
             else:
                 record.pop("error", None)
                 record.pop("message", None)

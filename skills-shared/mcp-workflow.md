@@ -1,5 +1,10 @@
 # MCP Workflow
 
+Before discovery, distinguish “think of a cat video” from “make a cat video now”.
+Answer idea, prompt and planning requests in text without account or generation tools.
+Respect instructions to wait. If creation intent is unclear, ask one focused question
+before running tools.
+
 Use this branch only after `execution-surface.md` selects MCP. Call the host's registered
 PixVerse tools directly; never run shell commands, raw HTTP, `pixverse-runtime` or an undeclared cloud executor for direct service operations.
 Host OAuth owns credentials. A manifest URL alone does not establish a callable connection.
@@ -18,6 +23,15 @@ voice choices, and `template` detail for selected templates. Inspect conditional
 reference support and pagination. Never infer an interface from CLI flags or a remembered schema.
 The live contract overrides snapshots; stop on a material mismatch. Check only tools required by
 the requested outcome, rather than demanding a fixed tool inventory or count.
+
+Only for an explicit request to generate one new standalone still or one simple
+single-shot clip, resolve routine details from the brief and defaults. Keep ads,
+continuity work, batches, retries and production steps on their regular workflows.
+Check only the selected mode and model. When the host allows
+it, read independent capabilities and the current batch's account together. Reuse
+those results for this batch while the connection, workspace and inputs are unchanged.
+Preserve required imports, any available quote and the confirmation policy below.
+Skip unrelated catalog searches, setup probes and planning calls.
 
 ## Quality, Account And Spending
 
@@ -44,6 +58,17 @@ Only explicit fallback consent permits a quality downgrade, with all references 
 An entitlement or balance rejection stops remaining submissions, without transport fallback.
 Audio and template choices require their actual catalog/entitlements, not an invented fallback.
 A simple video with unspecified duration defaults to five seconds where the selected mode supports it.
+
+Without a user-selected model, check live support for PixVerse V7 1080p first and
+Seedance 2.5 1080p second. Preserve explicit settings and references. Resolve this
+before submission. Never retry on another model after a rejection.
+
+When a quote for one video exceeds spendable credits or the service rejects it for
+insufficient credits, follow the one-video comparison in `quality-policy.md`.
+Recheck the active balance and member cap. Offer one verified affordable alternative
+with the trade-off, or disclose when no price is available. Respect explicit model
+choices. Wait for consent and preflight again even under skip. A zero balance calls
+for wallet guidance. Unresolved tasks stay on read-only recovery.
 
 Use a live generation quote when the selected operation exposes one. For generation without a live quote, state scope and planned generation count, then proceed
 under default skip. A paid replacement for a confirmed failed task requires the user’s explicit choice even under skip. Honor a request to confirm each batch; obtain approval before submitting

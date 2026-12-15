@@ -3,7 +3,7 @@
 This workflow accepts exactly one measured 4–30s source video. Preserve that full duration,
 display aspect, motion, performance, camera, cuts, lighting, pacing and default audio.
 An out-of-range source needs a genuinely supported broader route or an explicit change
-of scope, not a secret trim, loop, freeze or clamp. Inspect current PixVerse modify/edit
+of scope, not a secret trim, loop, freeze or clamp. Inspect current PixVerse reference-edit
 capabilities before spending: generative reference video is not proof of exact video editing.
 
 ## One Mapping Per Output

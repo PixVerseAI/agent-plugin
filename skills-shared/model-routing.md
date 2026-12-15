@@ -1,17 +1,17 @@
 # Model Routing
 
 Apply `./quality-policy.md` for every image/video workflow. These are plugin creative
-choices; upstream capability defaults do not override them.
+choices. For video, choose PixVerse V7 1080p first and Seedance 2.5 1080p second. Resolve the model for each mode before submission. A user-selected model always wins.
 
 | Need | Default route |
 |---|---|
 | Any final still, draft, reference board, character/scene/product/UI plate | `gpt-image-2.6-sunburst --quality 1440p --detail-level high` (2K/high) |
 | Advertising images and ad control plates | Prefer `gpt-image-2.6-sunburst --quality 2160p --detail-level high` (4K/high) |
-| Text-only or opening-frame video, preview or final | `seedance-2.5 --quality 1080p` through `create video` |
-| Identity/style/motion/audio reference or ordered independent keyframes | Seedance 2.5 `create reference`, 1080p |
-| Strict first/last frames | Seedance 2.5 two-frame `create transition`, 1080p |
-| Edit source video or its sound | Seedance 2.5 `create reference --task-type edit`, auto duration/framing |
-| Continue source video | Seedance 2.5 `create reference --task-type extend`, auto framing |
+| Text-only or opening-frame video, preview or final | First compatible model, `--quality 1080p` through `create video` |
+| Identity/style/motion/audio reference or ordered independent keyframes | First compatible `create reference`, 1080p |
+| Strict first/last frames | First compatible two-frame `create transition`, 1080p |
+| Edit source video or its sound | First compatible `create reference --task-type edit`, auto duration/framing |
+| Continue source video | First compatible `create reference --task-type extend`, auto framing |
 | User accepts image fallback after the subscription choice | `gemini-3.1-flash-lite --quality 1080p`, no detail flag |
 | User accepts video fallback after the subscription choice | `v6 --quality 540p`, only supported modes |
 | Narration / BGM | `speech-2.8-hd` with an explicit voice / `music-2.6`, instrumental unless requested |
@@ -20,8 +20,8 @@ Always apply `../skills-internal/pixverse-seedance-prompt-enhance/SKILL.md` to S
 before preflight. Draft intent does not lower model, resolution or detail. Honor explicit
 model/format/quality/reference choices; make any incompatible constraint visible before spend.
 
-For animated faceless production, `pixverse-explainer` keeps this Seedance 2.5 1080p
-default and submits its filled block template as the prompt; follow its
+For animated faceless production, `pixverse-explainer` keeps the same PixVerse V7 then Seedance 2.5
+priority at 1080p and submits its filled block template as the prompt; follow its
 `../skills/pixverse-explainer/references/model-route.md`. Gemini Omni Flash is an
 on-request alternative there.
 
@@ -43,14 +43,13 @@ current input duration limits too. Reference mode requires a prompt and a visual
 using audio. It has no CLI audio, multi-shot or off-peak flag; sound and intended cuts belong
 in the enhanced prompt. Guaranteed silent delivery needs audio removal at export.
 
-Native `create extend`, `create modify` and `create motion-control` have different model
-contracts; prefer Seedance's reference task for compatible creative needs. If the user asks
-for a specific native operation, verify its model rather than attaching Seedance to an
-unsupported command. CLI transitions require exactly two ordered keyframes. If three or more exact frames are
+Verify the exact model and
+mode for any explicit request. If a command is retired, stop and obtain approval before
+using another workflow. CLI transitions require exactly two ordered keyframes. If three or more exact frames are
 requested, keep all inputs and explain the limit before submission. Ask whether the user
 wants separate two-frame transitions or can use the images as semantic references.
 
-For 3:2/2:3 or under-four-second video, explain Seedance's capability wall. A compatible
+If V7 cannot support a 3:2/2:3 or under-four-second video, explain Seedance's capability wall. A compatible
 v6 route or an agreed delivery adaptation requires an explicit choice and fresh preflight.
 Never discard identity references or change the story silently to fit a fallback.
 

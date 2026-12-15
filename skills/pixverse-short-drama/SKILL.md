@@ -24,7 +24,7 @@ Run helper commands through `"${PIXVERSE_RUNTIME}"`. Do not assume the user's cu
 ## CLI Execution
 
 Apply `../../skills-shared/quality-policy.md` to all generated images/videos: GPT Image 2.6 Sunburst 2K/high (prefer 4K/high for advertising),
-Seedance 2.5 1080p with automatic prompt enhancement, and an explicit upgrade/fallback
+PixVerse V7 1080p first, then Seedance 2.5 1080p with its prompt enhancement, and an explicit upgrade/fallback
 choice for Free/Basic or model-entitlement rejection.
 
 For an explicitly selected Canvas project or node, read
@@ -71,15 +71,28 @@ Read:
 
 ## Character Rules
 
-If the user wants a series, use `../pixverse-character-sheet/SKILL.md` first or create character boards. Consistency beats novelty.
+For a series, apply [character-asset reuse](../pixverse-creative-routing/SKILL.md#reuse-existing-character-assets).
+Reuse suitable supplied or accepted character references and continue the episode. Invoke
+Character Sheet only for requested asset creation/revision or a concrete missing input
+within the authorized scope, then return its references to this workflow. Consistency
+alone does not require another sheet or a repeated character-selection step.
 
 ## CLI Shape
 
+For an episode with character references, bind the accepted images as identity and
+wardrobe inputs for the relevant shot. For example:
+
 ```bash
-pixverse create video --model seedance-2.5 --quality 1080p --duration 15 --aspect-ratio 9:16 --prompt "..."
+pixverse create reference --model seedance-2.5 --quality 1080p --duration 15 --aspect-ratio 9:16 --images ./accepted-character.png --prompt "..."
 ```
 
-Use `seedance-2.5` at 1080p for both preview and final shots. Apply `../../skills-internal/pixverse-seedance-prompt-enhance/SKILL.md` before preflight; preserve the workflow-specific creative controls.
+For a shot generated from text alone:
+
+```bash
+pixverse create video --quality 1080p --duration 15 --aspect-ratio 9:16 --prompt "..."
+```
+
+Use the first compatible model for previews and final shots. Prefer PixVerse V7 1080p, then Seedance 2.5 1080p. Apply `../../skills-internal/pixverse-seedance-prompt-enhance/SKILL.md` only for Seedance. Preserve the workflow's creative controls.
 
 For exact spoken lines, consider standalone voice plus post-editing.
 

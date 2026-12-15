@@ -59,11 +59,15 @@ test and the word budget.
 
 **Phase 2 — Look.** `./references/style-grammar.md` indexes the recipes; open the one
 selected recipe and copy its FORMULA, MOTION token and PALETTE LOCK, locking the accent
-colour. Generate one style key. Gate: the key shows the look on a real subject.
+colour. Reuse a suitable style key or prepare one as described in
+`./references/production.md`. The key shows the selected look on a subject from the film.
 
 **Phase 3 — Roster.** Follow the roster section of `./references/production.md`:
-cast, stage plates, props, each generated with the style key attached and the FORMULA
-pasted. Gate: every noun the script puts on screen has an image.
+cast, stage plates, props. Reuse supplied or accepted images that already satisfy the
+selected look and required subject; apply [character-asset reuse](../pixverse-creative-routing/SKILL.md#reuse-existing-character-assets)
+without restarting workflow selection. Generate only required missing or incompatible
+inputs within scope, with the style key attached and the FORMULA pasted.
+Gate: every noun the script puts on screen has an image.
 
 **Phase 4 — Narration.** Follow `./references/production.md`: generate one take per
 block with the locked voice, measure it, and read off the phrase clock. Gate: every
@@ -88,5 +92,4 @@ Read `../../skills-shared/production-brief.md` for reference roles and revisions
 For media execution follow `../../skills-shared/cli-workflow.md`; load the gateway before
 manual CLI commands or queue specs. Resolve the plugin root from this skill's installed
 path: set `PIXVERSE_RUNTIME="<absolute-plugin-root>/scripts/pixverse-runtime"` and invoke `"${PIXVERSE_RUNTIME}"`. The block
-template in this skill already is the finished Seedance prompt; pass it through prompt
-enhancement unchanged.
+template is the finished video prompt. Preserve it unchanged, including during Seedance enhancement.

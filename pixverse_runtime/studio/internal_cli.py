@@ -57,11 +57,8 @@ REQUIRED_COMMANDS = (
     "pixverse create transition",
     "pixverse create voice",
     "pixverse create music",
-    "pixverse create extend",
-    "pixverse create modify",
     "pixverse create upscale",
     "pixverse create reference",
-    "pixverse create motion-control",
     "pixverse create template",
     "pixverse task status",
     "pixverse asset info",
@@ -77,11 +74,8 @@ REQUIRED_CREATE_CAPABILITY_MODES = (
     "transition",
     "voice",
     "music",
-    "extend",
-    "modify",
     "upscale",
     "reference",
-    "motion-control",
     "template",
 )
 CREATE_CAPABILITIES_SCHEMA = "pixverse_create_capabilities.v1"
@@ -238,7 +232,10 @@ def _validate_seedance_25_mode(mode: str, payload: dict[str, Any]) -> None:
             "internal CLI Seedance 2.5 reference capability must expose automatic duration"
         )
     quality_values = parameter("quality").get("enum")
-    if not isinstance(quality_values, list) or set(quality_values) != {"480p", "720p", "1080p"}:
+    if not isinstance(quality_values, list) or set(quality_values) not in (
+        {"480p", "720p", "1080p"},
+        {"480p", "720p", "1080p", "2160p"},
+    ):
         raise InternalCliError(
             f"internal CLI create capability {mode!r} has an unreviewed seedance-2.5 quality set"
         )
@@ -249,7 +246,15 @@ def _validate_seedance_25_mode(mode: str, payload: dict[str, Any]) -> None:
     if mode in {"video", "reference"}:
         aspect_values = parameter("aspect_ratio").get("enum")
         expected_aspects = {"auto", "21:9", "16:9", "4:3", "1:1", "3:4", "9:16"}
-        if not isinstance(aspect_values, list) or set(aspect_values) != expected_aspects:
+        allowed = [expected_aspects]
+        if mode == "reference":
+            # Newer CLIs condition automatic framing on the input media.
+            if any(
+                "auto" in rule.get("parameters", {}).get("aspect_ratio", {}).get("enum", [])
+                for rule in payload.get("model_rules", {}).get("seedance-2.5", [])
+            ):
+                allowed.append(expected_aspects - {"auto"})
+        if not isinstance(aspect_values, list) or set(aspect_values) not in allowed:
             raise InternalCliError(
                 f"internal CLI create capability {mode!r} has an unreviewed Seedance 2.5 aspect set"
             )
@@ -295,6 +300,9 @@ def _create_model_parameter(
     model_parameters = payload.get("model_parameters")
     by_model = model_parameters.get(parameter) if isinstance(model_parameters, dict) else None
     value = by_model.get(model) if isinstance(by_model, dict) else None
+    if isinstance(by_model, dict) and model not in by_model and parameter == "task_type":
+        # New manifests declare the unsupported default once, then opt in individual models.
+        value = payload.get("parameters", {}).get(parameter)
     if not isinstance(value, dict):
         raise InternalCliError(
             f"internal CLI create capability {mode!r} lacks {model} {parameter!r} metadata"
@@ -302,7 +310,9 @@ def _create_model_parameter(
     return value
 
 
-def _validate_latest_create_models(modes: dict[str, Any]) -> None:
+def _validate_latest_create_models(
+    modes: dict[str, Any], shared: dict[str, Any] | None = None
+) -> None:
     video = modes["video"]
     reference = modes["reference"]
     transition = modes["transition"]
@@ -401,6 +411,12 @@ def _validate_latest_create_models(modes: dict[str, Any]) -> None:
 
     reference_parameters = reference.get("parameters")
     prompt = reference_parameters.get("prompt") if isinstance(reference_parameters, dict) else None
+    if (
+        prompt is None
+        and "prompt" in reference.get("parameter_refs", [])
+        and isinstance(shared, dict)
+    ):
+        prompt = shared.get("prompt")
     if not isinstance(prompt, dict) or prompt.get("required") is not True:
         raise InternalCliError("internal CLI reference prompt must remain required")
     transition_rules = transition.get("rules")
@@ -470,7 +486,7 @@ def _validate_internal_capability_domains(
         )
     for mode in ("video", "reference", "transition"):
         _validate_seedance_25_mode(mode, modes[mode])
-    _validate_latest_create_models(modes)
+    _validate_latest_create_models(modes, create.get("shared_parameters", {}))
 
     canvas = domains.get("canvas")
     if not isinstance(canvas, dict) or canvas.get("source") != "runtime":

@@ -7,7 +7,10 @@ the selected recipe, models from `./model-route.md`.
 
 ## Style key
 
-One image, output aspect, GPT Image 2.6 Sunburst 2K/high (prefer 4K/high for advertising). Prompt:
+Reuse a supplied or previously accepted key that shows the selected look on a subject
+from this film at the output aspect. If a key is needed, generate one image at the
+output aspect with GPT Image 2.6 Sunburst 2K/high (prefer 4K/high for advertising).
+Use this prompt:
 
 ```
 A clean STYLE SAMPLE in this exact look: {FORMULA} Subject: {one simple recognizable subject from this film, with one of the recipe's signature devices}. Balanced, attractive, the subject fills about half the frame height. No palette strip, no colour chips, no labels, no text, no watermark, no reference-sheet layout.
@@ -20,8 +23,14 @@ medium or palette, fix the prompt and regenerate before building on it.
 
 ## Roster
 
-Every image: GPT Image 2.6 Sunburst 2K/high (prefer 4K/high for advertising), the style key attached as an image reference, FORMULA
-pasted byte-identical. Generate the whole roster in one queue after the key.
+Map the cast, stages and props required by this script to supplied or accepted images.
+Bind each suitable file or asset ID to its role in the blocks. Recover inaccessible
+references before planning new work. If the roster is complete, skip the roster queue
+and continue to narration.
+
+Queue only the missing or incompatible images needed for this script, within the
+authorized scope. For those images, use the templates below with GPT Image 2.6 Sunburst
+2K/high (prefer 4K/high for advertising), attach the style key and paste FORMULA byte-identical.
 
 - **Cast (2:3).** `Full-body character centered on a plain flat background with no disc,
   marker strokes or tape, in THIS EXACT style: {FORMULA} Character: {era, build, hair, clothes, one signature item,

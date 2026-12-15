@@ -1,10 +1,21 @@
 """Plugin creative defaults, independent of the upstream CLI's own defaults."""
 
+from ..core.model_defaults import (
+    DEFAULT_VIDEO_MODELS as DEFAULT_VIDEO_MODELS,
+)
+from ..core.model_defaults import (
+    SECONDARY_VIDEO_MODEL as SECONDARY_VIDEO_MODEL,
+)
+from ..core.model_defaults import (
+    VIDEO_MODEL as VIDEO_MODEL,
+)
+from ..core.model_defaults import (
+    VIDEO_QUALITY as VIDEO_QUALITY,
+)
+
 IMAGE_MODEL = "gpt-image-2.6-sunburst"
 IMAGE_QUALITY = "1440p"  # PixVerse's 2K image tier.
 IMAGE_DETAIL = "high"
-VIDEO_MODEL = "seedance-2.5"
-VIDEO_QUALITY = "1080p"
 FALLBACK_IMAGE_MODEL = "gemini-3.1-flash-lite"
 FALLBACK_IMAGE_QUALITY = "1080p"
 FALLBACK_VIDEO_MODEL = "v6"

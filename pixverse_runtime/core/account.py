@@ -7,6 +7,7 @@ from .model_defaults import FALLBACK_IMAGE_MODEL
 from .region import effective_pixverse_region
 
 BASIC_MEMBERSHIP_LABELS = {"free", "basic", "starter", "guest"}
+VIDEO_GENERATION_KINDS = {"video", "reference", "transition", "extend", "modify", "motion-control"}
 
 
 class AccountIdentityUnavailable(ValueError):
@@ -114,10 +115,7 @@ def _entitlement_issues(lines: list[dict[str, Any]], membership: str) -> list[di
                     "message": "Basic/Free image fallback uses Nano Banana 2 Lite at 1080p after explicit consent.",
                 }
             )
-        elif (
-            kind in {"video", "reference", "transition", "extend", "modify", "motion-control"}
-            and model != "v6"
-        ):
+        elif kind in {"video", "reference", "transition"} and model != "v6":
             issues.append(
                 {
                     "task": str(item.get("id") or ""),
@@ -143,4 +141,80 @@ def insufficient_balance_blocker(quote: dict[str, Any]) -> str:
         return "insufficient_balance"
     if balance is None:
         return "balance_unknown"
+    # The managed CLI usually has no price before submission. Never infer a
+    # minimum from previous runs, model names or an unrelated batch total.
+    for line in quote.get("lines", []):
+        price = line.get("pre_generation_credits")
+        if (
+            line.get("kind") in VIDEO_GENERATION_KINDS
+            and line.get("count") == 1
+            and type(price) is int
+            and type(balance) is int
+            and price > balance
+        ):
+            return "insufficient_balance"
     return ""
+
+
+def video_credit_guidance(
+    line: dict[str, Any], balance: object, capabilities: dict[str, Any]
+) -> dict[str, Any]:
+    """Offer a comparison, never a retry. Capability metadata is not a price list."""
+    result: dict[str, Any] = {
+        "user_choice_required": True,
+        "fresh_quote_required": True,
+        "auto_retry": False,
+    }
+    if type(balance) is int and balance <= 0:
+        return {
+            **result,
+            "message": "No credits remain for paid video. Check the active workspace balance before offering another paid option.",
+        }
+    if type(balance) is not int:
+        return {
+            **result,
+            "message": "Refresh the active workspace balance and check the cost of one video before suggesting an alternative. Do not retry.",
+        }
+    result["available_credits"] = balance
+    price = line.get("pre_generation_credits")
+    if type(price) is int and price > balance:
+        result.update(required_credits=price, shortfall_credits=price - balance)
+    model = line.get("model")
+    mode = capabilities.get("modes", {}).get(line.get("kind"), {})
+    params = line.get("params") or {}
+    current = str(params.get("quality") or "")
+    qualities = mode.get("model_parameters", {}).get("quality", {}).get(model, {})
+    # Keep the exact shot, references, model and timing. Only offer a lower
+    # resolution listed for this mode, and require a new quote and consent.
+    if model in mode.get("model_ids", []) and qualities.get("supported") is not False:
+        levels = ("2160p", "1440p", "1080p", "720p", "540p", "480p", "360p")
+        if current in levels:
+            for quality in levels[levels.index(current) + 1 :]:
+                if quality in qualities.get("enum", []):
+                    result["candidate"] = {"model": model, "quality": quality}
+                    break
+    option = result.get("candidate")
+    alternative = "Check compatible lower-cost settings for the same shot. "
+    if option:
+        alternative = f"Check {model} at {option['quality']} instead of {current} for the same shot. Explain the loss of detail. "
+    elif model in mode.get("model_ids", []):
+        # Some modes have a fixed resolution. Offer a preview only when the
+        # duration is explicitly adjustable and the original length is known.
+        duration = str(params.get("duration") or "")
+        limits = mode.get("model_parameters", {}).get("duration", {}).get(model, {})
+        if duration.isdecimal() and limits.get("supported") is not False:
+            shorter = [
+                int(value)
+                for value in limits.get("enum", [])
+                if str(value).isdecimal() and 0 < int(value) < int(duration)
+            ]
+            if shorter:
+                seconds = max(shorter)
+                result["candidate"] = {"model": model, "duration": seconds}
+                alternative = f"Check a shorter {seconds}-second preview instead of {duration} seconds. Explain what would be cut. "
+    result["message"] = (
+        "Insufficient credits for one video. Compare live prices within the current workspace first. "
+        + alternative
+        + "If no quote is available, savings and affordability are unverified. Ask before changing any settings. Do not auto-retry."
+    )
+    return result

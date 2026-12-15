@@ -11,7 +11,7 @@ For an actionable brief, think before spending:
 1. Read the real job: deliverable, audience/platform, style era, references, hard constraints, cost/speed tolerance, and whether the user wants polish or deliberate roughness.
 2. Classify each asset: identity anchor, product/brand anchor, storyboard frame, style reference, motion reference, audio reference, exact text/logo plate, raw material, or negative example.
 3. Classify production depth before the control layer: direct task, controlled shot, short-film production, or long-form scene/reel production. Say why.
-4. Pick the control layer before the model: prompt-only, image-first, image-to-video, Seedance reference, transition, motion-control, extend, modify, upscale, voice/music, or local post.
+4. Pick the control layer before the model: prompt-only, image-first, image-to-video, Seedance reference, transition, upscale, voice/music, or local post.
 5. Use the best-practice path unless a user constraint or capability wall says otherwise.
 6. Create the smallest useful artifact: skip artifacts for trivial one-shot tasks; use full character/scene bibles and a detailed production storyboard for serious or long-form work.
 7. Run a paid-work preflight before spending, run through `pixverse-runtime queue` when there are dependencies, surface successful previews immediately, QA the result, and show the project handoff.
@@ -45,9 +45,9 @@ Default to the stable spine unless the brief says otherwise:
 
 - Generate the requested medium directly for a simple prompt-only job; never add a board only because video quality matters.
 - GPT Image 2.6 Sunburst at 1440p/high (prefer 2160p/high for advertising) for final stills, all image edits/refinements and explicitly chosen character, scene, look, product, or per-shot control assets. Other image models require an explicit user choice or the shared fallback decision.
-- Seedance 2.5 for the video spine.
-- `seedance-2.5` for lightweight drafts, previews, simple social clips, and cost-sensitive work.
-- `seedance-2.5` for serious output, strong reference following, product/brand/automotive hero work, and official production playbooks.
+- Without a user-selected video model, prefer PixVerse V7 1080p, then Seedance 2.5 1080p.
+- Use that order for lightweight drafts, previews, simple social clips, and cost-sensitive work.
+- Use that order for serious output, strong reference following, product/brand/automotive hero work, and official production playbooks.
 - Reference assets must stay in the chain when they define the requested subject. Do not silently degrade a reference task into pure text-to-video.
 
 ## Freedom And Rigidity
@@ -66,11 +66,11 @@ Use examples like these to keep the agent specific instead of generic:
 
 | User brief | Think this way | Likely route |
 |---|---|---|
-| 1970s American road-film look | translate the era into production grammar: practical locations, period cars/signage, New Hollywood naturalism, grain, heat shimmer, restrained acting, car-mounted or handheld camera; avoid modern glossy "cinematic" polish | board or storyboard frame first, then Seedance 2.5/reference |
+| 1970s American road-film look | translate the era into production grammar: practical locations, period cars/signage, New Hollywood naturalism, grain, heat shimmer, restrained acting, car-mounted or handheld camera; avoid modern glossy "cinematic" polish | board or storyboard frame first, then the selected reference model |
 | intentionally bad composition or shaky footage | preserve the flaw as the target; QA should not "fix" off-balance framing, awkward crop, or amateur movement unless it becomes random failure | prompt-only or I2V with explicit controlled imperfection |
-| warm 3D kitten-and-puppy family trailer | design trailer beats, character appeal, pacing, and shot variety; do not let "cute" collapse into one static scene | storyboard/boards, then Seedance 2.5 for hero shots; use SFX/ambience only or separate music according to brief |
-| product hero commercial | product identity is the hard lock; exact packaging and final packshot matter more than abstract mood | gpt-image board/product plate -> Seedance 2.5 reference |
-| native UGC ad | credibility and platform grammar matter more than polish; phone framing, imperfect timing, and direct benefit beats can be intentional | Seedance 2.5 for hook tests, Seedance 2.5 reference if product fidelity matters |
+| warm 3D kitten-and-puppy family trailer | design trailer beats, character appeal, pacing, and shot variety; do not let "cute" collapse into one static scene | storyboard/boards, then the selected model for hero shots; use SFX/ambience only or separate music according to brief |
+| product hero commercial | product identity is the hard lock; exact packaging and final packshot matter more than abstract mood | gpt-image board/product plate -> the selected reference model |
+| native UGC ad | credibility and platform grammar matter more than polish; phone framing, imperfect timing, and direct benefit beats can be intentional | the selected model for hook tests, the selected reference model if product fidelity matters |
 
 Do not reuse the same prestige-film filter across unrelated briefs. The right "high quality" version of a request depends on the user's aesthetic target, even when that target is rough, historical, funny, cheap, or deliberately wrong.
 

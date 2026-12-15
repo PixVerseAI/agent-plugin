@@ -43,13 +43,13 @@ For long prompts, save a prompt file first and pass the file path to `--prompt`:
 
 ```bash
 "${PIXVERSE_RUNTIME}" project prompt <slug> hero-video --kind video --text "..."
-"${PIXVERSE_RUNTIME}" queue write projects/<slug>/queue.json --project <slug> --id hero -- pixverse create reference --prompt projects/<slug>/prompts/hero-video.txt
+"${PIXVERSE_RUNTIME}" queue write projects/<slug>/queue.json --project <slug> --id hero -- pixverse create reference --model seedance-2.5 --quality 1080p --images ./hero.png --prompt projects/<slug>/prompts/hero-video.txt
 ```
 
-For a dependent task, append it after the task it references. PixVerse-generated assets must stay inside the provider media store via `{{board.path}}`; do not feed their public URLs back into PixVerse, because that downloads and re-uploads the file and can hit the 10 MB upload limit. Direct user assets can still be local paths or external URLs. Placeholders are also treated as dependencies, and legacy internal `.url` placeholders are normalized to `.path` when loaded. The queue does not probe every internal reference before submission: only an explicit, pre-submission PixVerse image-limit error causes the generated image to be cached locally and retried once through the CLI's built-in local-image resize path.
+For a dependent task, append it after the task it references. PixVerse-generated assets must stay inside the provider media store via `{{board.path}}`; do not feed their public URLs back into PixVerse, because that downloads and re-uploads the file and can hit the model’s upload limit. Direct user assets can still be local paths or external URLs. Placeholders are also treated as dependencies, and legacy internal `.url` placeholders are normalized to `.path` when loaded. The queue does not probe every internal reference before submission: only an explicit, pre-submission PixVerse image-limit error causes the generated image to be cached locally and retried once through the CLI's built-in local-image resize path.
 
 ```bash
-"${PIXVERSE_RUNTIME}" queue append projects/<slug>/queue.json --id film --label "Seedance reference film" --preflight --format markdown -- pixverse create reference --model seedance-2.5 --images "{{board.path}}" --prompt "..."
+"${PIXVERSE_RUNTIME}" queue append projects/<slug>/queue.json --id film --label "Reference film" --preflight --format markdown -- pixverse create reference --images "{{board.path}}" --prompt "..."
 "${PIXVERSE_RUNTIME}" queue graph projects/<slug>/queue.json
 ```
 
@@ -57,17 +57,16 @@ The following `pixverse create ...` lines are queue `cmd` fragments or the comma
 
 ```bash
 pixverse create image --model gpt-image-2.6-sunburst --quality 1440p --detail-level high --aspect-ratio 9:16 --prompt "..."
-pixverse create video --model seedance-2.5 --quality 1080p --duration 15 --aspect-ratio 9:16 --prompt "..."
-pixverse create video --model seedance-2.5 --quality 1080p --duration 20 --aspect-ratio 9:16 --prompt "..."
+pixverse create video --quality 1080p --duration 15 --aspect-ratio 9:16 --prompt "..."
+pixverse create video --quality 1080p --duration 20 --aspect-ratio 9:16 --prompt "..."
 pixverse create video --model flux-3.0 --quality 1080p --duration 10 --aspect-ratio 2:1 --audio --prompt "..."
 pixverse create reference --model wan-3.0 --quality 1080p --duration auto --audios ./voice.wav --prompt "Animate to the supplied speech..."
-pixverse create video --image ./frame.png --prompt "slow push-in..."
+pixverse create video --model seedance-2.5 --quality 1080p --image ./frame.png --prompt "slow push-in..."
 pixverse create reference --model v6 --quality 540p --images ./char.png ./prop.png --audio --prompt "@image1 holds @image2... This video should not generate any music, background music, score, melody, rhythmic bed, or trailer-style musical hit. Only generate synchronized sound effects and environmental ambience for what is visible in the shot."
-pixverse create transition --images ./first.png ./last.png --prompt "..."
-pixverse create extend --model v6 --video <video_id> --prompt "continue..."
-pixverse create modify --model v5.5 --video <video_id> --prompt "change..."
+pixverse create transition --model seedance-2.5 --quality 1080p --images ./first.png ./last.png --prompt "..."
+pixverse create reference --model seedance-2.5 --quality 1080p --task-type extend --videos <video_id> --duration 5 --aspect-ratio auto --prompt "continue..."
+pixverse create reference --model seedance-2.5 --quality 1080p --task-type edit --videos <video_id> --duration auto --aspect-ratio auto --prompt "change..."
 pixverse create upscale --video <video_id> --quality 2160p
-pixverse create motion-control --model v5.6 --image ./character.png --video ./motion.mp4
 pixverse voice presets --model speech-2.8-hd --language zh --json
 "${PIXVERSE_RUNTIME}" subtitles clean projects/<slug>/prompts/narration.srt projects/<slug>/prompts/narration.clean.srt
 "${PIXVERSE_RUNTIME}" subtitles inspect projects/<slug>/prompts/narration.clean.srt
@@ -171,10 +170,10 @@ For invoices, map usage `video_id` to generated task ids and sum all matching `c
 | Alternate final still | Nano Banana 2 / Pro, `1440p` |
 | Advertising images and ad control plates | Prefer `gpt-image-2.6-sunburst`, `2160p` (4K), `detail-level=high`; preserve explicit user choices |
 | Explicit high-resolution delivery | `2160p` when requested; general non-ad control boards remain `1440p` |
-| Fast video draft / preview | `seedance-2.5`, `1080p` |
-| Serious reference-heavy video | `seedance-2.5`, `1080p` |
-| 16–30s / automatic duration-framing / 10–30 image references | `seedance-2.5`, up to `1080p`, sound intent in prompt; inspect native audio |
-| Product / brand / automotive hero | GPT Image 2.6 Sunburst board (2K/high normally; prefer 4K/high for advertising) -> `seedance-2.5` reference |
+| Fast video draft / preview | PixVerse V7 1080p, then Seedance 2.5 1080p |
+| Serious reference-heavy video | PixVerse V7 1080p, then Seedance 2.5 1080p |
+| 16–30s / automatic duration-framing / 10–30 image references | Check PixVerse V7 first, then Seedance 2.5 at 1080p. Preserve sound intent. |
+| Product / brand / automotive hero | GPT Image 2.6 Sunburst board (2K/high normally; prefer 4K/high for advertising) -> first compatible reference model |
 | Broad native alternative after user choice | `v6`, capability-checked quality |
 | Vertical social | `9:16` |
 | Product / UI / poster boards | image first, then video from selected board |

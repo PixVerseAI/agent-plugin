@@ -12,7 +12,7 @@ For cloud finishing, follow `../../skills-shared/cloud-sandbox.md` when the sand
 Cloud finishing requires the sandbox tools.
 
 When this workflow generates images or video, apply `../../skills-shared/quality-policy.md`:
-GPT Image 2.6 Sunburst 2K/high for images (prefer 4K/high for advertising), Seedance 2.5 1080p with automatic prompt enhancement for video,
+GPT Image 2.6 Sunburst 2K/high for images (prefer 4K/high for advertising), PixVerse V7 1080p first for video, then Seedance 2.5 1080p with its prompt enhancement,
 and a stopped upgrade/fallback choice for Free/Basic or model-entitlement rejection.
 
 
@@ -37,7 +37,7 @@ Inspect the full supplied video, its duration, aspect, cuts, soundtrack, speech 
 Distinguish local editorial changes from visual regeneration:
 
 - Title, crop, speed, grade, mix or existing-asset arrangement: use `../pixverse-video-editing/SKILL.md`.
-- Subject, wardrobe or scene replacement: evaluate current modify/reference-edit capabilities through the gateway and account-aware route.
+- Subject, wardrobe or scene replacement: evaluate current reference-edit capabilities through the gateway and account-aware route.
 - Motion transfer: use a route explicitly supporting motion reference; do not claim it preserves the original scene, voice or edit.
 
 A candidate generation route is not proof of exact preservation. If a requirement exceeds current model limits, explain the affected requirement and propose a smaller edit or source-preserving composition before paid work.
@@ -45,8 +45,7 @@ A candidate generation route is not proof of exact preservation. If a requiremen
 For Seedance 2.5 source edits, the current route is `create reference --task-type edit`
 with the original video in `--videos`, `--duration auto`, `--aspect-ratio auto` and
 `--quality 1080p`. Verify the offline capability through the gateway before composing
-the queue. Ordinary reference generation and `create modify` are not interchangeable
-with this edit route. The CLI has no Seedance audio toggle; preserve original audio at
+the queue. Keep this task type explicit for edits. The CLI has no Seedance audio toggle; preserve original audio at
 export. Follow the concrete prompt and finishing references linked from the source recipe.
 
 ## Prompt Example

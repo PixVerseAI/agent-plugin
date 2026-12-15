@@ -39,7 +39,18 @@ def _normalize_reference_duration_contract(create: dict[str, Any]) -> dict[str, 
     reference = modes.get("reference") if isinstance(modes, dict) else None
     if not isinstance(reference, dict):
         return normalized
-    parameters = reference.get("parameters")
+    parameters = reference.setdefault("parameters", {})
+    shared = normalized.get("shared_parameters")
+    if (
+        isinstance(parameters, dict)
+        and "duration" not in parameters
+        and isinstance(reference.get("parameter_refs"), list)
+        and "duration" in reference["parameter_refs"]
+        and isinstance(shared, dict)
+        and isinstance(shared.get("duration"), dict)
+    ):
+        # The shared video duration is integer-only. Only reference accepts auto.
+        parameters["duration"] = deepcopy(shared["duration"])
     duration = parameters.get("duration") if isinstance(parameters, dict) else None
     if isinstance(duration, dict):
         duration["type"] = "string"

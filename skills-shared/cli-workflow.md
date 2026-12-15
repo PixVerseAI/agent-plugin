@@ -1,5 +1,11 @@
 # CLI Workflow Contract
 
+Check the requested action before setup. “Think of a cat video” needs an idea,
+and “write a prompt to generate a cat video” needs text. Answer without account
+lookup or generation. Respect requests to wait or review first. If creation intent
+is unclear, ask one focused question before any execution. Use prior context when
+the user clearly says to make the agreed result now.
+
 Before local execution, read `./execution-surface.md`. When CLI is structurally unavailable,
 use the supported MCP branch and stop before the local instructions below.
 
@@ -16,46 +22,60 @@ apply `../skills-internal/pixverse-seedance-prompt-enhance/SKILL.md` to the actu
 Check the actual submitted text with [prompt budgets](./prompt-budgets.md), preserving
 the selected recipe's complete shot plan when compacting repeated wording.
 
-## Simple Image Or Video: Two Execution Calls
+## Simple Image Or Video In One Call
 
-Use one direct requested-medium task for a simple, single-beat prompt. Never silently
-add a paid image, storyboard or extra variant to a video request. Preserve explicit
-model, aspect, duration, count and reference choices. Exact subject/product locks or
-multiple scenes need the relevant production workflow and `./cli-workflow-details.md`.
+Use `--standalone` only for an explicit request to generate one new standalone still
+or one simple single-shot clip. Exclude ads, multi-shot stories, continuity work,
+sets, edits, retries, Canvas and steps within a larger production, even if a step
+produces one file. Follow the owning workflow and `./cli-workflow-details.md` for
+those queues. Keep the normal preflight and submission checks.
+
+When the subject or source is clear, compose the prompt now. Preserve explicit wording, model, format, timing,
+sound and references. Use established defaults for omitted settings and infer routine
+framing or lighting. Ask only about a missing required input or a choice that changes
+the deliverable, scope or authorization. Never silently add a paid image, storyboard
+or extra variant to a video request.
+
+Give one short progress update in the user's language describing the result and count.
+Follow **Paid Work And Recovery** below. For an authorized, supported default route,
+use one execution call once the model and prompt are ready. For video, pass
+`--prepared-model` with the exact model used to prepare the prompt. If the model
+is unknown, use `route recommend` with the same inputs first. Apply the Seedance
+prompt enhancement only for Seedance, preserving verbatim prompts. If the route
+changes, `prompt_preparation_required` returns the route before writing or spending.
+Recheck the brief and prepare for that model. An explicitly named model that differs
+from the recommendation needs an explicit-model queue, never an automatic substitution.
+
+```bash
+"${PIXVERSE_RUNTIME}" route queue projects/<slug>/queue.json --project <slug> --kind video --prepared-model <model-id> --membership-tier auto --prompt "..." --standalone --preflight --run-if-allowed --format markdown
+```
+
+- For a still use `--kind image` and omit `--prepared-model`. Pass requested `--aspect-ratio` and video `--duration`. Use `--intent draft` for a
+  requested preview. Default to GPT Image 2.6 Sunburst 2K/high for images and the first compatible video model, PixVerse V7 1080p then Seedance 2.5 1080p.
+  Resolve incompatible settings before running the command. Keep explicit model choices. Never switch after an account or balance rejection.
+- For image references, repeat `--reference` in the intended order. For a video with
+  an exact opening image, use `--mode video` with one `--reference`. For two ordered
+  endpoints use `--mode transition`. A subject or style reference alone uses the
+  default reference mode. Use the relevant specialist for unsupported inputs, complex
+  production or required control stages.
+- Use a new queue path for new work. The command handles setup readiness, account,
+  membership, balance and confirmation policy. Skip separate project initialization,
+  setup status, doctor, account info, redundant route recommendation, model lists, dry runs and
+  quotes for this supported path. Preserve required desktop account pairing.
+- If preflight passes and execution starts, keep the same session through submission,
+  polling and download. Never follow it with a second `queue run`. Poll the host session
+  at 20–30 seconds and provide meaningful updates within 45 seconds.
+- If approval is required, show the prepared batch once and wait. After approval run
+  `"${PIXVERSE_RUNTIME}" queue run projects/<slug>/queue.json --confirmed` on that same
+  queue. If the user only wants a preflight, omit `--run-if-allowed` and stop there.
+  An account, entitlement or balance blocker needs its own recovery before execution.
+  A positive balance does not establish the price or guarantee that a limit will be
+  met. If a spending cap cannot be verified, stop before submission.
 
 If an explicit model is outside the automatic route helper's supported choices,
 read `./model-routing.md` and `./pixverse-cli-contract.md`, inspect
 that model's offline contract, and use `queue write`. The automatic defaults must
 not replace a requested H3 Max, Kling 4K, Seedream or other supported model.
-
-1. Prepare and preflight in one fail-fast host tool call:
-
-   ```bash
-   "${PIXVERSE_RUNTIME}" route queue projects/<slug>/queue.json --project <slug> --kind <image|video> --membership-tier auto --prompt "..." --preflight --format markdown
-   ```
-
-   Add `--intent draft` for a requested quick preview; use `--intent final` for a final
-   still or high-fidelity result. Account-aware routing prepares GPT Image 2.6 Sunburst
-   2K/high or Seedance 2.5 1080p. For advertising images, prefer adding `--quality 2160p`
-   to `route queue --kind image`; retain high detail and explicit user choices.
-   Free/Basic pauses for the upgrade/fallback choice; it never silently downgrades. It already checks setup,
-   login, membership and balance. Do not separately call setup status, doctor, account
-   info, route recommend, model lists or capabilities for a supported default route.
-   Add `--reference` for each supplied anchor; do not silently discard references.
-
-2. Briefly state the planned work and continue automatically under the default policy.
-   Keep model/parameters, prompt preview, queue path and balance in the preflight record;
-   it is not an exact price estimate. Only effective `require` asks for batch approval.
-   Before submitting, follow **Paid Work And Recovery** below. Then run one long-lived call:
-
-   ```bash
-   "${PIXVERSE_RUNTIME}" queue run projects/<slug>/queue.json
-   ```
-
-   Keep the same command session alive while the CLI submits, groups status checks,
-   downloads and reconciles credits. Do not run task status or ledger queries beside it.
-   Yield/poll the host session at 20–30 seconds; give meaningful updates within 45 seconds.
-   A slow submission remains in flight: never launch a duplicate request.
 
 ## Deliver Directly
 
@@ -71,7 +91,7 @@ Do not invent checks or regenerate for speculative flaws. A reported generation 
 download error still needs truthful handling. Credit reconciliation stays in the
 running command; no extra QA/ledger query or handoff command is needed for this simple path.
 
-This targets two execution calls, plus needed skill reads and host-session waits.
+The one-call target excludes required Skill reads, setup recovery and host-session waits.
 QA remains available when the user requests it or a specialized workflow explicitly
 requires named checks. In that case read `../skills-internal/pixverse-agent-quality/SKILL.md`
 and perform those checks only. For multi-stage production or a requested handoff,

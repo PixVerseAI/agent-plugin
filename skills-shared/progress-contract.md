@@ -14,7 +14,9 @@ For an explicitly selected Canvas target, follow
 sheet and execute its exact returned command under the effective policy. Do not replace
 it with queue commands or add another confirmation round.
 
-Explain the immediate work briefly: the direct or production route and why, intended
+For one straightforward image or clip, state the immediate result and quantity in one
+sentence. Keep the detailed preflight in the tool record unless a decision is needed.
+For a production batch, explain the route and why, intended
 outputs and task count, selected models/key parameters, account and balance when useful,
 exploration or final intent, and any requested checks. Keep exact batch details in the
 preflight record. Never invent an exact price or imply an automatic QA stage.
@@ -57,7 +59,7 @@ Make the wait feel accompanied, not merely monitored. When there is evidence, in
 
 ## Host-Tool Call Budget
 
-Use the two-call fast path in `./cli-workflow.md` for ordinary one-shot generation and
+Use the one-call fast path in `./cli-workflow.md` for explicit standalone requests and
 `./cli-workflow-details.md` for dependent queues. Batch deterministic preparation until
 model judgment or user input is actually needed. Keep generation in the same long-lived
 process; these progress updates do not require extra status, setup, ledger or QA calls.

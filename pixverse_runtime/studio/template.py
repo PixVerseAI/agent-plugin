@@ -5,7 +5,8 @@ from __future__ import annotations
 import subprocess
 from typing import Any
 
-from ..core.template import canvas_options, option
+from ..core.template import option
+from ..core.template import validate_template_options as validate_template_options
 from .shell import run_json
 
 CANVAS_TEMPLATE_SOURCES = {19, 20, 21, 22}
@@ -44,51 +45,6 @@ def template_detail(argv: list[str]) -> dict[str, Any]:
         )
     validate_template_options(argv, detail)
     return detail
-
-
-def validate_template_options(argv: list[str], detail: dict[str, Any]) -> None:
-    if is_canvas_template(detail):
-        argv = canvas_options(argv)
-        forbidden = {
-            "--quality",
-            "-q",
-            "--duration",
-            "-d",
-            "--aspect-ratio",
-            "--seed",
-            "--count",
-            "--off-peak",
-            "--idempotency-key",
-        }
-        if any(arg.split("=", 1)[0] in forbidden for arg in argv):
-            raise ValueError(
-                "This template has fixed output settings; omit quality/duration/aspect/seed/count/off-peak/idempotency overrides"
-            )
-        fields = detail.get("input_fields")
-        if (
-            not isinstance(fields, list)
-            or not fields
-            or any(
-                not isinstance(item, dict)
-                or item.get("content_type") not in {"text", "image", "video"}
-                for item in fields
-            )
-        ):
-            raise ValueError("Template has no supported input_fields schema")
-        text_fields = [item for item in fields if item.get("content_type") == "text"]
-        if (
-            any(
-                item.get("required") is not False and not str(item.get("text") or "").strip()
-                for item in text_fields
-            )
-            and not option(argv, "--prompt").strip()
-        ):
-            raise ValueError("Template requires user text without a default; provide --prompt")
-        for kind in ("text", "video"):
-            if sum(item.get("content_type") == kind for item in fields) > 1:
-                raise ValueError(
-                    "This template has more video/text slots than the installed CLI supports"
-                )
 
 
 def output_media(detail: dict[str, Any]) -> str:

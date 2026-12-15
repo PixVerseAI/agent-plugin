@@ -12,7 +12,7 @@ For cloud finishing, follow `../../skills-shared/cloud-sandbox.md` when the sand
 Cloud finishing requires the sandbox tools.
 
 When this workflow generates images or video, apply `../../skills-shared/quality-policy.md`:
-GPT Image 2.6 Sunburst 2K/high for images (prefer 4K/high for advertising), Seedance 2.5 1080p with automatic prompt enhancement for video,
+GPT Image 2.6 Sunburst 2K/high for images (prefer 4K/high for advertising), PixVerse V7 1080p first for video, then Seedance 2.5 1080p with its prompt enhancement,
 and a stopped upgrade/fallback choice for Free/Basic or model-entitlement rejection.
 
 A motivated encounter: someone stops someone, asks a question, and the answers arrive as
@@ -47,7 +47,7 @@ segments; keep each answer in its own 5–8 second take so a retake never touche
 
 ## Generate
 
-Seedance 2.5 reference takes through the gateway with the guest image, the two-shot image
+Generate reference takes with the first compatible model. Supply the guest image, the two-shot image
 for shared views and a voice reference per speaker. Direct the physical exchange: the mic
 enters from the interviewer's side, the guest looks slightly off-lens toward the asker,
 reactions are small and quick. Handheld energy is welcome; keep the guest's framing region

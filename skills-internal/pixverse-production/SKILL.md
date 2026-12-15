@@ -35,7 +35,7 @@ Read:
 Resolve account membership before selecting the spine. `route queue --membership-tier auto --preflight` and `story queue --membership-tier auto --preflight` combine this check with queue preparation; reuse their route instead of hard-coding a model first.
 
 Apply `../../skills-shared/quality-policy.md`: GPT Image 2.6 Sunburst 2K/high (prefer 4K/high for advertising) for stills and control
-assets; Seedance 2.5 1080p for drafts and final shots. Apply the prompt-enhancement skill
+assets; PixVerse V7 1080p first, then Seedance 2.5 1080p for drafts and final shots. Apply the prompt-enhancement skill
 before every Seedance prompt/preflight. Alternative models are deliberate user choices.
 
 Free/Basic and any model-entitlement rejection pause for upgrade or explicit fallback.
@@ -51,11 +51,14 @@ frame control. Apply the prompt-enhancement skill's storyboard/keyframe guidance
 ## Dynamic Scope Classifier
 
 Choose the least elaborate chain that still clears the quality bar. Duration is evidence, not the only rule.
+Apply [character-asset reuse](../../skills/pixverse-creative-routing/SKILL.md#reuse-existing-character-assets)
+before adding control work: accepted references satisfy completed identity stages. Reuse
+available assets and create only required missing or explicitly revised inputs.
 
 | Job shape | Default production depth |
 |---|---|
 | 5–8s, one shot/beat, no continuity or exact-identity lock | one direct video preview |
-| short but exact product/character/first-frame fidelity matters | establish the minimum required control asset, then one video |
+| short but exact product/character/first-frame fidelity matters | reuse suitable control assets, fill only necessary authorized gaps, then one video |
 | 20–90s, recurring character, multiple scenes, dialogue, branded delivery, animation, trailer, or clear revision cycle | film bible, character/scene/look locks, detailed shot table, individual storyboard frames, then video by planned stage |
 | episodic or feature-length work such as a 90-minute film | script/version lock, act/reel/scene breakdown, character and scene bibles, mood/look development, scene-level storyboards/animatics, then independently quoted scene or reel batches |
 
@@ -82,7 +85,7 @@ For a designed 20–60 second story whose character/scene locks and individual s
 ## Media Router
 
 - still image, visual board, poster, key visual, product still, UI still: `../../skills/pixverse-create-image/SKILL.md`
-- moving image, text-to-video, image-to-video, reference, transition, extend, modify, upscale: `../../skills/pixverse-create-video/SKILL.md`
+- moving image, text-to-video, image-to-video, reference, transition, upscale: `../../skills/pixverse-create-video/SKILL.md`
 - music, songs, BGM: `../../skills/pixverse-create-music/SKILL.md`
 - voice and narration: `../../skills/pixverse-create-voice/SKILL.md`
 - standalone SFX: consult `../../skills-shared/extended-capabilities.md` for actual support
@@ -96,7 +99,7 @@ Use extra local reasoning for ambiguous, high-value, multi-asset, or style-sensi
 
 - compare 2-4 routes before paid generation
 - build a storyboard table or asset map
-- decide whether image-first, reference, transition, extend, or local post is the right control layer
+- decide whether image-first, reference, transition or local post is the right control layer
 - record decisions, rejected routes, and selected assets in project memory
 
 Useful scaffolds:
@@ -115,23 +118,11 @@ Skip that overhead for an obvious one-shot request.
 
 ## Production Playbooks
 
-Keep the user's already-selected public workflow primary. The table below is a broad starting
-point; specialized product, narration, graphics and web deliverables are listed in
-`../../skills/pixverse-studio/SKILL.md`. Consult that catalog only if the appropriate workflow
-is unresolved. Do not downgrade a specific request to a generic image/video task.
-
-| Brief shape | Public workflow |
-|---|---|
-| product ad, brand film, ecommerce launch, hero product board | `../../skills/pixverse-product-video/SKILL.md` |
-| creator-led ad, hook test, TikTok/Reels/Shorts style demo | `../../skills/pixverse-ugc-video/SKILL.md` |
-| MV, lyric video, dance, performance, visual album loop | `../../skills/pixverse-music-video/SKILL.md` |
-| trailer, emotional scene, myth, gag short, mood-led story | `../../skills/pixverse-cinematic-story/SKILL.md` |
-| vertical micro-drama, CEO/revenge/romance/cliffhanger | `../../skills/pixverse-short-drama/SKILL.md` |
-| game teaser, combat showcase, RPG/world concept | `../../skills/pixverse-game-trailer/SKILL.md` |
-| recurring characters, props, identity anchors, continuity sheets | `../../skills/pixverse-character-sheet/SKILL.md` |
-| reference remake, restyle of existing footage | `../../skills/pixverse-video-remake/SKILL.md`, `../../skills/pixverse-video-restyle/SKILL.md` |
-| ranking board, podcast, street interview, talking head | `../../skills/pixverse-ranking-video/SKILL.md`, `../../skills/pixverse-podcast-clip/SKILL.md`, `../../skills/pixverse-street-interview/SKILL.md`, `../../skills/pixverse-talking-head/SKILL.md` |
-| variants, localization | `../../skills/pixverse-video-variants/SKILL.md`, `../../skills/pixverse-video-translate/SKILL.md` |
+Keep the already selected public workflow primary. Scene-to-workflow rules live in
+[Creative Routing](../../skills/pixverse-creative-routing/SKILL.md) and its
+[additional workflows](../../skills/pixverse-creative-routing/references/other-workflows.md).
+Consult them only if no owner is established; when Creative Routing sent the job here,
+plan the remaining work for that owner instead of routing back.
 
 ## Entry Point Rule
 

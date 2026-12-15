@@ -11,6 +11,8 @@ from pathlib import Path
 from typing import Iterable
 from urllib.parse import urlsplit
 
+from ..core.pixverse import RETIRED_CREATE_KINDS
+
 CREATE_OPERATIONS = {
     "image": {"account", "capabilities", "create_image", "generation_status"},
     "video": {"account", "capabilities", "create_video", "generation_status"},
@@ -25,11 +27,8 @@ VIDEO_OPERATIONS = {
     "multi_reference_video",
     "reference",
     "transition",
-    "extend",
-    "modify",
     "edit",
     "upscale",
-    "motion-control",
     "last_frame_video",
 }
 IMAGE_OPERATIONS = {"image", "image_reference"}
@@ -69,6 +68,8 @@ def choose_surface(
         if in_flight not in {"cli", "mcp"}:
             raise ValueError("invalid in-flight transport")
         return {"surface": in_flight, "action": "recover", "reason": "preserve_submission"}
+    if operation in RETIRED_CREATE_KINDS:
+        return {"surface": "host", "action": "stop", "reason": "retired_operation"}
     if skill == "pixverse-delivery" and operation in {"website.edit_static", "website.rebuild"}:
         skill = "pixverse-web-design"
     entry = next((s for s in catalog["skills"] if s["name"] == skill), {})

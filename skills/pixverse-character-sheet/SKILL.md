@@ -21,7 +21,11 @@ List accessible workspaces or inspect the current selection. Switch only to the 
 
 ## Recognize the subject and choose the layout
 
-Choose the layout from the requested subject, medium and views:
+When another workflow needs continuity, pass back suitable existing files or IDs with
+their reference roles. If it needs one missing view, use the accepted identity reference
+to create just that view within the authorized scope and return it to the owning workflow.
+
+For a requested sheet or turnaround, choose the layout from the subject, medium and views:
 
 - Resolve the creative brief before account checks or generation. Follow the user's
   requested medium even when the reference uses a different medium.
@@ -107,7 +111,7 @@ Run helper commands through `"${PIXVERSE_RUNTIME}"`. Do not assume the user's cu
 ## CLI Execution
 
 Apply `../../skills-shared/quality-policy.md` to all generated images/videos: GPT Image 2.6 Sunburst 2K/high (prefer 4K/high for advertising),
-Seedance 2.5 1080p with automatic prompt enhancement, and an explicit upgrade/fallback
+PixVerse V7 1080p first, then Seedance 2.5 1080p with its prompt enhancement, and an explicit upgrade/fallback
 choice for Free/Basic or model-entitlement rejection.
 
 For an explicitly selected Canvas project or node, read
@@ -120,8 +124,6 @@ confirmation, progress, preview and project-handoff rules. Studio and Production
 not prerequisites. The shared account, confirmation and direct-medium rules govern the
 examples and defaults below. Read the gateway only when writing manual CLI commands or queue specs.
 
-
-Use this when a person, creature, mascot, prop, outfit, or vehicle must survive across multiple images/videos.
 
 Read:
 

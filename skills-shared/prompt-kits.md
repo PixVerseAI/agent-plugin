@@ -24,7 +24,7 @@ reference and describe the new camera relationship, matching distance and scale,
 naturally changes on the other side of the room. For a product, describe shape, label, working
 parts and scale; never invent features.
 
-## Video kit: speaking take (Seedance 2.5, 1080p)
+## Video kit: speaking take (first compatible model, 1080p)
 
 Blocks: reference roles → exact dialogue → composition stability → camera motion → edit
 rhythm → performance → gesture → sound. Axes:
@@ -58,6 +58,6 @@ continues over.
 ## Voice consistency
 
 Generate one short TTS reference line per recurring speaker (`create voice`), then pass it as
-an `--audios` reference on every Seedance take of that speaker together with their image.
+an `--audios` reference on every supported reference take of that speaker together with their image.
 Write the intended delivery in the prompt; a voice reference conditions timbre, it does not
 guarantee identical reproduction. Keep reference audio short and clean.

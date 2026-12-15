@@ -12,7 +12,7 @@ For cloud finishing, follow `../../skills-shared/cloud-sandbox.md` when the sand
 Cloud finishing requires the sandbox tools.
 
 When this workflow generates images or video, apply `../../skills-shared/quality-policy.md`:
-GPT Image 2.6 Sunburst 2K/high for images (prefer 4K/high for advertising), Seedance 2.5 1080p with automatic prompt enhancement for video,
+GPT Image 2.6 Sunburst 2K/high for images (prefer 4K/high for advertising), PixVerse V7 1080p first for video, then Seedance 2.5 1080p with its prompt enhancement,
 and a stopped upgrade/fallback choice for Free/Basic or model-entitlement rejection.
 
 Create motion footage through PixVerse, then use FFmpeg for precise cuts, motion accents,
@@ -68,7 +68,7 @@ Read `./references/timeline-craft.md` for FFmpeg timing and layers. Plan the sma
 useful set of source shots/layers from the event plan. A short abstract or typographic
 opener need not create a paid image per beat; recurring subjects and exact visual locks
 still need their appropriate control assets. Use Sunburst for needed still layers and
-Seedance for motion inside a scene. Independent parts need separate assets; a flat
+the first compatible video model for motion inside a scene. Independent parts need separate assets; a flat
 poster does not provide them automatically.
 
 Describe concrete actions, shot changes and useful source handles in the enhanced

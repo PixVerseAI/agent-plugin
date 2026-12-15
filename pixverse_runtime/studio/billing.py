@@ -456,22 +456,6 @@ def _option_value(argv: list[str], *names: str) -> str | None:
     return None
 
 
-def _option_values(argv: list[str], *names: str) -> list[str]:
-    values: list[str] = []
-    for idx, value in enumerate(argv):
-        if value in names:
-            cursor = idx + 1
-            while cursor < len(argv) and not argv[cursor].startswith("-"):
-                values.append(argv[cursor])
-                cursor += 1
-            continue
-        for name in names:
-            prefix = f"{name}="
-            if value.startswith(prefix):
-                values.append(value[len(prefix) :])
-    return values
-
-
 def _has_flag(argv: list[str], name: str) -> bool:
     return name in argv
 
@@ -565,26 +549,6 @@ def _capability_notes(task_id: str, kind: str, argv: list[str], model: str) -> l
     if model_key.startswith("seedance-2.0") and duration is not None and duration < 4:
         notes.append(
             f"{task_id}: Seedance 2.0 duration starts at 4s; adjust to 4s or use v6 if the exact shorter duration matters."
-        )
-    if kind == "extend" and model_key.startswith("seedance-2.0"):
-        notes.append(
-            f"{task_id}: extend is not a Seedance route; use v6 or another supported extend model."
-        )
-    if kind == "modify" and model_key != "v5.5":
-        notes.append(
-            f"{task_id}: modify is a v5.5 route; specify --model v5.5 before quoting/running."
-        )
-    if kind == "motion-control" and model_key != "v5.6":
-        notes.append(
-            f"{task_id}: motion-control is a v5.6 route; specify --model v5.6 before quoting/running."
-        )
-    if (
-        kind == "transition"
-        and len(_option_values(argv, "--images", "--image")) >= 3
-        and model_key != "v5"
-    ):
-        notes.append(
-            f"{task_id}: transition with 3+ frames is a v5 route; specify --model v5 before quoting/running."
         )
     if kind == "upscale":
         quality = _option_value(argv, "--quality") or _option_value(argv, "-q")

@@ -18,6 +18,8 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote, urlsplit
 
+from ..core.account import VIDEO_GENERATION_KINDS, account_identity, video_credit_guidance
+from ..core.pixverse import CREATE_KINDS, RETIRED_CREATE_KINDS
 from . import __version__
 from .billing import billing_snapshot, insufficient_balance_blocker, quote_queue
 from .canvas_editor import EDITOR_CONTRACTS, paid_editor_path
@@ -72,7 +74,7 @@ from .internal_cli import (
     install_internal_cli,
     node_version_satisfies,
 )
-from .model_defaults import PROMPT_ENHANCE_SKILL, fallback_route
+from .model_defaults import DEFAULT_VIDEO_MODELS, PROMPT_ENHANCE_SKILL, fallback_route
 from .pixverse import (
     QueueIdentityMismatch,
     TaskSpec,
@@ -90,6 +92,7 @@ from .pixverse import (
     reuse_record_from_manifest,
     run_queue,
     split_command,
+    stable_key,
     validate_create_argv,
 )
 from .preferences import (
@@ -160,20 +163,7 @@ from .subtitles import (
     write_srt_segments,
 )
 
-PAID_CREATE_COMMANDS = {
-    "video",
-    "image",
-    "transition",
-    "voice",
-    "music",
-    "extend",
-    "modify",
-    "upscale",
-    "reference",
-    "motion-control",
-    "template",
-    "seedance-final",
-}
+PAID_CREATE_COMMANDS = CREATE_KINDS | RETIRED_CREATE_KINDS | {"seedance-final"}
 HELP_FLAGS = {"-h", "--help"}
 CANVAS_PROJECT_WEB_BASE_URL = "https://app.pixverse.ai/canvas/project"
 CANVAS_BROWSER_HANDOFF_SCHEMA_VERSION = "pixverse.canvas_browser_handoff.v1"
@@ -655,9 +645,6 @@ def main(argv: list[str] | None = None) -> int:
             "board-to-video",
             "reference",
             "transition",
-            "extend",
-            "modify",
-            "motion-control",
         ],
         default="auto",
     )
@@ -673,7 +660,7 @@ def main(argv: list[str] | None = None) -> int:
         default="auto",
         help="Still family used for an explicit image or board-to-video route.",
     )
-    route_recommend.add_argument("--aspect-ratio", default="16:9")
+    route_recommend.add_argument("--aspect-ratio", default="")
     route_recommend.add_argument("--duration", type=float, default=8)
     route_recommend.add_argument("--quality", default="")
     route_recommend.add_argument(
@@ -712,7 +699,7 @@ def main(argv: list[str] | None = None) -> int:
         choices=["auto", *IMAGE_FAMILIES],
         default="auto",
     )
-    route_queue.add_argument("--aspect-ratio", default="16:9")
+    route_queue.add_argument("--aspect-ratio", default="")
     route_queue.add_argument("--duration", type=float, default=8)
     route_queue.add_argument("--quality", default="")
     route_queue.add_argument(
@@ -732,9 +719,20 @@ def main(argv: list[str] | None = None) -> int:
     route_audio = route_queue.add_mutually_exclusive_group()
     route_audio.add_argument("--audio", action="store_true")
     route_audio.add_argument("--no-audio", action="store_true")
+    route_queue.add_argument(
+        "--prepared-model", help="Video model for which the standalone prompt was prepared."
+    )
     route_queue.add_argument("--force", action="store_true")
     route_queue.add_argument("--preflight", action="store_true")
     route_queue.add_argument("--run-if-allowed", action="store_true")
+    route_queue.add_argument(
+        "--standalone",
+        action="store_true",
+        help=(
+            "Reuse preflight with --run-if-allowed only for an explicitly requested new still "
+            "or simple clip. Excludes production steps, replacements and multi-task routes."
+        ),
+    )
     route_queue.add_argument(
         "--accept-basic-fallback",
         action="store_true",
@@ -3813,6 +3811,17 @@ def _pixverse_passthrough(args: list[str]) -> int:
     is_help = _is_explicit_pixverse_help_request(original_args, policy_args)
     if is_help:
         return run_passthrough(["pixverse", *original_args])
+    if direct_paid_create and policy_args[1] in RETIRED_CREATE_KINDS:
+        print(
+            json.dumps(
+                {
+                    "error": "retired_create_command",
+                    "message": f"create {policy_args[1]} is retired. Confirm a supported workflow before generation.",
+                    "generation_started": False,
+                }
+            )
+        )
+        return 2
     if policy_args[:2] == ["create", "seedance-final"]:
         print(
             json.dumps(
@@ -5620,10 +5629,32 @@ def _run_canvas_mutation_with_sync_locked(
     if paid_context is not None:
         paid_submission = _record_canvas_paid_submission(paid_context, mutation_result)
     if not mutation_result.ok:
-        if paid_context is not None and classify_error(mutation_result) == "membership_required":
+        failure = classify_error(mutation_result) if paid_context is not None else ""
+        if failure == "membership_required":
             print(
                 json.dumps(
                     {"error": "membership_required", **_membership_recovery()}, ensure_ascii=False
+                ),
+                file=sys.stderr,
+            )
+        elif (
+            failure == "insufficient_balance"
+            and paid_context is not None
+            and any(
+                target.get("node_type") == "video_generate" for target in paid_context["targets"]
+            )
+        ):
+            # A Canvas plan is immutable. Never substitute a CLI configuration
+            # or restart a node whose submission outcome is still unknown.
+            print(
+                json.dumps(
+                    {
+                        "error": failure,
+                        "user_choice_required": True,
+                        "fresh_quote_required": True,
+                        "auto_retry": False,
+                        "message": "Recover any pending Canvas nodes first. Check the active wallet and compare the cost of one video using live Canvas options. Ask before changing quality or creating a new plan.",
+                    }
                 ),
                 file=sys.stderr,
             )
@@ -7547,6 +7578,11 @@ def _canvas_paid_preflight_snapshot(
                 0,
                 "Show the subscription link and wait for upgrade or explicit fallback; only then prepare v6 540p / Nano Banana 2 Lite 1080p nodes and preflight with --accept-basic-fallback.",
             )
+        if access_blocker == "insufficient_balance":
+            next_steps.insert(
+                0,
+                "Check the active workspace balance. With no credits available, do not offer a paid replacement or retry.",
+            )
         return (
             _emit_canvas_guard_error(
                 {
@@ -7554,7 +7590,7 @@ def _canvas_paid_preflight_snapshot(
                     "error": access_blocker,
                     **(
                         _membership_recovery()
-                        if access_blocker in {"membership_route_required", "insufficient_balance"}
+                        if access_blocker == "membership_route_required"
                         else {}
                     ),
                     "message": (
@@ -11311,6 +11347,22 @@ def _resolve_membership_tier(args: argparse.Namespace) -> str:
 def _route_queue(args: argparse.Namespace) -> int:
     output = Path(args.output)
     references = [str(value).strip() for value in args.reference if str(value).strip()]
+    if args.standalone and (
+        args.force
+        or args.mode == "board-to-video"
+        or args.board_prompt.strip()
+        or not args.prompt.strip()
+    ):
+        print(
+            json.dumps(
+                {
+                    "error": "invalid_standalone_request",
+                    "message": "Use a new queue and a single prompt without a paid control image.",
+                    "generation_started": False,
+                }
+            )
+        )
+        return 2
     membership_tier = _resolve_membership_tier(args)
     if args.kind == "video" and str(args.board_prompt).strip() and args.mode != "board-to-video":
         print(
@@ -11364,6 +11416,43 @@ def _route_queue(args: argparse.Namespace) -> int:
                 },
                 indent=2,
                 ensure_ascii=False,
+            )
+        )
+        return 2
+    # A recommendation can suggest a different model for a short clip or
+    # unsupported aspect ratio. It cannot authorize that change for direct execution.
+    if (
+        args.kind == "video"
+        and route["model"] not in DEFAULT_VIDEO_MODELS
+        and not args.accept_basic_fallback
+    ):
+        print(
+            json.dumps(
+                {
+                    "error": "model_choice_required",
+                    "message": "The requested settings need a different video model. Resolve the model or settings before generation.",
+                    "generation_started": False,
+                    "route": route,
+                },
+                indent=2,
+                ensure_ascii=False,
+            )
+        )
+        return 2
+    if (
+        args.standalone
+        and args.run_if_allowed
+        and args.kind == "video"
+        and args.prepared_model != route["model"]
+    ):
+        print(
+            json.dumps(
+                {
+                    "error": "prompt_preparation_required",
+                    "generation_started": False,
+                    "message": "Prepare the prompt for this route, then pass its model with --prepared-model.",
+                    "route": route,
+                }
             )
         )
         return 2
@@ -11477,12 +11566,21 @@ def _route_queue(args: argparse.Namespace) -> int:
         "tasks": tasks,
         "basic_fallback_accepted": args.accept_basic_fallback,
     }
+    standalone_key = None
+    if args.standalone and args.run_if_allowed:
+        # Only the route composer knows this is a fresh standalone request.
+        # A one-task queue can also be a production step or a paid repair.
+        if len(tasks) != 1 or has_generated_board or placeholder_refs(str(tasks[0]["cmd"])):
+            print(json.dumps({"error": "invalid_standalone_request", "generation_started": False}))
+            return 2
+        standalone_key = stable_key(project, str(tasks[0]["id"]), str(tasks[0]["cmd"]))
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     return _queue_mutation_result(
         output,
         {"path": str(output), "route": route, "queue": payload},
         args,
+        standalone_key=standalone_key,
     )
 
 
@@ -11590,7 +11688,12 @@ def _story_queue(args: argparse.Namespace) -> int:
         )
         for duration in durations
     ]
-    invalid = [route for route in routes if not route.get("valid")]
+    invalid = [
+        route
+        for route in routes
+        if not route.get("valid")
+        or (route["model"] not in DEFAULT_VIDEO_MODELS and not args.accept_basic_fallback)
+    ]
     if invalid:
         return _print_story_error(
             "story_route_incompatible",
@@ -12695,7 +12798,7 @@ def _skills(args: argparse.Namespace) -> int:
     return 0 if not issues else 1
 
 
-def _queue(args: argparse.Namespace) -> int:
+def _queue(args: argparse.Namespace, *, prepared_quote: dict[str, object] | None = None) -> int:
     if args.queue_command == "write":
         return _queue_write(args)
     if args.queue_command == "append":
@@ -12730,7 +12833,7 @@ def _queue(args: argparse.Namespace) -> int:
         else:
             print(_queue_graph_mermaid(graph))
         return 0
-    if not args.dry_run:
+    if not args.dry_run and prepared_quote is None:
         blocked = _print_setup_blocker("queue run")
         if blocked:
             return blocked
@@ -12777,7 +12880,9 @@ def _queue(args: argparse.Namespace) -> int:
     path = project_dir(project_slug) if args.dry_run else ensure_project(project_slug)
     quote: dict[str, object] | None = None
     if not args.dry_run:
-        quote = _quote_queue_or_print(spec_path)
+        # Only an uninterrupted --standalone run supplies its in-memory
+        # preflight. A separate invocation (including --confirmed) checks afresh.
+        quote = prepared_quote if prepared_quote is not None else _quote_queue_or_print(spec_path)
         if quote is None:
             return 2
         access_blocker = insufficient_balance_blocker(quote)
@@ -12821,6 +12926,7 @@ def _queue(args: argparse.Namespace) -> int:
             spec_path=spec_path,
             project_path=path,
             dry_run=args.dry_run,
+            preflight_identity=prepared_quote.get("preflight_identity") if prepared_quote else None,
             approved_submission_keys=set(quote["approved_submission_keys"])
             if quote and "approved_submission_keys" in quote
             else None,
@@ -12901,7 +13007,9 @@ def _queue(args: argparse.Namespace) -> int:
         payload["billing"] = billing
         payload["asset_ledger"] = asset_ledger
         payload["invoice"] = invoice
-        failure_guidance = _queue_failure_guidance(results)
+        failure_guidance = _queue_failure_guidance(
+            results, quote=quote, remaining_credits=billing.get("post_credits_total")
+        )
         if failure_guidance:
             payload["failure_guidance"] = failure_guidance
     print(json.dumps(payload, indent=2, ensure_ascii=False))
@@ -12975,10 +13083,11 @@ def _queue_write(args: argparse.Namespace) -> int:
             )
         )
         return 2
-    command = canonicalize_internal_asset_placeholders(
-        shlex.join(apply_generation_defaults(command_args))
-    )
+    command = shlex.join(command_args)
     try:
+        command = canonicalize_internal_asset_placeholders(
+            shlex.join(apply_generation_defaults(command_args))
+        )
         validate_create_argv(split_command(command))
     except ValueError as exc:
         print(
@@ -13067,10 +13176,11 @@ def _queue_append(args: argparse.Namespace) -> int:
             )
         )
         return 2
-    command = canonicalize_internal_asset_placeholders(
-        shlex.join(apply_generation_defaults(command_args))
-    )
+    command = shlex.join(command_args)
     try:
+        command = canonicalize_internal_asset_placeholders(
+            shlex.join(apply_generation_defaults(command_args))
+        )
         validate_create_argv(split_command(command))
     except ValueError as exc:
         print(
@@ -13221,6 +13331,8 @@ def _queue_mutation_result(
     output: Path,
     mutation: dict[str, object],
     args: argparse.Namespace,
+    *,
+    standalone_key: str | None = None,
 ) -> int:
     """Print a queue mutation, optionally including its paid-work preflight.
 
@@ -13236,12 +13348,30 @@ def _queue_mutation_result(
     if blocked:
         return blocked
     snapshot = getattr(args, "_preflight_billing_snapshot", None)
+    if standalone_key is not None and snapshot is None:
+        snapshot = billing_snapshot(
+            usage_limit=0, include_slots=False, include_model_catalogs=False
+        )
     quote = _quote_queue_or_print(
         output, 0, snapshot=snapshot if isinstance(snapshot, dict) else None
     )
     if quote is None:
         return 2
     access_blocker = insufficient_balance_blocker(quote)
+    if standalone_key is not None:
+        # Never turn a changed queue or an existing receipt into a new paid run.
+        lines = quote.get("lines")
+        if (
+            not isinstance(lines, list)
+            or len(lines) != 1
+            or quote.get("planned_generation_tasks") != 1
+            or lines[0].get("kind") not in {"image", "video", "reference", "transition"}
+            or lines[0].get("restored")
+            or lines[0].get("reused")
+        ):
+            print(json.dumps({"error": "standalone_queue_changed", "generation_started": False}))
+            return 2
+        quote["approved_submission_keys"] = [standalone_key]
     if run_if_allowed and not access_blocker and not quote.get("requires_confirmation"):
         if getattr(args, "format", "json") == "markdown":
             print(_quote_markdown(quote), file=sys.stderr, flush=True)
@@ -13252,6 +13382,21 @@ def _queue_mutation_result(
             file=sys.stderr,
             flush=True,
         )
+        if standalone_key is not None:
+            try:
+                quote["preflight_identity"] = account_identity(snapshot)
+            except ValueError as exc:
+                print(
+                    json.dumps(
+                        {
+                            "error": "identity_unavailable",
+                            "message": str(exc),
+                            "generation_started": False,
+                        }
+                    )
+                )
+                return 2
+            return _run_standalone_queue(output, args, quote)
         return _run_prepared_queue(output, args)
     if getattr(args, "format", "json") == "markdown":
         print(_quote_markdown(quote))
@@ -13300,6 +13445,23 @@ def _run_prepared_queue(output: Path, args: argparse.Namespace) -> int:
             "--deadline-seconds",
             f"{args.deadline_seconds:g}",
         ]
+    )
+
+
+def _run_standalone_queue(output: Path, args: argparse.Namespace, quote: dict[str, object]) -> int:
+    """Use the normal run gate without re-entering the CLI or fetching a second quote."""
+    return _queue(
+        argparse.Namespace(
+            queue_command="run",
+            spec=str(output),
+            project=quote["project"],
+            dry_run=False,
+            confirmed=False,
+            poll_interval=args.poll_interval,
+            status_interval=args.status_interval,
+            deadline_seconds=args.deadline_seconds,
+        ),
+        prepared_quote=quote,
     )
 
 
@@ -13827,6 +13989,21 @@ def _preflight_blocker_payload(
             "basic_safe_route": fallback_route(),
         }
     if blocker == "insufficient_balance":
+        video = next(
+            (
+                line
+                for line in quote.get("lines", [])
+                if line.get("kind") in VIDEO_GENERATION_KINDS and line.get("count") == 1
+            ),
+            None,
+        )
+        if video:
+            return {
+                **common,
+                **video_credit_guidance(
+                    video, account.get("credits_total"), load_create_capabilities()
+                ),
+            }
         return {
             **common,
             **_membership_recovery(),
@@ -13850,7 +14027,12 @@ def _preflight_blocker_payload(
     }
 
 
-def _queue_failure_guidance(results: list[dict[str, object]]) -> list[dict[str, object]]:
+def _queue_failure_guidance(
+    results: list[dict[str, object]],
+    *,
+    quote: dict[str, object] | None = None,
+    remaining_credits: object = None,
+) -> list[dict[str, object]]:
     error_classes = {
         str(item.get("error_class") or "")
         for item in results
@@ -13880,6 +14062,28 @@ def _queue_failure_guidance(results: list[dict[str, object]]) -> list[dict[str, 
             }
         )
     if "insufficient_balance" in error_classes:
+        blocked = {
+            item.get("id")
+            for item in results
+            if item.get("status") == "failed" and item.get("error_class") == "insufficient_balance"
+        }
+        video = next(
+            (
+                line
+                for line in (quote or {}).get("lines", [])
+                if line.get("id") in blocked and line.get("kind") in VIDEO_GENERATION_KINDS
+            ),
+            None,
+        )
+        if video:
+            guidance.append(
+                {
+                    "error_class": "insufficient_balance",
+                    "id": video["id"],
+                    **video_credit_guidance(video, remaining_credits, load_create_capabilities()),
+                }
+            )
+            return guidance
         guidance.append(
             {
                 "error_class": "insufficient_balance",
@@ -14013,6 +14217,10 @@ def _quote_markdown(quote: dict[str, object]) -> str:
     if access_blocker and spec:
         recovery = _preflight_blocker_payload(access_blocker, quote, Path(spec))
         out.extend(["", "## Required before generation", "", f"- {recovery.get('message')}"])
+        if "shortfall_credits" in recovery:
+            out.append(
+                f"- One video requires {recovery['required_credits']} credits. Shortfall: {recovery['shortfall_credits']}."
+            )
         if recovery.get("subscription_link"):
             out.append(f"- {recovery['subscription_link']}")
             out.append(f"- {recovery['quality_notice']}")

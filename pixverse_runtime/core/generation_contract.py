@@ -7,10 +7,10 @@ from typing import Any
 from .shell import CommandResult
 
 CONCURRENCY_CODES = {429, 500041, 500042, 500044}
-INSUFFICIENT_BALANCE_CODES = {500043}
+INSUFFICIENT_BALANCE_CODES = {500043, 500090, 666666}
 PROMPT_CODES = {400018, 400038}
 PARAM_CODES = {400017}
-MEMBERSHIP_CODES = {500323, 500342}
+MEMBERSHIP_CODES = {500067, 500072, 500323, 500342, 500934}
 
 
 def media_type_for_kind(kind: str) -> str:
@@ -150,7 +150,12 @@ def classify_error(result: CommandResult, payload: dict[str, Any] | None = None)
         return "auth"
     if "quota" in text or "concurrent" in text or "over limit" in text:
         return "concurrency"
-    if "credit" in text or "balance" in text:
+    if (
+        "credit" in text
+        or "balance" in text
+        or "\u79ef\u5206\u4e0d\u8db3" in text
+        or "\u4f59\u989d\u4e0d\u8db3" in text
+    ):
         return "insufficient_balance"
     if "voice is required" in text or "duration_seconds is reserved" in text:
         return "param_invalid"
@@ -232,6 +237,8 @@ def terminal_from_status(info: dict[str, Any]) -> tuple[str | None, str, str]:
             code in INSUFFICIENT_BALANCE_CODES
             or "insufficient balance" in lowered
             or "insufficient credit" in lowered
+            or "\u79ef\u5206\u4e0d\u8db3" in lowered
+            or "\u4f59\u989d\u4e0d\u8db3" in lowered
         ):
             return ("failed", "insufficient_balance", blob.strip())
         if "auth" in lowered or "login" in lowered or "\u767b\u5f55" in lowered:

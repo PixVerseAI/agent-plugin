@@ -54,3 +54,7 @@ The CLI still executes all local production steps; MCP only authorizes the devic
 For media post-production, follow [Cloud media sandbox](./cloud-sandbox.md) when the selected Skill declares cloud finishing and the required tools are callable. Generate assets through the connected MCP and apply the Skill's normal creative and QA steps to the sandbox files. Without these tools, follow the direct MCP scope in the selected Skill. Ask before reducing the deliverable. Canvas and desktop setup retain their own requirements.
 
 A static plugin manifest cannot dynamically unregister skills per conversation. Inspect the connected tools before promising a workflow.
+
+## Image uploads
+
+For CLI 1.5.0, JPEG, PNG and WebP uploads allow up to 20 MiB and 4096 px per side after compression. V6 uses 5 MiB and 1920 px per side. Apply the selected model to image inputs, including first frames, transitions and template slots. Follow the installed CLI or live MCP limits when they differ. Keep existing provider references and honor stricter slot requirements.

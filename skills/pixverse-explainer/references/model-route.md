@@ -3,7 +3,7 @@
 | Layer | Default | Command shape |
 | --- | --- | --- |
 | Style key, cast, stages, props | GPT Image 2.6 Sunburst 2K/high | `pixverse create image --model gpt-image-2.6-sunburst --quality 1440p --detail-level high --aspect-ratio <ar> [--images <style-key> …] --prompt <file>` |
-| Animated blocks | Seedance 2.5, 1080p, 10s | `pixverse create reference --model seedance-2.5 --quality 1080p --duration 10 --aspect-ratio <16:9 or 9:16> --images <stage> <cast…> <props…> --prompt <file>` |
+| Animated blocks | PixVerse V7 first, then Seedance 2.5, 1080p, 10s | `pixverse create reference --quality 1080p --duration 10 --aspect-ratio <16:9 or 9:16> --images <stage> <cast…> <props…> --prompt <file>` |
 | Narration | speech-2.8-hd, one locked voice, speed 0.95–1.05 | `pixverse create voice --model speech-2.8-hd --voice-id <id> --language <code> --speed 1.0 --text <file>` |
 
 For advertising image assets, prefer `--quality 2160p` (4K) with the same high detail;
@@ -18,12 +18,11 @@ when a parameter is not already established in this task.
 Compose the queue with explicit `queue write` / `queue append` commands so every block
 carries its own references and prompt file; pass earlier PixVerse outputs by provider
 `path` (`{{style-key.path}}`). The filled block template is already the finished
-Seedance prompt — keep its shot grid, timings and wording through prompt enhancement.
+video prompt. Keep its shot grid, timings and wording if enhancing for Seedance.
 
-Budget before spending: a 10s Seedance 2.5 1080p block has cost about 1,190 credits,
-an image about 25, a narration take about 3 (observed 2026-09-17). A 30s film is roughly
-3,600 credits plus images; check the balance covers every block and one retry, and tell
-the user plainly when it does not rather than starting a film that cannot finish.
+Use current quotes for the selected model and each required block. Do not use
+past Seedance charges to price V7. If the first block is unaffordable, compare
+compatible options and ask before changing the plan. Do not assume a paid retry.
 
 ## Gemini Omni Flash (on request)
 

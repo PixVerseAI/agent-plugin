@@ -68,9 +68,10 @@ few distinctive moments instead of an exhaustive list of gestures.
 
 ## Match The Actual Gateway
 
-Default to `seedance-2.5`, 1080p. Its current Create modes are `video`, `reference` and
+Apply this recipe only after Seedance 2.5 has been selected. Keep the selected
+resolution (1080p by default). Its current Create modes are `video`, `reference` and
 two-frame `transition`; editing and extension use **reference** with `--task-type edit`
-or `--task-type extend`, not `create modify/extend --model seedance-2.5`.
+or `--task-type extend` and a source video.
 
 Resolve required flags, frame roles and media arrays from the installed capability source.
 For a new video with image references, use the default task type and avoid accidental

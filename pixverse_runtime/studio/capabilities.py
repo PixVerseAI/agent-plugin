@@ -2,11 +2,11 @@ from __future__ import annotations
 
 import json
 import zipfile
-from copy import deepcopy
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
+from ..core.capabilities import _normalize_reference_duration_contract
 from .canvas_sync import (
     CANVAS_OPTIONAL_REVIEWED_COMMANDS,
     CANVAS_REVIEWED_COMMAND_POLICIES,
@@ -28,70 +28,6 @@ from .internal_cli import (
     INTERNAL_CLI_CHANNEL,
     InternalCliError,
 )
-
-
-def _normalize_duration_scalar(value: Any, *, zero_is_auto: bool) -> Any:
-    if isinstance(value, bool):
-        return value
-    if isinstance(value, (int, float)):
-        if zero_is_auto and value == 0:
-            return "auto"
-        if float(value).is_integer():
-            return str(int(value))
-    if isinstance(value, str) and zero_is_auto and value.strip() == "0":
-        return "auto"
-    return value
-
-
-def _normalize_reference_duration_contract(create: dict[str, Any]) -> dict[str, Any]:
-    """Canonicalize equivalent public/internal reference duration encodings.
-
-    PixVerse CLI 1.4.0 accepts ``--duration auto`` for models that expose the
-    public schema's numeric ``0`` sentinel.  The internal artifact already
-    serializes the same contract as strings with an explicit ``auto`` value.
-    Keep one wrapper-facing representation so queue validation is independent
-    of the selected distribution channel.
-    """
-
-    normalized = deepcopy(create)
-    modes = normalized.get("modes")
-    reference = modes.get("reference") if isinstance(modes, dict) else None
-    if not isinstance(reference, dict):
-        return normalized
-
-    parameters = reference.get("parameters")
-    duration = parameters.get("duration") if isinstance(parameters, dict) else None
-    if isinstance(duration, dict):
-        duration["type"] = "string"
-        if "default" in duration:
-            duration["default"] = _normalize_duration_scalar(
-                duration.get("default"),
-                zero_is_auto=True,
-            )
-        if isinstance(duration.get("enum"), list):
-            duration["enum"] = [
-                _normalize_duration_scalar(value, zero_is_auto=True) for value in duration["enum"]
-            ]
-        duration["unit"] = "seconds_or_auto"
-        duration["description"] = "Output duration in seconds, or auto where supported."
-
-    model_parameters = reference.get("model_parameters")
-    by_model = model_parameters.get("duration") if isinstance(model_parameters, dict) else None
-    if isinstance(by_model, dict):
-        for contract in by_model.values():
-            if not isinstance(contract, dict):
-                continue
-            if "default" in contract:
-                contract["default"] = _normalize_duration_scalar(
-                    contract.get("default"),
-                    zero_is_auto=True,
-                )
-            if isinstance(contract.get("enum"), list):
-                contract["enum"] = [
-                    _normalize_duration_scalar(value, zero_is_auto=True)
-                    for value in contract["enum"]
-                ]
-    return normalized
 
 
 def _normalized_create_domain(payload: Any) -> dict[str, Any]:

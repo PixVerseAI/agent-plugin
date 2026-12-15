@@ -28,7 +28,7 @@ Do not refresh an already-supported runtime merely because a skill was loaded.
   plus `auto`; public numeric `0` is the CLI's `auto` sentinel, not a literal zero-second duration.
 - Canvas contracts are live and authenticated: use `pixverse capabilities canvas --json`, with
   `pixverse canvas node schema --node-type <type> --json` only as a targeted fallback.
-- `create reference` requires a non-empty prompt.
+- `create reference` requires a non-empty prompt except for audio-only V7.
 - Global region accepts `global` or `cn`; `PIXVERSE_REGION` overrides `--region`.
 
 ## Task And Command Behavior
@@ -43,8 +43,8 @@ Do not refresh an already-supported runtime merely because a skill was loaded.
 - Read-only `miniapps list` and `miniapps info` are available. Paid `miniapps create` remains outside
   the plugin queue until it has dedicated preflight, receipt, polling, and recovery support.
 - CLI 1.4.13 introduced optional GPT Image 2.5 `--background auto|transparent|opaque`
-  and `--relax-mode [boolean]` / `--no-relax-mode` on video, image, transition, modify,
-  reference and motion-control. Check the active capability before using these on an older
+  and `--relax-mode [boolean]` / `--no-relax-mode` on video, image, transition
+  and reference. Never request Relax mode for V7. Check the active capability before using these on an older
   supported runtime. Leave Relax mode unspecified unless requested; its benefits and model/account
   eligibility are backend-owned and do not bypass membership or paid preflight.
 

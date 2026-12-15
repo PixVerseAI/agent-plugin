@@ -5,7 +5,18 @@ description: Root skill for PixVerse Agent Plugin. Route creative requests for w
 
 # PixVerse Agent Plugin Root
 
-Route a requested working website, review of the current HTML, or a revision to a previous PixVerse site, to [Web Design](../../skills/pixverse-web-design/SKILL.md) with the user's brief. The website workflow owns the HTML, behavior, assets and optional hosting. End root dispatch after this handoff and apply the website execution gate. The following CLI/MCP and local production steps apply to media workflows. Route a standalone website cover or hero image to [Create Images](../../skills/pixverse-create-image/SKILL.md). Route a video cover or YouTube thumbnail to [Cover Art](../../skills/pixverse-cover-art/SKILL.md).
+For ideas, prompts, scripts, plans or advice alone, answer in text without account
+or generation calls. If creation intent is unclear, ask whether to generate now.
+Only an explicit request for one new standalone still or simple clip qualifies for
+`--standalone`. A subject or usable source then suffices. Fill routine details and
+keep all stated constraints. Keep ads, continuity, multiple shots, variants, retries
+and production steps with their owning workflow, even for one final output.
+
+Send website builds, reviews and revisions to [Web Design](../../skills/pixverse-web-design/SKILL.md) with the user's brief.
+Send unchanged website hosting or redelivery to [Delivery](../../skills/pixverse-delivery/SKILL.md).
+Apply the website execution gate and end root dispatch there. A standalone website hero image
+goes to [Create Images](../../skills/pixverse-create-image/SKILL.md), and a video cover or
+YouTube thumbnail goes to [Cover Art](../../skills/pixverse-cover-art/SKILL.md).
 
 Before local execution, read `../../skills-shared/execution-surface.md`. When CLI is structurally unavailable,
 use the supported MCP branch and stop before the local instructions below.
@@ -45,17 +56,18 @@ subsequent planning, generation, adaptation and editing. Reference remakes can u
 no hosted video-understanding service or automatic installation of download/transcription tools.
 
 1. For ordinary generation, let queue preflight enforce setup readiness; do not spend a separate host-tool round trip on `setup status`. If preflight returns `setup_required`, stop creative production and read `../pixverse-agent-setup/SKILL.md`.
-2. If first run, setup is the user's problem, or the environment is genuinely uncertain, read cached status and then `../pixverse-agent-setup/SKILL.md` as needed.
+2. Check setup separately only for a setup request or genuinely unknown readiness. First use alone adds no extra step.
 3. For Canvas binding, graph sync/mutation, paid reconciliation, or browser handoff, read `../pixverse-agent-canvas/SKILL.md`.
-4. If writing non-Canvas PixVerse commands or queue specs, read `../pixverse-agent-gateway/SKILL.md`.
-5. For a website revision, go directly to Web Design and recover the selected website version. Consult local project memory only if that site uses a local notebook. For other ongoing projects, read `../pixverse-agent-project-memory/SKILL.md`.
-6. Start with the public workflow matching the deliverable. Use these general media entries when no production-specific workflow fits:
-   - website, landing page, playable web game or an edit to that site: [Web Design](../../skills/pixverse-web-design/SKILL.md); a standalone website hero image follows Create Images
-   - video: `../../skills/pixverse-create-video/SKILL.md`
-   - image/board/poster/UI stills: `../../skills/pixverse-create-image/SKILL.md`
-   - music/songs: `../../skills/pixverse-create-music/SKILL.md`
-   - spoken voice/narration: `../../skills/pixverse-create-voice/SKILL.md`
-7. Pick one production skill when the brief clearly matches it, retaining an already-selected specialized workflow. If the choice is unresolved, `../../skills/pixverse-studio/SKILL.md` lists the full public catalog; do not read the catalog for every concrete request.
+4. Read `../pixverse-agent-gateway/SKILL.md` for manual commands or custom queue specs. The standard `route queue` path needs only the shared CLI workflow and applicable prompt and quality rules.
+5. For ongoing media work, carry forward the selected version, references and decisions.
+   Recover notebook-backed projects with `../pixverse-agent-project-memory/SKILL.md`.
+6. Continue the chosen workflow or go directly to the clear specialist. Standalone
+   [images](../../skills/pixverse-create-image/SKILL.md), [clips](../../skills/pixverse-create-video/SKILL.md),
+   [music](../../skills/pixverse-create-music/SKILL.md), [voice](../../skills/pixverse-create-voice/SKILL.md)
+   and [templates](../../skills/pixverse-template/SKILL.md) keep their direct paths.
+7. Only when the deliverable has no clear workflow, use
+   [Creative Routing](../../skills/pixverse-creative-routing/SKILL.md) once. Return subtasks to
+   their parent workflow. A recurring character alone needs no new character sheet.
 8. Deliver ordinary image/video results directly after generation and download. Read `../pixverse-agent-quality/SKILL.md` only for user-requested QA or specific checks required by the selected specialized workflow.
 
 ## Operating Principles
@@ -63,9 +75,9 @@ no hosted video-understanding service or automatic installation of download/tran
 - Act in the current turn when the request is actionable.
 - Keep simple jobs fast: one obvious 5–8 second, single-beat task should move as the requested medium directly to queue preflight instead of collecting playbooks, route boards, graphs, or hidden control assets.
 - Scale process dynamically. Recurrent characters/products, multiple beats/scenes, dialogue, delivery stakes, and long-form revision needs justify deeper planning even when the clip is short. Do not classify on duration alone.
-- Explain the scope classification: tell the user why the job is a direct preview, controlled shot, short-film production, or long-form production.
-- Think enough to pick the right control layer before spending: image-first, Seedance reference, I2V, transition, extend, modify, motion-control, voice/music, or local post.
-- Default to GPT Image 2.6 Sunburst 2K/high (prefer 4K/high for advertising) and Seedance 2.5 1080p. Free/Basic pauses for upgrade or explicit fallback consent; see the shared quality policy. Only accepted fallback uses Nano Banana 2 Lite 1080p and v6 540p.
+- For a straightforward request, announce the intended output and count in one sentence. Explain planning choices when they affect the result or require a decision.
+- Think enough to pick the right control layer before spending: image-first, Seedance reference, I2V, transition, voice/music, or local post.
+- Default to GPT Image 2.6 Sunburst 2K/high (prefer 4K/high for advertising) and PixVerse V7 1080p, then Seedance 2.5 1080p when V7 cannot meet the brief. Free/Basic pauses for upgrade or explicit fallback consent; see the shared quality policy. Only accepted fallback uses Nano Banana 2 Lite 1080p and v6 540p.
 - Prefer exploration before expensive final video when aesthetics, subject fidelity, product fidelity, or continuity are uncertain.
 - Give the user timely, useful progress information. Keep a long generation call yielded/pollable and never leave the user without a meaningful update for more than 45 seconds.
 - Batch safe deterministic preparation into one fail-fast host-tool call. Do not invoke project init, prompt save, queue write, queue append, and quote as separate host calls when no model judgment is needed between them.
@@ -82,10 +94,10 @@ no hosted video-understanding service or automatic installation of download/tran
 
 When the user does not override the route:
 
-1. Generate the requested medium directly for a simple prompt-only job; do not automatically insert a board.
+1. Generate the requested medium directly for simple text-to-image or text-to-video work. Skip extra boards.
 2. Use GPT Image 2.6 Sunburst 2K/high (prefer 4K/high for advertising) for every still/control asset.
-3. Use Seedance 2.5 1080p and enhance its prompt before preflight; membership follows the shared quality policy.
-4. For a real continuity project, lock character and scene language, then individual shot compositions, then video. Quote and approve those paid stages separately.
+3. Use PixVerse V7 1080p first, then Seedance 2.5 1080p. Enhance Seedance prompts before preflight. Follow the shared membership policy.
+4. For continuity work, reuse accepted character, scene and shot references. Plan only the missing or changed inputs, then the affected video shots. Apply the existing confirmation policy to each new paid stage.
 5. For feature-length work, decompose script -> act/reel -> scene -> shot -> production batch, reusing approved bibles and never building one monolithic queue.
 6. Keep user-provided subject/product/character/storyboard references in the chain. If reference mode fails, repair the reference chain before considering pure text-to-video.
 
@@ -108,24 +120,6 @@ For complex work, create the smallest artifact that makes the next paid step bet
 - Mermaid canvas: dependencies between boards, refs, videos, audio, and final edit
 - queue spec: dependency-aware commands under `projects/<slug>/`
 
-## Production Skill Map
-
-| Brief | Skill |
-|---|---|
-| working website, web game, or revision to a previous site | [Web Design](../../skills/pixverse-web-design/SKILL.md) |
-| browse effects or create from a template | `../../skills/pixverse-template/SKILL.md` |
-| product, brand film, ecommerce, launch | `../../skills/pixverse-product-video/SKILL.md` |
-| TikTok/Reels/Shorts creator ad, hook test | `../../skills/pixverse-ugc-video/SKILL.md` |
-| MV, lyric video, dance, performance, visual album | `../../skills/pixverse-music-video/SKILL.md` |
-| story, trailer, emotional cinematic scene | `../../skills/pixverse-cinematic-story/SKILL.md` |
-| vertical micro-drama, CEO/revenge/romance/cliffhanger | `../../skills/pixverse-short-drama/SKILL.md` |
-| game teaser, combat showcase, RPG concept | `../../skills/pixverse-game-trailer/SKILL.md` |
-| recurring character, props, multi-shot consistency | `../../skills/pixverse-character-sheet/SKILL.md` |
-| stitching, subtitles, BGM overlay, post generation | `../../skills/pixverse-video-editing/SKILL.md` |
-| rebuild a reference video with a new person/product/language | `../../skills/pixverse-video-remake/SKILL.md` |
-| ranking, tier list, podcast clip, street interview | `../../skills/pixverse-ranking-video/SKILL.md`, `../../skills/pixverse-podcast-clip/SKILL.md`, `../../skills/pixverse-street-interview/SKILL.md` |
-| speaking takes, variants, localization | `../../skills/pixverse-talking-head/SKILL.md`, `../../skills/pixverse-video-variants/SKILL.md`, `../../skills/pixverse-video-translate/SKILL.md` |
-
 ## Local Commands
 
 ```bash
@@ -145,8 +139,8 @@ For complex work, create the smallest artifact that makes the next paid step bet
 "${PIXVERSE_RUNTIME}" project handoff <slug> --stage <stage-name> --format markdown
 "${PIXVERSE_RUNTIME}" project prompt <slug> <name> --kind video --text "..."
 "${PIXVERSE_RUNTIME}" route recommend --kind video --intent final --references <count> --duration <seconds> --format markdown
-"${PIXVERSE_RUNTIME}" route queue <queue.json> --project <slug> --kind <image|video> --membership-tier auto --prompt <prompt-or-file> --preflight --format markdown
-"${PIXVERSE_RUNTIME}" queue write <queue.json> --project <slug> --id <task-id> --preflight --format markdown -- pixverse create reference --prompt "..."
+"${PIXVERSE_RUNTIME}" route queue <queue.json> --project <slug> --kind video --prepared-model <model-id> --membership-tier auto --prompt <prompt-or-file> --standalone --preflight --run-if-allowed --format markdown
+"${PIXVERSE_RUNTIME}" queue write <queue.json> --project <slug> --id <task-id> --preflight --format markdown -- pixverse create reference --model seedance-2.5 --quality 1080p --images <source> --prompt "..."
 "${PIXVERSE_RUNTIME}" queue append <queue.json> --id <task-id> --preflight --format markdown -- pixverse create reference --images "{{board.path}}" --prompt "..."
 "${PIXVERSE_RUNTIME}" quote queue <queue.json>
 "${PIXVERSE_RUNTIME}" queue run <queue.json> --confirmed
@@ -164,6 +158,21 @@ For Canvas authorization, use the Canvas skill's read-only bound-plan preflight 
 `require` / `skip` policy. Show the sheet in both modes; only effective `require` adds an approval stop.
 Do not modify the user's configuration or infer an exemption for native composition.
 
-Before paid generation, state the scope classification, displayed membership/effective route, what you will submit, and how many generation tasks/materials it will create; do not promise exact credits before creation. If login is missing, explain browser OAuth and that nothing started. If entitlement fails, do not retry the prompt: stop, show the subscription link and wait for upgrade or explicit fallback choice before re-quoting. Use `../../skills-shared/generation-confirmation.md`: generation is automatic by default, including the first batch. If the user asks to control spending, enable project `require`; “Allow future generation” restores automatic execution. Follow the effective policy and the latest applicable explicit preference. During waits, say what is running. As soon as the primary asset is usable, show it before deep QA. For ordinary queues, deliver the returned local paths and credit record directly; run QA only when requested or required by the chosen workflow. For an explicitly selected Canvas target, the Canvas skill's **Cloud Preview And On-Demand Delivery** contract applies: preview in Canvas and reuse cloud references, without automatic download, local QA, or post-generation balance queries. Credit reporting is a separate `--credits` opt-in, never account-usage matching. After each stage show `project handoff` (with `--surface canvas` for Canvas), including cloud nodes, local-only plans, remaining work, and unchecked technical properties. For Canvas resume/portfolio also select `--surface canvas`; a directory binding alone must not change ordinary workflows. For another paid attempt, run a fresh preflight and follow the effective confirmation policy within the agreed scope.
+For a single image or clip, state what you will make and how many outputs. Keep membership,
+balance and model details in the preflight record. Surface any blocker or required decision.
+For a complex batch, also explain the route and paid stages. Never promise an exact cost.
+If login is missing, explain OAuth and that nothing started. For entitlement failures,
+show the subscription link and wait for an upgrade or explicit fallback choice.
+Follow `../../skills-shared/generation-confirmation.md` for every paid attempt. Automatic
+execution is the default. Honor requests to control spending before submission.
+
+During waits, say what is running. Show each usable primary asset immediately. Deliver
+ordinary queue results from their local paths and credit record. Run QA only when requested
+or required by the chosen workflow. For an explicitly selected Canvas target, follow
+**Cloud Preview And On-Demand Delivery**. Preview in Canvas, reuse cloud references,
+and skip automatic downloads, local QA and post-generation balance queries. Credit
+reporting requires a separate `--credits` request. For staged work, show
+`project handoff` (with `--surface canvas` for Canvas), including remaining work,
+cloud nodes, local-only plans and unchecked properties.
 
 Read `../../skills-shared/progress-contract.md` when the work will take more than one CLI call or more than a minute.

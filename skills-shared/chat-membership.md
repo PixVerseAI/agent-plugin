@@ -7,6 +7,10 @@ about spending limits or insufficient credits. Owners manage member limits in te
 settings and add funds when the team wallet cannot cover the request on the PixVerse main website.
 Never show a personal catalogue, payment link or purchase control to a team.
 
+For insufficient video credits, also compare one clip against the current spendable
+balance using `./quality-policy.md`. A lower-cost option requires explicit agreement
+and a fresh preflight. Never assume a different model is cheaper or switch workspaces.
+
 For a confirmed restriction in a verified personal workspace on MCP, call the connected read-only
 `explain_membership` once when available. Pass the original verified workspace ID and the exact supported rejection code,
 or the observed preflight reason (`credits` or `plan`). Include the model and required
