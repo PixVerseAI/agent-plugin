@@ -25,6 +25,8 @@ The same ChatGPT conversation can have a local executor, a cloud sandbox or only
 | Returning a verified website or hosting it as delivered | Reissue the digest-matched standalone HTML. Verify source trust, target, audience and deployment authorization before optional static hosting. Convert older multi-file inputs through Web Design before handoff. |
 | Editing a verified static website directly with host file, packaging and preview tools | Edit a copy of the digest-matched HTML or its verified source. Package and preview a new standalone file. Use website.rebuild when matching editable sources require a cloud rebuild. |
 | The selected Skill explicitly requires cloud execution for the web build | Verify the path from the sandbox to the host for the actual output types and sizes, including the final standalone HTML. Verified byte-identical sources held by the host can fulfill that part of the transfer. Separately verify local packaging, isolated preview and final file handoff. Once those checks pass, use the connected PixVerse sandbox for the build. Apply the normal transport rules to each separate media-generation operation. |
+| Cinematic Prompt full writing and recovery | Use connected PixVerse MCP even on desktop. Submit with `enhance_prompt` and recover with `prompt_enhancement_status`. Local edits stay in chat. Return the accepted text unchanged to the production owner. |
+| Pro MV music analysis (`music.analyze`) and its source transfer | Use connected PixVerse MCP on desktop and mobile even with a usable CLI. No CLI probe or local setup is required. Route separate media generation through its own creation Skill. |
 | Managed plugin CLI works on a host with supported shell/runtime | Use CLI and the selected skill's existing local contract, even if MCP is connected. |
 | Local host can run the managed wrapper but needs login or normal bootstrap/repair | Keep CLI; follow setup. Authentication, low balance, model rejection and generation failures are not transport failures. |
 | No shell/executor is available, or the host demonstrably cannot run the managed CLI/runtime | Use callable PixVerse MCP tools for supported outcomes. Do not install a desktop stack in a cloud sandbox. |
@@ -47,14 +49,14 @@ When an authenticated MCP connection and local executor are both available, read
 [mcp-cli-login.md](./mcp-cli-login.md) before a new CLI login or first paid desktop batch.
 Use its isolated profile, compare account identity and reuse a valid matching login.
 A prior in-flight submission keeps its original account and credentials for recovery.
-The CLI still executes all local production steps; MCP only authorizes the device.
+Device authorization keeps CLI work on its selected transport. Music analysis stays on MCP.
 
 ## Cloud Scope And Skill Activation
 
-For media post-production, follow [Cloud media sandbox](./cloud-sandbox.md) when the selected Skill declares cloud finishing and the required tools are callable. Generate assets through the connected MCP and apply the Skill's normal creative and QA steps to the sandbox files. Without these tools, follow the direct MCP scope in the selected Skill. Ask before reducing the deliverable. Canvas and desktop setup retain their own requirements.
+For media post-production, follow [Cloud media sandbox](./cloud-sandbox.md) when the selected Skill declares cloud finishing and the required tools are callable. Generate assets through the connected MCP and apply the Skill's normal creative and QA steps to the sandbox files. Without these tools, follow the direct MCP scope in the selected Skill. Ask before reducing the deliverable. For an explicit Canvas project use the Canvas Skill. When local execution is structurally unavailable, discover the requested action through `canvas_read`. Use one `canvas_apply` with `direct=true` for advertised ordinary edits. Other writes require `canvas_prepare` followed by `canvas_apply`. Keep Canvas on its selected connection. Desktop setup retains its own requirements.
 
 A static plugin manifest cannot dynamically unregister skills per conversation. Inspect the connected tools before promising a workflow.
 
-## Image uploads
+## Media uploads
 
-For CLI 1.5.0, JPEG, PNG and WebP uploads allow up to 20 MiB and 4096 px per side after compression. V6 uses 5 MiB and 1920 px per side. Apply the selected model to image inputs, including first frames, transitions and template slots. Follow the installed CLI or live MCP limits when they differ. Keep existing provider references and honor stricter slot requirements.
+CLI JPEG, PNG and WebP uploads allow up to 20 MiB and 4096 px per side after compression. V6 uses 5 MiB and 1920 px per side. Apply the selected model to image inputs, including first frames, transitions and template slots. The CLI video upload limit defaults to 200 MiB per file. The service validates video dimensions. Follow the installed CLI or live MCP limits when they differ. Keep existing provider references and honor stricter slot requirements.

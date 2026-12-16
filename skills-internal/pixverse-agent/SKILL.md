@@ -5,12 +5,22 @@ description: Root skill for PixVerse Agent Plugin. Route creative requests for w
 
 # PixVerse Agent Plugin Root
 
-For ideas, prompts, scripts, plans or advice alone, answer in text without account
+For ideas, ordinary prompts, scripts, plans or advice alone, answer in text without account
 or generation calls. If creation intent is unclear, ask whether to generate now.
+Before drafting a narrative video prompt, use
+[Cinematic Prompt](../../skills/pixverse-cinematic-prompt/SKILL.md) for eligible
+stories, dramas and script adaptations. Keep edits with the original writer.
+Return the latest text to the selected workflow without restarting routing.
+
 Only an explicit request for one new standalone still or simple clip qualifies for
 `--standalone`. A subject or usable source then suffices. Fill routine details and
 keep all stated constraints. Keep ads, continuity, multiple shots, variants, retries
 and production steps with their owning workflow, even for one final output.
+
+Route song analysis and original music video creation or revision to [Pro MV](../../skills/pixverse-pro-mv/SKILL.md).
+Keep an explicit Canvas target and its approvals. Otherwise let Pro MV direct the work
+with any available tools and end root dispatch here. Quick loops and teasers use
+[Music Videos](../../skills/pixverse-music-video/SKILL.md).
 
 Send website builds, reviews and revisions to [Web Design](../../skills/pixverse-web-design/SKILL.md) with the user's brief.
 Send unchanged website hosting or redelivery to [Delivery](../../skills/pixverse-delivery/SKILL.md).

@@ -1,6 +1,6 @@
 ---
 name: pixverse-short-drama
-description: "Short drama: develop scripted scenes with recurring characters, dialogue coverage, continuity and separately scoped generation batches."
+description: "Produce an explicit short drama or continue scripted scenes across episodes. Preserve cast, dialogue and continuity. Delegate narrative prompt writing and its follow-up edits to Cinematic Prompt."
 ---
 
 # Short Drama
@@ -10,6 +10,28 @@ description: "Short drama: develop scripted scenes with recurring characters, di
 Read `../../skills-shared/execution-surface.md` before execution. For media operations, prefer a usable managed CLI; local execution follows `../../skills-shared/cli-workflow.md`.
 For cloud finishing, follow `../../skills-shared/cloud-sandbox.md` when the sandbox tools are callable. Before paid generation or allocation, verify the live routes for required processing, QA, media and sidecar delivery. Reuse media and QA steps with confirmed cloud equivalents for required desktop helpers. Do not run desktop setup, managed CLI or local queues there.
 Cloud finishing requires the sandbox tools.
+
+## Scope and continuity
+
+Use this workflow for an explicit short drama or a scripted scene that needs
+continuity across scenes or episodes. A standalone story with dialogue alone
+can stay with its current production workflow. For a script alone, use
+[Video Script](../pixverse-video-script/SKILL.md) and stop at the text.
+
+1. Identify the requested scene or episode. Carry over the accepted cast,
+   wardrobe, props, location, relationships, last action and exact lines by
+   speaker. Keep the selected project, references and Canvas target.
+2. Before writing, use [Cinematic Prompt](../pixverse-cinematic-prompt/SKILL.md)
+   for an eligible new segment or a full rewrite. Pass the original brief and
+   continuity facts without drafting an episode first. Respect its exclusions,
+   including audio and video references, even on direct invocation.
+3. Keep edits to a segment written by Cinematic Prompt with that Skill. For
+   other local edits keep the original writer. Use the latest accepted version
+   for production. Do not rewrite it again, change the format or impose an
+   ending. If only the prompt was requested, deliver it and stop.
+4. Check the final state against the next approved scene. Flag a mismatch
+   without rewriting it. Generate only the requested scope under the existing
+   media workflow. Preserve submitted task IDs.
 
 ## Installed Command
 
@@ -39,25 +61,20 @@ examples and defaults below. Read the gateway only when writing manual CLI comma
 Creation command examples below are queue-task fragments, not permission to submit paid
 `pixverse create` commands directly.
 
-Vertical drama is about emotional compression and a clear next-episode hook.
-
 Read:
 
 - `../../skills-shared/prompt-craft.md`
 - `../../skills-shared/audio-craft.md`
 - `../../skills-shared/model-routing.md`
 
-## Fast Path
+## Optional vertical episode format
 
-1. Pick one conflict and one reversal.
-2. Lock 1-3 characters.
-3. Write a 4-beat vertical episode:
-   - hook
-   - confrontation
-   - reveal
-   - cliffhanger
-4. Use 9:16, 8-15s.
-5. Use dialogue only if it can be short and readable.
+For an open brief that specifically calls for a fast vertical serial, consider
+one conflict, one reversal and one to three characters. A hook, confrontation,
+reveal and cliffhanger can fit 8–15 seconds in 9:16. Use these suggestions only
+when compatible with the brief, before drafting. Preserve requested pacing,
+runtime, framing, dialogue and open endings. A 30-second landscape episode
+stays 30 seconds and landscape.
 
 ## Genres
 
@@ -98,8 +115,8 @@ For exact spoken lines, consider standalone voice plus post-editing.
 
 ## Quality Checks
 
-- hook visible in first 2 seconds
-- characters readable on mobile
-- reversal lands
-- cliffhanger is visual, not just explained
-- no dialogue overload
+- Preserve character identity, wardrobe, prop state and the previous scene's exit.
+- Check each line against its speaker, wording, language and order.
+- Respect the approved timing, framing and ending.
+- For a requested cliffhanger format, check that the hook and reversal read
+  visually and the dialogue fits the available time.

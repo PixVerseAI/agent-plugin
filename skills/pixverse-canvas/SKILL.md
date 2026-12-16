@@ -1,6 +1,6 @@
 ---
 name: pixverse-canvas
-description: "Desktop CLI required; unavailable in MCP-only sessions. PixVerse Canvas: create, open, continue or edit a visual project with connected image/video nodes, references, graph tools, media edits, groups, toolbox content and editor documents. Use for an explicitly selected Canvas workflow."
+description: "PixVerse Canvas: create, open, continue or edit a visual project with connected image/video nodes, references, graph tools, media edits, groups, toolbox content and editor documents. Use for an explicitly selected Canvas workflow."
 ---
 
 # PixVerse Canvas
@@ -8,8 +8,15 @@ description: "Desktop CLI required; unavailable in MCP-only sessions. PixVerse C
 ## Execution Surface
 
 Read `../../skills-shared/execution-surface.md` before execution. For media operations, prefer a usable managed CLI; local execution follows `../../skills-shared/cli-workflow.md`.
-**Desktop required: do not activate this production skill in MCP mode.**
-Stop before setup, generation or local production. Recommend [ChatGPT desktop](https://chatgpt.com/download/) with this plugin and a supported local executor. A reduced deliverable requires explicit user acceptance and a supported Skill.
+For direct MCP operations, read `../../skills-shared/mcp-workflow.md` and follow the MCP scope below.
+Do not execute the local setup, queue, filesystem, QA or finishing instructions below on the direct MCP route.
+Script-only work needs no login or tools.
+
+### MCP Scope
+
+Use canvas_read, canvas_prepare and canvas_apply to control an explicitly selected PixVerse Canvas project or create a new one only on explicit user request. Never create a project implicitly. Batch related reads. Prefer patch.apply for lossless graph edits. Use canvas_apply with direct=true for advertised ordinary edits. Use canvas_prepare before spending, deletion, sharing, publication and other reviewed writes. Discover missing actions and node schemas. Bind reviews to the exact workspace, project, revision, inputs and request ID. Follow the Canvas playbook for authorization, recovery and on-demand delivery.
+
+List accessible workspaces or inspect the current selection. Switch only to the user's explicitly requested workspace using the freshly verified expected_current_workspace_id. This does not authorize spending or team administration.
 
 When this workflow generates images or video, apply `../../skills-shared/quality-policy.md`:
 GPT Image 2.6 Sunburst 2K/high for images (prefer 4K/high for advertising), PixVerse V7 1080p first for video, then Seedance 2.5 1080p with its prompt enhancement,
@@ -18,7 +25,11 @@ and a stopped upgrade/fallback choice for Free/Basic or model-entitlement reject
 
 Use this public entry to go directly into the Canvas workflow. Studio is not a prerequisite.
 
-## Installed Command
+On a host without local execution, go directly to the **Connected Canvas** section of the
+canonical playbook linked below. Start with `workspace` current and `canvas_read` actions.
+Skip desktop setup and local project files. Use the same connection for recovery.
+
+## Installed Command (CLI only)
 
 Before running helper commands, resolve the absolute plugin root from this `SKILL.md` path: it is two
 directories above this skill directory and contains `scripts/pixverse-runtime`. In each new shell

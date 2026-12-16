@@ -60,6 +60,8 @@ from .shell import CommandResult, run_json
 RETIRED_CREATE_KINDS = {"modify", "motion-control", "extend"}
 RETIRED_VIDEO_MODELS = {"v4.5", "v5", "v5.5", "v5.6", "happyhorse-1.0", "sora-2", "sora-2-pro"}
 RETIRED_IMAGE_MODELS = {"seedream-4.5", "seedream-5.0-lite"}
+KLING_45 = "kling-4.5-preview"
+V7_MODES = {"video", "reference", "transition"}
 CREATE_KINDS = {
     "video",
     "image",
@@ -106,8 +108,7 @@ def preferred_video_model(argv: list[str], capabilities: dict[str, Any]) -> str:
     Seedance, whose own capability checks still run before any submission.
     """
     kind = create_kind(argv)
-    # The V7 contract currently covers global video and reference creation only.
-    if kind not in {"video", "reference"} or effective_pixverse_region(argv[1:]) != "global":
+    if kind not in V7_MODES or effective_pixverse_region(argv[1:]) != "global":
         return SECONDARY_VIDEO_MODEL
     mode = capabilities.get("modes", {}).get(kind, {})
     if VIDEO_MODEL not in mode.get("model_ids", []):
@@ -171,7 +172,14 @@ def apply_generation_defaults(
             args.extend(["--quality", VIDEO_QUALITY])
     if sunburst_image and not _argv_option_value(args, "--detail-level"):
         args.extend(["--detail-level", IMAGE_DETAIL])
-    if model == "pixverse-v7" and kind in {"video", "reference"} and not legacy_receipt:
+    if model == KLING_45 and kind in {"video", "transition"} and not legacy_receipt:
+        if not _argv_option_value(args, "--quality", "-q"):
+            args.extend(["--quality", "480p"])
+        if not _argv_option_value(args, "--duration", "-d"):
+            args.extend(["--duration", "10"])
+        if kind == "video" and not _argv_option_value(args, "--image", "--aspect-ratio"):
+            args.extend(["--aspect-ratio", "16:9"])
+    if model == "pixverse-v7" and kind in V7_MODES and not legacy_receipt:
         images, videos, audios = _reference_counts(args)
         single_video = kind == "reference" and videos == 1
         automatic_framing = (
@@ -183,7 +191,7 @@ def apply_generation_defaults(
             args.extend(["--quality", "720p"])
         if not _argv_option_value(args, "--duration", "-d"):
             args.extend(["--duration", "auto" if single_video else "5"])
-        if not _argv_option_value(args, "--aspect-ratio"):
+        if kind != "transition" and not _argv_option_value(args, "--aspect-ratio"):
             args.extend(["--aspect-ratio", "auto" if automatic_framing else "16:9"])
     return args
 
@@ -231,15 +239,37 @@ def validate_create_argv(argv: list[str], *, capabilities: dict[str, Any] | None
     reason = retired_creation_reason(kind, model)
     if reason:
         raise ValueError(reason)
-    if kind == "transition" and len(_argv_list_option_values(argv, "--images")) != 2:
-        raise ValueError("PixVerse transition requires exactly two keyframe images")
+    if kind == "transition":
+        frames = _argv_list_option_values(argv, "--images")
+        if len(frames) != 2 or not all(frame.strip() for frame in frames):
+            raise ValueError("PixVerse transition requires exactly two keyframe images")
     if capabilities is None:
         capabilities = load_create_capabilities()
+    if model in {"pixverse-v7", KLING_45} and kind in {"video", "transition"}:
+        incompatible = ("--aspect-ratio", "--image") if kind == "transition" else ("--images",)
+        for flag in (*incompatible, "--video", "--videos", "--audios"):
+            if _argv_has_option(argv, flag):
+                raise ValueError(f"{model} {kind} does not support {flag}")
+    if model == KLING_45:
+        if effective_pixverse_region(argv[1:]) != "global":
+            raise ValueError("Kling 4.5 Preview is only supported in the global region")
+        if kind not in {"video", "transition"}:
+            raise ValueError("Kling 4.5 Preview supports only video and two-frame transition")
+        for flag in (
+            "--audio",
+            "--no-audio",
+            "--multi-shot",
+            "--no-multi-shot",
+            "--off-peak",
+            "--task-type",
+        ):
+            if _argv_has_option(argv, flag):
+                raise ValueError(f"Kling 4.5 Preview does not support {flag}")
     if model == "pixverse-v7":
         if effective_pixverse_region(argv[1:]) == "cn":
             raise ValueError("PixVerse V7 is only supported in the global region")
-        if kind not in {"video", "reference"}:
-            raise ValueError("PixVerse V7 is supported only for video and reference generation")
+        if kind not in V7_MODES:
+            raise ValueError("PixVerse V7 supports only video, reference and two-frame transition")
         if _argv_has_option(argv, "--no-audio"):
             raise ValueError(
                 "PixVerse V7 audio is always enabled. A silent export requires local editing."
@@ -519,7 +549,7 @@ def _validate_create_capability_argv(
     create = load_create_capabilities() if capabilities is None else capabilities
     modes = create.get("modes") if isinstance(create.get("modes"), dict) else {}
     mode = modes.get(kind) if isinstance(modes, dict) else None
-    if model == "pixverse-v7" and (
+    if model in {"pixverse-v7", KLING_45} and (
         not isinstance(mode, dict)
         or not isinstance(mode.get("model_ids"), list)
         or model not in mode["model_ids"]
@@ -543,7 +573,7 @@ def _validate_create_capability_argv(
     selected_model = model or str(mode.get("default_model") or "")
     if not model and (reason := retired_creation_reason(kind, selected_model)):
         raise ValueError(reason)
-    if not model and selected_model == "pixverse-v7":
+    if not model and selected_model in {"pixverse-v7", KLING_45}:
         raise ValueError(
             "The CLI default has changed. Author a new queue with an explicit model before submission."
         )
@@ -560,11 +590,25 @@ def _validate_create_capability_argv(
                 f"{selected_model} image-to-video forces automatic framing; omit --aspect-ratio or use auto, or choose reference mode for a fixed ratio"
             )
     overrides = {}
+    if kind == "video" and selected_model == KLING_45 and _argv_has_option(argv, "--image"):
+        if (
+            not _argv_option_value(argv, "--image").strip()
+            or len(_argv_list_option_values(argv, "--image")) != 1
+        ):
+            raise ValueError("Kling 4.5 Preview image-to-video requires one --image")
+        # Only the single-image variant relaxes the shared required text prompt.
+        rules = mode.get("variants", {}).get("image_to_video", {}).get("rules", [])
+        overrides = next(
+            (rule["parameters"] for rule in rules if rule.get("when") == {"model": selected_model}),
+            {},
+        )
+        if overrides.get("aspect_ratio", {}).get("supported") is not False:
+            raise ValueError("Check the installed CLI for Kling 4.5 Preview image-to-video support")
     if kind == "reference" and selected_model in {"pixverse-v7", "seedance-2.5"}:
         overrides = _reference_overrides(argv, mode, selected_model)
-        for name, override in overrides.items():
-            if name in parameters:
-                parameters[name] = {**parameters[name], **override}
+    for name, override in overrides.items():
+        if name in parameters:
+            parameters[name] = {**parameters[name], **override}
     for name, parameter in parameters.items():
         if not isinstance(parameter, dict):
             continue
@@ -576,7 +620,7 @@ def _validate_create_capability_argv(
             if parameter_type not in {"boolean", "media_list"}
             else ""
         )
-        if selected_model == "pixverse-v7" and name == "prompt" and not value.strip():
+        if selected_model in {"pixverse-v7", KLING_45} and name == "prompt" and not value.strip():
             value = ""
         if parameter.get("required") is True and (
             not (present and (values or value or parameter_type == "boolean"))

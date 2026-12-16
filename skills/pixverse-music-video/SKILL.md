@@ -1,6 +1,6 @@
 ---
 name: pixverse-music-video
-description: "Music video (MV): plan and assemble performance, mood or narrative shots around supplied or requested music, with deliberate rhythm and visual continuity."
+description: "Make a simple music loop, quick dance clip or music-video teaser. For song analysis or original music video direction use PixVerse Pro MV."
 ---
 
 # Music Videos
@@ -10,6 +10,8 @@ description: "Music video (MV): plan and assemble performance, mood or narrative
 Read `../../skills-shared/execution-surface.md` before execution. For media operations, prefer a usable managed CLI; local execution follows `../../skills-shared/cli-workflow.md`.
 For cloud finishing, follow `../../skills-shared/cloud-sandbox.md` when the sandbox tools are callable. Before paid generation or allocation, verify the live routes for required processing, QA, media and sidecar delivery. Reuse media and QA steps with confirmed cloud equivalents for required desktop helpers. Do not run desktop setup, managed CLI or local queues there.
 Cloud finishing requires the sandbox tools.
+
+For song analysis, a directed music video or a revision of one, continue with [Pro MV](../pixverse-pro-mv/SKILL.md). Keep simple loops and quick teasers here.
 
 ## Installed Command
 

@@ -14,7 +14,8 @@ guide the workflow from prompt to result.
 - **PixVerse CLI** runs creative workflows when your assistant has a supported local
   terminal, with downloaded results in your workspace.
 - **PixVerse MCP** connects your assistant to the remote PixVerse service when local
-  execution is unavailable.
+  execution is unavailable. Pro MV also uses this connection for music analysis
+  on both desktop and mobile when those tools are available.
 
 Install for your assistant: [ChatGPT and Codex](#chatgpt-and-codex) ·
 [Grok Build (Cursor)](#grok-build-cursor) · [Google Antigravity](#google-antigravity) ·
@@ -23,7 +24,12 @@ Install for your assistant: [ChatGPT and Codex](#chatgpt-and-codex) ·
 
 ## What You Can Create
 
-The plugin includes 43 Skills for creation, production, editing, Mini Apps, Canvas and delivery. The basic creation workflows include:
+**Pro MV** can analyze a song on its own or direct a music video for the whole
+recording or a favorite passage. Share your taste and references, or leave the
+direction open. The assistant can combine footage, animation, 3D and compositing
+using the tools available in your session.
+
+The plugin includes 44 Skills for creation, production, editing, Mini Apps, Canvas and delivery. The basic creation workflows include:
 
 | Skill | What it does |
 | :--- | :--- |
@@ -33,6 +39,10 @@ The plugin includes 43 Skills for creation, production, editing, Mini Apps, Canv
 | Music Generation | Create music from a prompt using the available models and options. |
 | Templates and Effects | Browse PixVerse templates, check their required inputs, and generate images or videos. |
 | Video Scripts | Write complete scripts, narration, and scene plans without generating media. |
+
+For a story or script adaptation, Cinematic Prompt handles the complete video
+prompt and follow-up edits to that segment. Short Drama keeps track of the cast,
+dialogue and continuity across scenes or episodes. Full narrative prompt writing uses connected PixVerse MCP when available and may cost credits. Local edits stay in chat.
 
 For website design, select PixVerse and describe the site you want. The Web Design Skill
 builds in the PixVerse cloud sandbox and delivers one standalone HTML file with the generated assets embedded. It includes English copies of Hallmark, Frontend Design and Taste,
@@ -60,7 +70,7 @@ Install [PixVerse ChatGPT Plugin](https://chatgpt.com/plugins/plugin_asdk_app_6a
 for either ChatGPT or Codex, then connect your PixVerse account when prompted.
 
 Use it for multi-scene production, Canvas projects, video editing, captions, and timed assembly.
-For cloud finishing, the connected PixVerse MCP server must expose the sandbox lifecycle and delivery tools. Canvas graph operations need the supported Canvas interface.
+For cloud finishing, the connected PixVerse MCP server must expose the sandbox lifecycle and delivery tools. On hosts without local execution, the Canvas Skill can inspect projects through `canvas_read` and batch related reads. Use one `canvas_apply` with `direct=true` for supported ordinary edits. Make reviewed changes through `canvas_prepare` and `canvas_apply` when the connected service provides them.
 
 ## Grok Build (Cursor)
 

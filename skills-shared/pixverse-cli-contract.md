@@ -29,6 +29,9 @@ Do not refresh an already-supported runtime merely because a skill was loaded.
 - Canvas contracts are live and authenticated: use `pixverse capabilities canvas --json`, with
   `pixverse canvas node schema --node-type <type> --json` only as a targeted fallback.
 - `create reference` requires a non-empty prompt except for audio-only V7.
+- Inspect the selected input variant before deciding whether a prompt or aspect ratio applies.
+  Kling 4.5 Preview permits promptless `video --image`. Both Kling 4.5 Preview and V7 permit
+  promptless `transition --images <first> <last>`. Omit the aspect ratio for these inputs.
 - Global region accepts `global` or `cn`; `PIXVERSE_REGION` overrides `--region`.
 
 ## Task And Command Behavior

@@ -64,6 +64,9 @@ pixverse create reference --model wan-3.0 --quality 1080p --duration auto --audi
 pixverse create video --model seedance-2.5 --quality 1080p --image ./frame.png --prompt "slow push-in..."
 pixverse create reference --model v6 --quality 540p --images ./char.png ./prop.png --audio --prompt "@image1 holds @image2... This video should not generate any music, background music, score, melody, rhythmic bed, or trailer-style musical hit. Only generate synchronized sound effects and environmental ambience for what is visible in the shot."
 pixverse create transition --model seedance-2.5 --quality 1080p --images ./first.png ./last.png --prompt "..."
+pixverse create transition --model pixverse-v7 --quality 1080p --images ./first.png ./last.png
+pixverse create video --model kling-4.5-preview --image ./first.png
+pixverse create transition --model kling-4.5-preview --quality 480p --duration 10 --images ./first.png ./last.png
 pixverse create reference --model seedance-2.5 --quality 1080p --task-type extend --videos <video_id> --duration 5 --aspect-ratio auto --prompt "continue..."
 pixverse create reference --model seedance-2.5 --quality 1080p --task-type edit --videos <video_id> --duration auto --aspect-ratio auto --prompt "change..."
 pixverse create upscale --video <video_id> --quality 2160p

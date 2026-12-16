@@ -23,8 +23,13 @@ GPT Image 2.6 Sunburst 2K/high for images (prefer 4K/high for advertising), PixV
 and a stopped upgrade/fallback choice for Free/Basic or model-entitlement rejection.
 
 
-Answer brainstorming, advice and prompt requests in text without account checks.
+Answer brainstorming, advice and ordinary prompt requests in text without account checks.
 If it is unclear whether the user wants media created now, ask one focused question.
+For story, drama or script adaptation requests, use
+[Cinematic Prompt](../pixverse-cinematic-prompt/SKILL.md) when a complete video
+prompt is needed or the user is revising a segment it wrote. Keep the project
+and return to the selected workflow. Skip writing for a ready prompt.
+
 For an explicit request to create one standalone still or simple clip with a clear
 subject or source, go directly to [Create Images](../pixverse-create-image/SKILL.md)
 or [Create Videos](../pixverse-create-video/SKILL.md). Pass through the
@@ -69,7 +74,8 @@ Canvas first-confirmation fast path:
    Continue to use the Canvas playbook's **Cloud Preview And On-Demand Delivery** contract after
    confirmation. It overrides this entrypoint's queue/local defaults: preview in Canvas, reuse cloud
    references, and do not automatically download, run local QA, or query post-generation credits.
-   A directory binding alone never activates that policy. For Canvas continuation use
+   A directory binding alone never activates that policy. On the direct MCP route use the
+   Canvas Skill and its project readback and receipt recovery. For local Canvas continuation use
    `project resume [hint] --surface canvas --format markdown`; use the same explicit surface on
    portfolio and handoff. No local media is required for cloud delivery.
 2. For ordinary generation, read the clear or already selected workflow directly. Use

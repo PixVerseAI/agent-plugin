@@ -30,6 +30,12 @@ Read:
 - `../../skills-shared/creative-orchestration.md`
 - `../../skills-shared/capability-priority.md`
 
+For a narrative production, use [Cinematic Prompt](../../skills/pixverse-cinematic-prompt/SKILL.md)
+when a complete prompt is needed. Carry its latest text and approved shot
+boundaries into planning. Match each shot to its references before queuing.
+Keep a continuous take intact. Leave writing and local edits with the segment's
+writer and preserve the selected workflow.
+
 ## Default Creative Spine
 
 Resolve account membership before selecting the spine. `route queue --membership-tier auto --preflight` and `story queue --membership-tier auto --preflight` combine this check with queue preparation; reuse their route instead of hard-coding a model first.

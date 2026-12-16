@@ -6,7 +6,8 @@ Read only when the main routing table does not cover the deliverable or a more s
 |---|---|---|
 | Music, songs, or a standalone soundtrack | [pixverse-create-music](../../pixverse-create-music/SKILL.md) | Distinguish music generation from speech and existing-media mixing. |
 | Spoken narration or timed voice takes | [pixverse-create-voice](../../pixverse-create-voice/SKILL.md) | Preserve pronunciation, voice choice, and timing. |
-| A music video, lyric video, dance, or performance video | [pixverse-music-video](../../pixverse-music-video/SKILL.md) | Keep the music-led recipe instead of generic story production. |
+| Analyze an existing song, find beats or vocals, or create or revise a music video, lyric video or performance for any part of a track | [pixverse-pro-mv](../../pixverse-pro-mv/SKILL.md) | Keep the song and user preferences central, even for fully animated work. An analysis request ends with the analysis. |
+| A simple music loop, quick dance clip or music-video teaser | [pixverse-music-video](../../pixverse-music-video/SKILL.md) | Keep the short format. |
 | A game teaser or trailer | [pixverse-game-trailer](../../pixverse-game-trailer/SKILL.md) | Preserve game assets, gameplay cues, and title beats. |
 | Product photography or still try-on | [pixverse-product-stills](../../pixverse-product-stills/SKILL.md) | Keep a still-image deliverable. |
 | Product listing cards and specifications | [pixverse-listing-images](../../pixverse-listing-images/SKILL.md) | Preserve product facts and editable exact text. |

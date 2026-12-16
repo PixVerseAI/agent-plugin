@@ -1,0 +1,6 @@
+interface:
+  display_name: "PixVerse Cinematic Prompt"
+  short_description: "Write narrative video prompts"
+  default_prompt: "Use $pixverse-cinematic-prompt to turn this scene into a complete video prompt. Preserve the dialogue and ending. Return the prompt only."
+policy:
+  allow_implicit_invocation: true

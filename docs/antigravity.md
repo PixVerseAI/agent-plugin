@@ -44,7 +44,7 @@ Attach a photo you have permission to use. Review the settings and estimate, the
 
 ### Desktop with a usable local terminal — managed PixVerse CLI
 
-Ask “Check PixVerse local setup and tell me which account will be used.” Local workflows need Python 3.9 or later and Node.js 22.12 or later. The plugin manages the PixVerse CLI and checks readiness. Desktop editing may also need FFmpeg. This route supports local files, multi-shot assembly and delivery into your workspace. Canvas requires the desktop workflow and its supported interface. MCP sign-in and local CLI readiness are checked separately.
+Ask “Check PixVerse local setup and tell me which account will be used.” Local workflows need Python 3.9 or later and Node.js 22.12 or later. The plugin manages the PixVerse CLI and checks readiness. Desktop editing may also need FFmpeg. This route supports local files, multi-shot assembly and delivery into your workspace. Canvas uses the managed CLI here. Cloud-only hosts can manage projects when the connected service exposes Canvas tools. MCP sign-in and local CLI readiness are checked separately.
 
 ### Session without a usable local executor — connected PixVerse MCP
 
@@ -58,7 +58,7 @@ When the local CLI works, the plugin prefers it for production. A sign-in, credi
 
 ## Choose a Skill by what you want to make
 
-The plugin includes 42 Skills. Open **PixVerse → Skills** to see their commands. For example, `/pixverse-product-stills` turns reference photos into a coordinated set of product shots. Choose a workflow below, then check the environment guidance above for its execution requirements.
+The plugin includes 44 Skills. Open **PixVerse → Skills** to see their commands. For example, `/pixverse-product-stills` turns reference photos into a coordinated set of product shots. Choose a workflow below, then check the environment guidance above for its execution requirements.
 
 ### Images and visual identity
 
@@ -70,7 +70,9 @@ Create Video, Create Voice, Create Music, Video Script, Template and Mini Apps c
 
 ### Stories and entertainment
 
-Cinematic Story, Short Drama, Explainer, Music Video and Game Trailer help plan shots and develop a sequence around a story, song or game concept.
+Pro MV uses the connected music analysis tools when available, including on desktop. Ask it to analyze a recording or make a music video for a passage or a whole song. Music Videos handles quick teasers and loops.
+
+Cinematic Prompt writes narrative video prompts and revises existing scenes. Short Drama maintains cast and dialogue continuity across episodes. Explainer, Music Video and Game Trailer help plan shots around a topic, song or game concept.
 
 ### Products and demonstrations
 
@@ -86,7 +88,7 @@ Video Editing, Captions, Motion Design, Video Remake, Video Restyle, Video Varia
 
 ### Planning, setup and delivery
 
-Studio helps select a workflow. Setup checks the local environment. Canvas organizes references and connected shots on desktop. Delivery prepares the outputs available from the selected workflow.
+Studio helps select a workflow. Setup checks the local environment. Canvas organizes references and connected shots in a project shared with the web editor. Delivery prepares the outputs available from the selected workflow.
 
 ## Troubleshooting and support
 

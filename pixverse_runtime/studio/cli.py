@@ -19,7 +19,7 @@ from typing import Any
 from urllib.parse import quote, urlsplit
 
 from ..core.account import VIDEO_GENERATION_KINDS, account_identity, video_credit_guidance
-from ..core.pixverse import CREATE_KINDS, RETIRED_CREATE_KINDS
+from ..core.pixverse import CREATE_KINDS, KLING_45, RETIRED_CREATE_KINDS
 from . import __version__
 from .billing import billing_snapshot, insufficient_balance_blocker, quote_queue
 from .canvas_editor import EDITOR_CONTRACTS, paid_editor_path
@@ -74,7 +74,7 @@ from .internal_cli import (
     install_internal_cli,
     node_version_satisfies,
 )
-from .model_defaults import DEFAULT_VIDEO_MODELS, PROMPT_ENHANCE_SKILL, fallback_route
+from .model_defaults import DEFAULT_VIDEO_MODELS, PROMPT_ENHANCE_SKILL, VIDEO_MODEL, fallback_route
 from .pixverse import (
     QueueIdentityMismatch,
     TaskSpec,
@@ -709,7 +709,7 @@ def main(argv: list[str] | None = None) -> int:
         help="Account entitlement route. Auto reads PixVerse account info before composing the queue.",
     )
     route_queue.add_argument(
-        "--prompt", required=True, help="Final image/video prompt text or prompt-file path."
+        "--prompt", default="", help="Final prompt text or file path. Optional for a V7 transition."
     )
     route_queue.add_argument(
         "--board-prompt",
@@ -8240,7 +8240,8 @@ def _canvas_video_reviewed_capability_issues(
                 "message": "The selected Canvas route does not map prompt into Create.",
             }
         )
-    if (prompt_required or gen_type == "text_to_video") and not prompt:
+    kling_image = model == KLING_45 and gen_type == "image_to_video" and image_reference_count == 1
+    if (prompt_required or gen_type == "text_to_video") and not prompt and not kling_image:
         issues.append(
             {
                 "node_id": node_id,
@@ -8288,7 +8289,9 @@ def _canvas_video_reviewed_capability_issues(
             continue
         parameter = model_parameter(field) if model else {}
         allowed = parameter.get("enum") if isinstance(parameter, dict) else None
-        if isinstance(allowed, list) and str(value) not in {str(item) for item in allowed}:
+        if (kling_image and field == "aspect_ratio") or (
+            isinstance(allowed, list) and str(value) not in {str(item) for item in allowed}
+        ):
             issues.append(
                 {
                     "node_id": node_id,
@@ -8296,7 +8299,7 @@ def _canvas_video_reviewed_capability_issues(
                     "code": f"canvas_video_{field}_unsupported",
                     "message": f"{field}={value!r} is outside the reviewed values for {model!r}.",
                     "value": value,
-                    "allowed": allowed,
+                    "allowed": [] if kling_image and field == "aspect_ratio" else allowed,
                 }
             )
 
@@ -11347,11 +11350,13 @@ def _resolve_membership_tier(args: argparse.Namespace) -> str:
 def _route_queue(args: argparse.Namespace) -> int:
     output = Path(args.output)
     references = [str(value).strip() for value in args.reference if str(value).strip()]
+    no_prompt = not args.prompt.strip()
+    transition = args.kind == "video" and args.mode == "transition" and len(references) == 2
     if args.standalone and (
         args.force
         or args.mode == "board-to-video"
         or args.board_prompt.strip()
-        or not args.prompt.strip()
+        or (no_prompt and not transition)
     ):
         print(
             json.dumps(
@@ -11362,6 +11367,9 @@ def _route_queue(args: argparse.Namespace) -> int:
                 }
             )
         )
+        return 2
+    if no_prompt and not transition:
+        print(json.dumps({"error": "prompt_required", "generation_started": False}))
         return 2
     membership_tier = _resolve_membership_tier(args)
     if args.kind == "video" and str(args.board_prompt).strip() and args.mode != "board-to-video":
@@ -11418,6 +11426,9 @@ def _route_queue(args: argparse.Namespace) -> int:
                 ensure_ascii=False,
             )
         )
+        return 2
+    if no_prompt and route["model"] != VIDEO_MODEL:
+        print(json.dumps({"error": "prompt_required", "generation_started": False, "route": route}))
         return 2
     # A recommendation can suggest a different model for a short clip or
     # unsupported aspect ratio. It cannot authorize that change for direct execution.
@@ -11508,7 +11519,10 @@ def _route_queue(args: argparse.Namespace) -> int:
             continue
         command = str(step["command_template"])
         command = command.replace("<board-prompt>", shlex.quote(str(args.board_prompt)))
-        command = command.replace("<prompt>", shlex.quote(str(args.prompt)))
+        if no_prompt:
+            command = command.removesuffix(" --prompt <prompt>")
+        else:
+            command = command.replace("<prompt>", shlex.quote(str(args.prompt)))
         resolved_references = (
             ["{{board.path}}", *references] if has_generated_board and index > 0 else references
         )

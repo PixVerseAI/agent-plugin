@@ -18,6 +18,7 @@ CREATE_OPERATIONS = {
     "video": {"account", "capabilities", "create_video", "generation_status"},
     "voice": {"account", "audio_catalog", "create_voice", "audio_status"},
     "music": {"account", "audio_catalog", "create_music", "audio_status"},
+    "music.analyze": {"account", "analyze_music", "music_analysis_status"},
     "template": {"account", "template", "create_template_media", "generation_status"},
     "compose.render": {"account", "edit_video", "edit_status", "render_edit"},
 }
@@ -32,9 +33,7 @@ VIDEO_OPERATIONS = {
     "last_frame_video",
 }
 IMAGE_OPERATIONS = {"image", "image_reference"}
-SUPPORTED_OPERATIONS = (
-    IMAGE_OPERATIONS | VIDEO_OPERATIONS | {"voice", "music", "template", "compose.render"}
-)
+SUPPORTED_OPERATIONS = IMAGE_OPERATIONS | VIDEO_OPERATIONS | set(CREATE_OPERATIONS)
 
 
 def choose_surface(
@@ -44,6 +43,9 @@ def choose_surface(
     available_tools: Iterable[str],
     catalog: dict,
     operation: str | None = None,
+    canvas_mode: str | None = None,
+    verified_non_deleting_edit: bool = False,
+    canvas_may_charge: bool = True,
     planning_only: bool = False,
     in_flight: str | None = None,
     import_kind: str | None = None,
@@ -60,6 +62,8 @@ def choose_surface(
     authorized_website_deployment: bool = False,
     verified_deployment_source: bool = False,
     host_capabilities: Iterable[str] = (),
+    hard_budget: bool = False,
+    verified_budget_cap: bool = False,
 ) -> dict[str, str]:
     """Model the documented gate using evidence supplied by the host, never guessed."""
     if cli_state not in {"usable", "recoverable", "unavailable", "unknown"}:
@@ -82,10 +86,39 @@ def choose_surface(
     policy = entry.get("mcp")
     if planning_only or (policy and policy["operation"] == "chat"):
         return {"surface": "chat", "action": "plan", "reason": "no_media_required"}
+    # Only full narrative writing uses the connected service. Local revisions stay in chat.
+    prompt_scope = policy and policy["operation"] == "prompt.enhance"
+    if operation in {"prompt.enhance", "prompt.status"}:
+        if not prompt_scope or (operation == "prompt.status" and import_kind is not None):
+            return {"surface": "mcp", "action": "stop", "reason": "unsupported_skill_operation"}
+        required = {"prompt_enhancement_status"}
+        if operation == "prompt.enhance":
+            required |= {"account", "workspace", "enhance_prompt"}
+            if import_kind is not None:
+                imports = {
+                    "attachment": "import_asset",
+                    "url": "import_url",
+                    "studio": "studio_upload",
+                }
+                if import_kind not in imports:
+                    raise ValueError("invalid reference import kind")
+                required |= {imports[import_kind], "import_status"}
+        if not required.issubset(available_tools):
+            return {"surface": "mcp", "action": "connect", "reason": "missing_callable_tools"}
+        return {"surface": "mcp", "action": "execute", "reason": "supported_prompt_operation"}
+    if prompt_scope:
+        return {"surface": "chat", "action": "plan", "reason": "no_media_required"}
+    # Pro MV directs creation. Only the owning Skill selects a generation transport.
+    analysis_scope = policy and policy["operation"] == "music.analyze"
+    if analysis_scope:
+        if operation is None:
+            return {"surface": "host", "action": "check", "reason": "need_mv_operation"}
+        if operation in SUPPORTED_OPERATIONS and operation != "music.analyze":
+            return {"surface": "host", "action": "check", "reason": "select_creation_skill"}
     if operation is None:
         if entry.get("requires_cloud_build"):
             return {"surface": "host", "action": "check", "reason": "need_website_operation"}
-        operation = "image"
+        operation = "canvas" if skill == "pixverse-canvas" else "image"
     # Callers may supply single-pass iterators; all gates share one evidence set.
     host_capabilities = set(host_capabilities)
     available_tools = set(available_tools)
@@ -169,16 +202,24 @@ def choose_surface(
     if entry.get("requires_cloud_build") and operation != "sandbox.finish":
         return {"surface": "chat", "action": "check", "reason": "select_website_or_media_workflow"}
     cloud_build = operation == "sandbox.finish" and entry.get("requires_cloud_build")
-    if not cloud_build and cli_state in {"usable", "recoverable"}:
+    # Analysis is a connected service on every host, independent of media generation.
+    if operation == "music.analyze" and not analysis_scope:
+        return {"surface": "mcp", "action": "stop", "reason": "unsupported_skill_operation"}
+    mcp_only = cloud_build or (
+        analysis_scope and (operation == "music.analyze" or operation.startswith("workspace."))
+    )
+    if not mcp_only and cli_state in {"usable", "recoverable"}:
         return {
             "surface": "cli",
             "action": "execute" if cli_state == "usable" else "repair",
             "reason": "cli_first",
         }
-    if not cloud_build and cli_state == "unknown":
+    if not mcp_only and cli_state == "unknown":
         return {"surface": "undetermined", "action": "check", "reason": "need_structural_evidence"}
     import_tools = set()
-    if import_kind is not None:
+    if operation == "music.analyze" and import_kind == "studio":
+        import_tools = {"studio_upload", "import_status"}
+    elif import_kind is not None:
         if import_kind not in {"attachment", "url"}:
             raise ValueError("invalid reference import kind")
         import_tools = {
@@ -213,6 +254,27 @@ def choose_surface(
         if not required.issubset(available_tools):
             return {"surface": "mcp", "action": "connect", "reason": "missing_callable_tools"}
         return {"surface": "mcp", "action": "execute", "reason": "supported_workspace_operation"}
+    if policy["operation"] == "canvas":
+        if operation not in {"canvas", "canvas.read", "canvas.edit", "canvas.write"}:
+            return {"surface": "mcp", "action": "stop", "reason": "unsupported_skill_operation"}
+        required = {"canvas_read", "workspace"} | import_tools
+        if operation == "canvas.edit":
+            required.add("canvas_apply")
+            # Only live evidence for this action and payload permits skipping review.
+            direct = canvas_mode == "direct" or (
+                canvas_mode == "non_deleting_edit" and verified_non_deleting_edit is True
+            )
+            if not direct:
+                required.add("canvas_prepare")
+        elif operation != "canvas.read":
+            if hard_budget and canvas_may_charge is not False and verified_budget_cap is not True:
+                return {"surface": "mcp", "action": "stop", "reason": "unverified_budget_cap"}
+            required |= {"canvas_prepare", "canvas_apply", "account"}
+        elif import_kind is not None:
+            return {"surface": "mcp", "action": "stop", "reason": "unsupported_skill_operation"}
+        if not required.issubset(available_tools):
+            return {"surface": "mcp", "action": "connect", "reason": "missing_callable_tools"}
+        return {"surface": "mcp", "action": "execute", "reason": "supported_canvas_operation"}
     if policy["operation"] == "discover":
         return {"surface": "chat", "action": "discover", "reason": "supported_cloud_catalog"}
     if operation not in SUPPORTED_OPERATIONS:

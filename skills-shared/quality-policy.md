@@ -23,8 +23,8 @@ Do not apply the generation model, 1080p default or premium-model fallback to an
 
 Apply this order only when the user has left the video model open. Check the actual
 mode, resolution, duration, aspect, reference roles and controls against the installed
-CLI capabilities or live MCP/Canvas selector. V7 currently supports only the
-`video` and `reference` modes in the global region. If V7 is unavailable or
+CLI capabilities or live MCP/Canvas selector. Check V7 for
+`video`, `reference` and two-frame `transition` in the global region. If V7 is unavailable or
 incompatible, check Seedance 2.5 before submission. If neither fits, ask which constraint may
 change. Never probe V7 with a paid call, silently replace a named model, or switch
 after an entitlement, balance, network or submission failure. Keep existing receipts.

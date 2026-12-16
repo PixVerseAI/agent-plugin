@@ -1,7 +1,11 @@
 # MCP Workflow
 
 Before discovery, distinguish “think of a cat video” from “make a cat video now”.
-Answer idea, prompt and planning requests in text without account or generation tools.
+Answer ideas, ordinary prompt requests and planning in chat without account or generation tools.
+For a complete narrative prompt, follow Cinematic Prompt even on desktop.
+Check the current workspace and account before `enhance_prompt`. Recover only
+through `prompt_enhancement_status` with the original `client_request_id`.
+Only released text goes back to the production workflow. Keep local edits in chat.
 Respect instructions to wait. If creation intent is unclear, ask one focused question
 before running tools.
 
@@ -23,6 +27,16 @@ voice choices, and `template` detail for selected templates. Inspect conditional
 reference support and pagination. Never infer an interface from CLI flags or a remembered schema.
 The live contract overrides snapshots; stop on a material mismatch. Check only tools required by
 the requested outcome, rather than demanding a fixed tool inventory or count.
+
+For an explicitly selected Canvas project or an explicit request to create one,
+follow the Canvas Skill and its MCP playbook. Prefer `patch.apply` for graph edits
+that preserve all intended state. Keep snapshot-only changes on `project.snapshot.save`.
+Use `canvas_read` for state and batch related reads when supported. For advertised
+ordinary edits use one authorized `canvas_apply` with `direct=true`. For spending,
+deletion, sharing, publication and other reviewed writes use `canvas_prepare` then
+`canvas_apply` with the bound approval key. Preserve the same connection,
+workspace and client request ID. Canvas nodes use project preview and on-demand delivery.
+The standalone submission, card and download instructions below apply outside Canvas.
 
 Only for an explicit request to generate one new standalone still or one simple
 single-shot clip, resolve routine details from the brief and defaults. Keep ads,
@@ -57,7 +71,7 @@ Use `quality-policy.md` and `mcp-errors.md`; preserve the configured defaults an
 Only explicit fallback consent permits a quality downgrade, with all references retained.
 An entitlement or balance rejection stops remaining submissions, without transport fallback.
 Audio and template choices require their actual catalog/entitlements, not an invented fallback.
-A simple video with unspecified duration defaults to five seconds where the selected mode supports it.
+A simple video with unspecified duration defaults to five seconds where the selected mode supports it. For Kling 4.5 Preview use its ten-second default.
 
 Without a user-selected model, check live support for PixVerse V7 1080p first and
 Seedance 2.5 1080p second. Preserve explicit settings and references. Resolve this

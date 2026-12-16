@@ -1,6 +1,6 @@
 interface:
   display_name: "PixVerse Short Drama"
-  short_description: "Create vertical drama scenes"
-  default_prompt: "First apply the execution-surface gate. Use desktop or callable cloud sandbox tools for media finishing. Use $pixverse-short-drama to create a vertical drama scene with a clear conflict and cliffhanger."
+  short_description: "Maintain drama continuity"
+  default_prompt: "First apply the execution-surface gate. Use desktop or callable cloud sandbox tools for media finishing. Use $pixverse-short-drama to continue the next episode with the same cast, wardrobe and dialogue. Preserve the approved ending."
 policy:
   allow_implicit_invocation: true

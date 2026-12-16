@@ -19,28 +19,44 @@ Generate or transform clips using a live-supported mode and model. Preserve ever
 
 List accessible workspaces or inspect the current selection. Switch only to the user's explicitly requested workspace using the freshly verified expected_current_workspace_id. This does not authorize spending or team administration.
 
+Before drafting even a single narrative clip, follow
+[Cinematic Prompt](../pixverse-cinematic-prompt/SKILL.md) for a story,
+drama or script adaptation that needs a full video prompt. Keep follow-up edits
+with the writer of that segment. Preserve the latest ready prompt and the
+selected workflow. For prompt-only requests return text and stop. Ordinary
+clips and style requests continue directly below.
+
 Choose the supported mode matching the requested result: video, reference, transition or upscale. Transitions require exactly two ordered keyframes and a compatible model. Keep every input and ask before splitting a sequence. Use capabilities for required inputs and limits. Without a user-selected model, check PixVerse V7 at 1080p first, then Seedance 2.5 at 1080p. Use the first compatible model in the active catalog. A simple clip is one direct video task. If the requested result requires a control image, explain the additional scope before paid execution and follow the shared confirmation policy.
 
 For execution, read `../../skills-shared/execution-surface.md`. It selects the supported CLI or MCP branch, checks account and quality requirements, and preserves submission identity through delivery.
 
 When the requested result is a new or replaced placement in an existing PixVerse website, return the completed asset and its receipt to [Web Design](../pixverse-web-design/SKILL.md) for embedding and acceptance of the revised HTML. For a standalone asset request, complete normal media delivery.
 
+## Kling 4.5 Preview
+
+Use `kling-4.5-preview` in the global region when the selected surface offers it. Default to **480p for 10 seconds**. Accept 480p or 1080p and 3–45 whole seconds. Stop on an incompatible setting. Omit audio toggles, multi-shot, off-peak and task type.
+
+- For text alone, use `video` with a prompt. Default to 16:9 or use 21:9, 4:3, 1:1, 3:4 or 9:16.
+- For one opening image, use `video` with the image. For first and last frames, use `transition` with exactly those two images in order. In both cases the prompt is optional and the images supply framing. Omit the aspect ratio, including `auto`.
+- This model has no multi-reference or video editing mode. Keep all inputs and resolve any mismatch before spending.
+
 ## PixVerse V7 eligibility and controls
 
 Check the selected surface for `pixverse-v7` and the requested mode. If either is missing, including on older CLI versions, report unavailability on that surface. Preserve explicit model, audio and quality choices. Recover uncertain submissions on the original account and workspace.
 
-On MCP, use live `capabilities` for the current region, independently of any promotion. V7 supports only `video` and `reference`. Stop for any unavailable model or operation, including retired commands. Confirm a supported alternative before creating a new request. Never convert a retired operation into a paid reference task automatically.
+On MCP, use live `capabilities` for the current region, independently of any promotion. V7 supports `video`, `reference` and two-frame `transition` in the global region. Stop for any unavailable model or operation, including retired commands. Confirm a supported alternative before creating a new request. Never convert a retired operation into a paid reference task automatically.
 
 For an explicitly named V7 model with omitted settings, use **720p, 5 seconds and 16:9** for fixed settings. Supported qualities are 480p, 720p, 1080p and 1440p. Use whole seconds from 3 to 60 and fixed ratios of 16:9, 21:9, 4:3, 1:1, 3:4, 9:16, 3:2 or 2:3. Generated audio is always enabled. If silence is essential, agree on audio removal at export before generation. V7 has no multi-shot, off-peak or Seedance task-type controls.
 
 - Use `video` with a prompt and fixed framing for text alone. An opening image uses automatic framing.
+- Use `transition` for exactly two ordered images, first frame then last frame. The prompt is optional. Omit the aspect ratio and use the frames for composition.
 - Use `reference` with at least one media item. Exactly one video defaults to automatic duration and framing, even with images or audio. Each setting can be fixed independently.
 - A single image alone defaults to automatic framing and fixed duration. All other combinations use fixed settings. A prompt is required except with audio alone.
 
 In `reference` mode, verify these limits against live capabilities. Count repeated images toward the total. Keep all references and request a correction if a limit is exceeded.
 
 - Up to 30 JPEG, PNG or WebP images, each at most 20 MiB and 4096 px per side after compression, strictly below 400 MP combined.
-- Up to five MP4 or MOV videos, each at most 50 MiB and 1920 px per side. Each video must be at least 3 seconds, with at most 30 seconds of video in total.
+- Up to five MP4 or MOV videos, each at most 200 MiB. Each video must be at least 3 seconds, with at most 30 seconds of video in total. Check the selected surface for dimension limits.
 - Up to five MP3, audio-only M4A or WAV files, each at most 15 MiB and at least 3 seconds, with at most 30 seconds of audio in total.
 
 Check `account` before submitting. Personal Basic requires an upgrade. For personal Standard at 1080p or 1440p, compare `high_quality_times` with the output count. Pause if the reported balance is insufficient. An absent field is unknown. The service decides eligibility. Use the active team plan in a team workspace.
@@ -50,7 +66,7 @@ Personal `video_model_free_remaining` entries for V7 share one promotional balan
 # Create Videos
 
 Answer requests for ideas or prompts in text. If creation intent is unclear, ask
-before account lookup or generation. For one explicitly requested simple clip,
+before account lookup or generation. For one explicitly requested simple clip without a prepared prompt,
 turn the supplied subject, action or source into a single
 coherent shot. Fill routine framing and motion details locally. Preserve an exact
 prompt when requested. Skip concept selection, storyboards and prompt review unless

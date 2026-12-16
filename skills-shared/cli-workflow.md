@@ -55,7 +55,8 @@ from the recommendation needs an explicit-model queue, never an automatic substi
   Resolve incompatible settings before running the command. Keep explicit model choices. Never switch after an account or balance rejection.
 - For image references, repeat `--reference` in the intended order. For a video with
   an exact opening image, use `--mode video` with one `--reference`. For two ordered
-  endpoints use `--mode transition`. A subject or style reference alone uses the
+  endpoints use `--mode transition`. A V7 transition may omit `--prompt` while retaining
+  both frames and the prepared model. A subject or style reference alone uses the
   default reference mode. Use the relevant specialist for unsupported inputs, complex
   production or required control stages.
 - Use a new queue path for new work. The command handles setup readiness, account,

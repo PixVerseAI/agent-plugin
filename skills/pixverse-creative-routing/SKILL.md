@@ -1,6 +1,6 @@
 ---
 name: pixverse-creative-routing
-description: "Choose among PixVerse workflows only when the requested deliverable is unclear or several workflows fit. Standalone images and simple clips go directly to their creation Skills, even from a one-line brief."
+description: "Resolve overlapping or unclear PixVerse workflows. Prioritize Cinematic Prompt for narrative video writing. Standalone images and ordinary clips go directly to their creation Skills."
 ---
 
 # PixVerse Creative Routing
@@ -18,23 +18,30 @@ Select the installed workflow for the requested deliverable and supplied assets.
 
 ## Start from the requested result
 
-Use the conversation and supplied media. A short request can be complete. Stop at the
-first matching action below before reading the scene tables.
+Use the conversation and supplied media. A short request can be complete.
+Check the requested result and writing needs first. Choose a production workflow
+only if the user wants media.
 
 1. Identify what the user wants **now**. “Think of a cat video” asks for an idea.
    “Write a prompt to generate a cat video” asks for text. Answer both without account
    checks or generation. Respect “show me the plan first” and “don't generate yet”.
    If creation intent is unclear, ask once before any paid work. A reference, a named
    model or a detailed scene description alone does not authorize generation.
-2. Keep the selected workflow, Canvas target or clearly matching specialist. Ads,
+2. Before drafting or taking a simple clip shortcut, use
+   [Cinematic Prompt](../pixverse-cinematic-prompt/SKILL.md) for a story,
+   narrative short, drama or script adaptation needing a complete video prompt.
+   Follow its exclusions and keep local edits with the original writer. Use a
+   ready prompt unchanged. Prompt-only requests end with text. Return to the
+   selected project for production, without repeating this writing step.
+3. Keep the selected workflow, Canvas target or clearly matching specialist. Ads,
    multi-shot stories, continuity work and batches retain their production steps
    even when only one final file is requested.
-3. For an explicit request like “Make a six-second clip of a cat watching the rain”,
+4. For an explicit request like “Make a six-second clip of a cat watching the rain”,
    or a clear follow-up authorizing one standalone still or simple clip,
    go straight to [Create Images](../pixverse-create-image/SKILL.md) or
    [Create Videos](../pixverse-create-video/SKILL.md). A reference image can
    supply the subject. A style word like “cinematic” does not require a storyboard.
-4. If the result is genuinely unclear, ask one focused question about the missing choice,
+5. If the result is genuinely unclear, ask one focused question about the missing choice,
    such as “A still or a moving clip?” If the result is clear but the production workflow
    is uncertain, use the selection rules below.
 
@@ -49,6 +56,7 @@ Choose one primary workflow from the requested deliverable, the supplied materia
 This Skill and its [additional workflows](./references/other-workflows.md) own scene-to-workflow selection. Entry Skills refer unresolved requests here instead of maintaining another scene map. An already selected or clearly matching specialist stays primary; its image, video, or asset subtasks return to it without restarting routing. Check a specific deliverable in the additional workflows before treating it as a generic story, ad, or image.
 
 - For an explicitly selected Canvas project, enter [Canvas](../pixverse-canvas/SKILL.md) and retain its first-confirmation path.
+- For song analysis or an original music video, follow [Pro MV](../pixverse-pro-mv/SKILL.md), even for a single passage. Keep quick loops and teasers in [Music Videos](../pixverse-music-video/SKILL.md).
 - Treat websites as their own deliverable. A new PixVerse web build requires PixVerse selection or mention plus a website request; follow-up changes to that site retain context. Use the website rows below to distinguish a new build, revision, read-only review, hosting, and redelivery. A web-design question alone needs an answer, not a build.
 - For script-only work, use [Video Script](../pixverse-video-script/SKILL.md) or the selected production Skill's script-only branch. Deliver text without generating media.
 - Preserve the requested medium, subject, references, style, model, duration, aspect ratio, count, and chapter or shot scope. A character name, "cinematic" style, 9:16 framing, or the first clip alone does not establish a multi-stage production or test intent.
@@ -69,13 +77,13 @@ Before adding character-asset work, use the supplied and previously selected ref
 | A requested new or revised character sheet, costume reference, or turnaround; or a concrete missing asset covered by the authorized production scope | [Character Sheet](../pixverse-character-sheet/SKILL.md) | Preserve identity, anatomy, wardrobe, proportions, view consistency, and reference roles. For a requested sheet, use the layout for the subject and requested views. For one missing view, carry forward the accepted references and produce just that view. |
 | Existing suitable character references supplied for more images, shots, or episodes | Continue the requested image/video or already selected production workflow | Reuse those references and preserve identity and wardrobe. Apply the reuse rules above; do not route to Character Sheet solely because a character recurs. |
 | A portrait, avatar, or single character image without an asset-sheet requirement | [Create Images](../pixverse-create-image/SKILL.md) | Preserve the requested composition and finish. Do not turn an ordinary portrait into a multi-view sheet. |
-| Scripted dramatic scenes or episodes with recurring cast, dialogue, and continuity | [Short Drama](../pixverse-short-drama/SKILL.md) | Preserve story, relationships, dialogue coverage, and continuity. Treat chapter or episode as scope; do not generate an entire series from one scene request. |
-| A compact narrative, cinematic scene, or connected visual story | [Cinematic Story](../pixverse-cinematic-story/SKILL.md) | Preserve the dramatic beat, character action, shot relationships, pacing, and coherent sound. A cinematic look alone does not require story production. |
+| Explicit short drama or scripted continuity across scenes or episodes | [Short Drama](../pixverse-short-drama/SKILL.md) | Keep the cast, relationships and exact lines. Delegate eligible prompt writing to [Cinematic Prompt](../pixverse-cinematic-prompt/SKILL.md) once. Limit production to the requested scope. |
+| A standalone narrative scene or a connected visual story | [Cinematic Prompt](../pixverse-cinematic-prompt/SKILL.md) for eligible writing, then [Create Videos](../pixverse-create-video/SKILL.md) for requested generation | Preserve the latest prompt, timing, shots and reference roles. For separately generated shots, follow [Production](../../skills-internal/pixverse-production/SKILL.md) for the ordered queue and [Video Editing](../pixverse-video-editing/SKILL.md) for assembly. Keep a single continuous shot intact. |
 | A product-led commercial with product fidelity and planned camera work | [Product Video](../pixverse-product-video/SKILL.md) | Lock product appearance, packaging, protected logos/text, selling points, and purposeful camera work. A still ad stays with the appropriate image workflow. |
 | A hook-first phone demo of one product feature, viral UGC or a selfie-style social sales clip | [Viral UGC](../pixverse-viral-ugc/SKILL.md) | Open on visible proof. Compare hooks in text, produce one cut by default. A trend adjective alone does not change workflows. |
 | A creator-led social ad, extended review, or multi-step product demonstration | [UGC Video](../pixverse-ugc-video/SKILL.md) | Emphasize a credible performance, clear hook, natural demonstration, and spoken timing. Preserve deliberately informal aesthetics. |
 | Requested independent variations of a supplied ad | [Ad Variants](../pixverse-ad-variants/SKILL.md) | Separate each intended change from protected performance, timing, text, and audio. Bind each variant to the accepted source and preserve the requested count. |
-| Character-driven animation with acted story beats or dialogue | [Cinematic Story](../pixverse-cinematic-story/SKILL.md) or [Short Drama](../pixverse-short-drama/SKILL.md), according to narrative structure | Preserve character and world consistency. Reuse existing assets; invoke Character Sheet only for needed, authorized asset work. |
+| Character-driven animation with acted story beats or dialogue | [Create Videos](../pixverse-create-video/SKILL.md) for a standalone scene or [Short Drama](../pixverse-short-drama/SKILL.md) for an ongoing dramatic episode | Apply the same narrative writing rule. Reuse accepted character and world references. Dialogue alone does not require episodic structure. |
 | Narration-led animated explanation, documentary, history, or picture story | [Explainer](../pixverse-explainer/SKILL.md) | Follow its narration-to-visible-action, style, roster, timing, and block-prompt recipe. "Animation" alone does not select this workflow. |
 | Beat-led typography, graphic choreography, or abstract motion | [Motion Design](../pixverse-motion-design/SKILL.md) | Preserve musical timing, exact text, graphic hierarchy, and motion design. Do not add a dramatic cast or narrative pipeline. |
 | Trim, reorder, reframe, retime, caption, or mix supplied footage | [Video Editing](../pixverse-video-editing/SKILL.md); [Captions](../pixverse-captions/SKILL.md) for a caption-only request | Reuse footage and preserve the requested edit and timing. Route a requested generative look change to [Video Restyle](../pixverse-video-restyle/SKILL.md). Uploaded footage by itself is not an edit request. |
@@ -86,7 +94,7 @@ Before adding character-asset work, use the supplied and previously selected ref
 | A standalone website cover or hero image, versus replacing a placement inside a site | [Create Images](../pixverse-create-image/SKILL.md) for the standalone image; [Web Design](../pixverse-web-design/SKILL.md) for the site revision | A standalone image request ends with that image. For a site placement, the media Skill supplies the asset and receipt, then Web Design embeds it and verifies the revised HTML. Do not stop at an unconnected media file. |
 | Recover, export, package, or hand over an existing result | [Delivery](../pixverse-delivery/SKILL.md) | Reuse the actual project and available files. Do not regenerate or rough-cut an already completed film. Do not promise a native editor project without a supported export. |
 
-For overlapping categories, choose by the governing action: a narrated explanation with animated characters remains an Explainer; a dialogue-driven animated episode uses the story workflow; trimming an existing ad is Video Editing; a product landing page is Web Design, even when it contains advertising media. Keep the selected specialist's detailed PE authoritative.
+For overlapping categories, choose by the governing action: a narrated explanation with animated characters remains an Explainer; a recurring animated drama follows Short Drama; trimming an existing ad is Video Editing; a product landing page is Web Design, even when it contains advertising media. Keep the selected specialist's detailed PE authoritative.
 
 For a large film or unresolved production depth, consult [Production](../../skills-internal/pixverse-production/SKILL.md) only after choosing the owning workflow. Preserve the requested length and scope. For other deliverables, read the additional workflows reference without returning to Studio. If neither source resolves the request, clarify the missing deliverable instead of looping between routers. Production receives the selected owner and only plans its remaining work.
 

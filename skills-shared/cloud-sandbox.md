@@ -56,7 +56,9 @@ requested deliverable changes.
 Before the first sandbox command, check the selected account and spendable balance.
 Stop if the balance or applicable pricing is unknown. Explain the separate charge
 for the session, including idle time. Follow the user's confirmation policy for this
-charge even if all inputs already exist. Budget for the full session maximum (5 Credits
+charge even if all inputs already exist. For Pro MV, get separate approval of the
+session maximum before opening or reopening a paid session even under `skip`,
+including for preparation alone. Budget for the full session maximum (5 Credits
 under the current 1 Credit per started two minutes tariff) and count it against the
 remaining hard cap. Stop before opening if the live contract cannot enforce the cap,
 including when the remaining budget is below the session maximum.

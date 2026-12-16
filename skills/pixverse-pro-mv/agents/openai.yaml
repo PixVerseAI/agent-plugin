@@ -1,0 +1,6 @@
+interface:
+  display_name: "PixVerse Pro MV"
+  short_description: "Analyze songs and direct MVs"
+  default_prompt: "First apply the execution-surface gate. Use desktop or callable cloud sandbox tools for media finishing. Use $pixverse-pro-mv to make a music video for this track. Follow my taste and use any combination of tools that brings the song to life."
+policy:
+  allow_implicit_invocation: true
