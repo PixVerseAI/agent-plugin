@@ -87,7 +87,7 @@ no hosted video-understanding service or automatic installation of download/tran
 - Scale process dynamically. Recurrent characters/products, multiple beats/scenes, dialogue, delivery stakes, and long-form revision needs justify deeper planning even when the clip is short. Do not classify on duration alone.
 - For a straightforward request, announce the intended output and count in one sentence. Explain planning choices when they affect the result or require a decision.
 - Think enough to pick the right control layer before spending: image-first, Seedance reference, I2V, transition, voice/music, or local post.
-- Default to GPT Image 2.6 Sunburst 2K/high (prefer 4K/high for advertising) and PixVerse V7 1080p, then Seedance 2.5 1080p when V7 cannot meet the brief. Free/Basic pauses for upgrade or explicit fallback consent; see the shared quality policy. Only accepted fallback uses Nano Banana 2 Lite 1080p and v6 540p.
+- Default to GPT Image 2.6 Sunburst 2K/high (prefer 4K/high for advertising) and PixVerse V7 1080p, then Seedance 2.6 1080p when V7 cannot meet the brief. Free/Basic pauses for upgrade or explicit fallback consent; see the shared quality policy. Only accepted fallback uses Nano Banana 2 Lite 1080p and v6 540p.
 - Prefer exploration before expensive final video when aesthetics, subject fidelity, product fidelity, or continuity are uncertain.
 - Give the user timely, useful progress information. Keep a long generation call yielded/pollable and never leave the user without a meaningful update for more than 45 seconds.
 - Batch safe deterministic preparation into one fail-fast host-tool call. Do not invoke project init, prompt save, queue write, queue append, and quote as separate host calls when no model judgment is needed between them.
@@ -106,7 +106,7 @@ When the user does not override the route:
 
 1. Generate the requested medium directly for simple text-to-image or text-to-video work. Skip extra boards.
 2. Use GPT Image 2.6 Sunburst 2K/high (prefer 4K/high for advertising) for every still/control asset.
-3. Use PixVerse V7 1080p first, then Seedance 2.5 1080p. Enhance Seedance prompts before preflight. Follow the shared membership policy.
+3. Use PixVerse V7 1080p first, then Seedance 2.6 1080p. Enhance Seedance prompts before preflight. Follow the shared membership policy.
 4. For continuity work, reuse accepted character, scene and shot references. Plan only the missing or changed inputs, then the affected video shots. Apply the existing confirmation policy to each new paid stage.
 5. For feature-length work, decompose script -> act/reel -> scene -> shot -> production batch, reusing approved bibles and never building one monolithic queue.
 6. Keep user-provided subject/product/character/storyboard references in the chain. If reference mode fails, repair the reference chain before considering pure text-to-video.
@@ -150,14 +150,14 @@ For complex work, create the smallest artifact that makes the next paid step bet
 "${PIXVERSE_RUNTIME}" project prompt <slug> <name> --kind video --text "..."
 "${PIXVERSE_RUNTIME}" route recommend --kind video --intent final --references <count> --duration <seconds> --format markdown
 "${PIXVERSE_RUNTIME}" route queue <queue.json> --project <slug> --kind video --prepared-model <model-id> --membership-tier auto --prompt <prompt-or-file> --standalone --preflight --run-if-allowed --format markdown
-"${PIXVERSE_RUNTIME}" queue write <queue.json> --project <slug> --id <task-id> --preflight --format markdown -- pixverse create reference --model seedance-2.5 --quality 1080p --images <source> --prompt "..."
+"${PIXVERSE_RUNTIME}" queue write <queue.json> --project <slug> --id <task-id> --preflight --format markdown -- pixverse create reference --model seedance-2.6 --quality 1080p --images <source> --prompt "..."
 "${PIXVERSE_RUNTIME}" queue append <queue.json> --id <task-id> --preflight --format markdown -- pixverse create reference --images "{{board.path}}" --prompt "..."
 "${PIXVERSE_RUNTIME}" quote queue <queue.json>
 "${PIXVERSE_RUNTIME}" queue run <queue.json> --confirmed
 "${PIXVERSE_RUNTIME}" subtitles clean <narration.srt> <narration.clean.srt>
 "${PIXVERSE_RUNTIME}" subtitles inspect <narration.clean.srt>
 "${PIXVERSE_RUNTIME}" subtitles style --format force-style
-"${PIXVERSE_RUNTIME}" subtitles voice-queue <narration.clean.srt> <voice-queue.json> --project <slug> --segments-dir <tts-segments-dir> --voice-id <voice_id> --language zh
+"${PIXVERSE_RUNTIME}" subtitles voice-queue <narration.clean.srt> <voice-queue.json> --project <slug> --segments-dir <tts-segments-dir> --model seed-audio-1-5 --language zh
 "${PIXVERSE_RUNTIME}" qa inspect <file-or-url> --expect-duration <seconds> --expect-aspect-ratio <ratio>
 "${PIXVERSE_RUNTIME}" qa project <slug>
 ```

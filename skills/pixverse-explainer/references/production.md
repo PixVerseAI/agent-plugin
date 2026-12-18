@@ -65,7 +65,7 @@ Narration takes cost almost nothing and finish in seconds, so make them before t
 block prompts and let the picture be cut to the voice.
 
 - **Narration.** Use `../../pixverse-create-voice/SKILL.md` fixed-window mode: one locked
-  voice, one take per block, speed 0.95–1.05 (never a slowed read), one delivery
+  voice, one take per block, natural Seed Audio 1.5 speed, one delivery
   direction reused on every take. Target **8.2–9.6s of measured speech per 10s block**
   (this workflow's denser band replaces the voiceover recipe's default 7.8–9.5s and
   20–23 words), no internal pause of 0.8s or more. A short take means the line is

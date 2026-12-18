@@ -26,7 +26,13 @@ with the writer of that segment. Preserve the latest ready prompt and the
 selected workflow. For prompt-only requests return text and stop. Ordinary
 clips and style requests continue directly below.
 
-Choose the supported mode matching the requested result: video, reference, transition or upscale. Transitions require exactly two ordered keyframes and a compatible model. Keep every input and ask before splitting a sequence. Use capabilities for required inputs and limits. Without a user-selected model, check PixVerse V7 at 1080p first, then Seedance 2.5 at 1080p. Use the first compatible model in the active catalog. A simple clip is one direct video task. If the requested result requires a control image, explain the additional scope before paid execution and follow the shared confirmation policy.
+For new narrative footage with acted dialogue, follow
+[Audio Craft](../../skills-shared/audio-craft.md) before video preflight.
+Use Create Voice for Seed Audio 1.5 dialogue references, then bind each
+completed take to its matching shot in reference mode. Preserve the video
+model's native mix. Keep a requested standalone prompt text-only.
+
+Choose the supported mode matching the requested result: video, reference, transition or upscale. Transitions require exactly two ordered keyframes and a compatible model. Keep every input and ask before splitting a sequence. Use capabilities for required inputs and limits. Without a user-selected model, check PixVerse V7 at 1080p first, then Seedance 2.6 at 1080p. Use the first compatible model in the active catalog. A simple clip is one direct video task. If the requested result requires a control image, explain the additional scope before paid execution and follow the shared confirmation policy.
 
 For execution, read `../../skills-shared/execution-surface.md`. It selects the supported CLI or MCP branch, checks account and quality requirements, and preserves submission identity through delivery.
 
@@ -45,6 +51,8 @@ Use `kling-4.5-preview` in the global region when the selected surface offers it
 Check the selected surface for `pixverse-v7` and the requested mode. If either is missing, including on older CLI versions, report unavailability on that surface. Preserve explicit model, audio and quality choices. Recover uncertain submissions on the original account and workspace.
 
 On MCP, use live `capabilities` for the current region, independently of any promotion. V7 supports `video`, `reference` and two-frame `transition` in the global region. Stop for any unavailable model or operation, including retired commands. Confirm a supported alternative before creating a new request. Never convert a retired operation into a paid reference task automatically.
+
+Seedance 2.6 requires a prompt of up to 15,000 characters. Use 720p, 1080p or 2160p and 4–30 whole seconds. Reference mode accepts up to 30 images, 10 videos and 10 audio clips, including audio alone. Video and audio each have a separate 30-second total. Use automatic duration only with video references and automatic framing. A first frame sets framing. A transition needs two ordered images and no ratio. Omit task type, audio, multi-shot and off-peak switches. Describe motion, edits and sound in the prompt.
 
 For an explicitly named V7 model with omitted settings, use **720p, 5 seconds and 16:9** for fixed settings. Supported qualities are 480p, 720p, 1080p and 1440p. Use whole seconds from 3 to 60 and fixed ratios of 16:9, 21:9, 4:3, 1:1, 3:4, 9:16, 3:2 or 2:3. Generated audio is always enabled. If silence is essential, agree on audio removal at export before generation. V7 has no multi-shot, off-peak or Seedance task-type controls.
 
@@ -80,7 +88,7 @@ this video step, keep its recipe and return the clip to it without restarting ro
 ## CLI Execution
 
 Apply `../../skills-shared/quality-policy.md` to all generated images/videos: GPT Image 2.6 Sunburst 2K/high (prefer 4K/high for advertising),
-PixVerse V7 1080p first, then Seedance 2.5 1080p with its prompt enhancement, and an explicit upgrade/fallback
+PixVerse V7 1080p first, then Seedance 2.6 1080p with its prompt enhancement, and an explicit upgrade/fallback
 choice for Free/Basic or model-entitlement rejection.
 
 For an explicitly selected Canvas project or node, read
@@ -119,20 +127,20 @@ For an explicitly requested MiniMax H3 Max or other alternate model, read
 queue. H3 Max supports video/reference/two-frame transition, with distinct framing
 rules and at most 12 mixed references; it has no generated-audio control.
 
-Choose PixVerse V7 1080p first. If the mode or inputs are unsupported, choose Seedance 2.5 1080p. Only for Seedance, apply `../../skills-internal/pixverse-seedance-prompt-enhance/SKILL.md` before preflight. Free/Basic must stop for the subscription/fallback choice; only an accepted fallback uses v6 540p. Preserve the requested mode and references, and explain any capability conflict.
+Choose PixVerse V7 1080p first. If the mode or inputs are unsupported, choose Seedance 2.6 1080p. Only for Seedance, apply `../../skills-internal/pixverse-seedance-prompt-enhance/SKILL.md` before preflight. Free/Basic must stop for the subscription/fallback choice; only an accepted fallback uses v6 540p. Preserve the requested mode and references, and explain any capability conflict.
 
 | User intent | Route |
 |---|---|
-| single simple lightweight prompt-only clip | direct video; PixVerse V7 1080p first, then Seedance 2.5 1080p; v6 540p only after fallback consent; no hidden image task |
-| serious/high-fidelity single clip without identity lock | PixVerse V7 1080p first, then Seedance 2.5 1080p; v6 540p only after fallback consent |
+| single simple lightweight prompt-only clip | direct video; PixVerse V7 1080p first, then Seedance 2.6 1080p; v6 540p only after fallback consent; no hidden image task |
+| serious/high-fidelity single clip without identity lock | PixVerse V7 1080p first, then Seedance 2.6 1080p; v6 540p only after fallback consent |
 | short clip with exact character/product/opening-frame lock | bind the existing suitable reference or opening frame; create a missing control only within the authorized scope, then use the account-compatible video/reference mode |
 | style/identity uncertain | check existing selections first and add a board only for an authorized unresolved need |
 | user uploaded subject/product/character | image-to-video or compatible reference mode; do not drop the asset |
 | multiple subjects need consistency | `pixverse create reference` |
 | first/last frame transformation | `pixverse create transition` |
-| motion follows a reference video | compatible `create reference --task-type reference`; assign the video's motion role |
-| continue an existing clip | compatible reference `--task-type extend` |
-| change an existing clip | compatible reference `--task-type edit` |
+| motion follows a reference video | compatible `create reference`; assign the video's motion role |
+| continue an existing clip | reference with the source video and a continuation prompt |
+| change an existing clip | reference with the source video and an edit prompt |
 | improve resolution | `pixverse create upscale` |
 | stitch clips/subtitle/BGM | `../pixverse-video-editing/SKILL.md` |
 
@@ -162,10 +170,10 @@ For serious work:
 
 - Apply the same model order to drafts and final video. Check V7 parameters against the selected mode. The following Seedance limits apply only to Seedance.
 - Use its `video`, `reference` or two-frame `transition` contract as appropriate. Edits and
-  extensions use `create reference --task-type edit|extend`; motion references also use reference.
+  extensions use `create reference`; motion references also use reference.
 - Preserve the reference chain on creative failure. Account failures stop for user choice.
 - After explicit fallback consent, use `v6` at 540p only within its supported modes/limits.
-- Seedance 2.5 has no CLI audio, multi-shot or off-peak flags. Put sound/cuts in the prompt.
+- Seedance 2.6 has no CLI audio, multi-shot or off-peak flags. Put sound/cuts in the prompt.
   A guaranteed silent export requires removing its audio track through the editing workflow.
 - Ordinary generation still delivers directly; enhancement does not add automatic media QA.
 

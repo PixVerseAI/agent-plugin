@@ -13,7 +13,7 @@ For cloud finishing, follow `../../skills-shared/cloud-sandbox.md` when the sand
 Cloud finishing requires the sandbox tools.
 
 When this workflow generates images or video, apply `../../skills-shared/quality-policy.md`:
-GPT Image 2.6 Sunburst 2K/high for images (prefer 4K/high for advertising), PixVerse V7 1080p first for video, then Seedance 2.5 1080p with its prompt enhancement,
+GPT Image 2.6 Sunburst 2K/high for images (prefer 4K/high for advertising), PixVerse V7 1080p first for video, then Seedance 2.6 1080p with its prompt enhancement,
 and a stopped upgrade/fallback choice for Free/Basic or model-entitlement rejection.
 
 
@@ -137,7 +137,7 @@ For subtitles and narration, use actual audio as the clock and an aligned SRT/AS
 "${PIXVERSE_RUNTIME}" subtitles clean projects/<slug>/prompts/narration.srt projects/<slug>/prompts/narration.clean.srt
 "${PIXVERSE_RUNTIME}" subtitles inspect projects/<slug>/prompts/narration.clean.srt
 "${PIXVERSE_RUNTIME}" subtitles style --format force-style
-"${PIXVERSE_RUNTIME}" subtitles voice-queue projects/<slug>/prompts/narration.clean.srt projects/<slug>/voice-queue.json --project <slug> --segments-dir projects/<slug>/prompts/tts-segments --voice-id <voice_id> --language zh --speed 0.9
+"${PIXVERSE_RUNTIME}" subtitles voice-queue projects/<slug>/prompts/narration.clean.srt projects/<slug>/voice-queue.json --project <slug> --segments-dir projects/<slug>/prompts/tts-segments --model seed-audio-1-5 --language zh
 ```
 
 Do not end displayed subtitle lines with sentence punctuation unless the user explicitly asks for that typography.

@@ -46,9 +46,8 @@ storyteller, understatement. Kids — warm host, question first. Myth — hushed
 
 ## 4. Line craft
 
-- One narration line per 10s block, sized to fill it: **25–28 English words** on the
-  default voice engine (measured about 2.9 words per second at speed 0.95–1.05; Kids
-  uses the shorter budget in `./branches.md`), at most three short sentences or two flowing ones, comma-light. Other
+- One narration line per 10s block, sized to fill it: **25–28 English words** as an initial
+  estimate (Kids uses the shorter budget in `./branches.md`), at most three short sentences or two flowing ones, comma-light. Other
   languages and engines: size to about 9 seconds of natural speech and let the first
   measured take correct the budget. Mandarin starts at **38–43 Han characters** per
   block, with a cold-open sentence of at most 12 characters. Spell out numbers the way they are said.

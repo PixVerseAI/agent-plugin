@@ -16,8 +16,7 @@
 
 ## Voice
 
-Pick a target-language preset from `pixverse voice presets --model <id> --json` and generate
-the reference line in that language. Pass `--language` on `create voice`. Keep register
+Use `create voice --model seed-audio-1-5` with the target language and quoted reference line in the prompt. Reserve preset IDs and `--language` for explicit preset TTS. Keep register
 (formal/informal) consistent with the original's relationship to the audience.
 
 ## Captions

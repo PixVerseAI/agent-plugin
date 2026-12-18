@@ -12,7 +12,7 @@ For cloud finishing, follow `../../skills-shared/cloud-sandbox.md` when the sand
 Cloud finishing requires the sandbox tools.
 
 When this workflow generates images or video, apply `../../skills-shared/quality-policy.md`:
-GPT Image 2.6 Sunburst 2K/high for images (prefer 4K/high for advertising), PixVerse V7 1080p first for video, then Seedance 2.5 1080p with its prompt enhancement,
+GPT Image 2.6 Sunburst 2K/high for images (prefer 4K/high for advertising), PixVerse V7 1080p first for video, then Seedance 2.6 1080p with its prompt enhancement,
 and a stopped upgrade/fallback choice for Free/Basic or model-entitlement rejection.
 
 Two people talk; the picture moves between their complementary views, a split-screen opening
@@ -38,7 +38,7 @@ distance and scale, its own background details). A supplied person is the identi
 for their seat. Use the phone-capture kit in `../../skills-shared/prompt-kits.md`; read
 `./references/conversation.md` for the view relationships and the handoff of a prop across a cut.
 
-Give each host a short TTS voice reference (`create voice`, distinct presets) and pass it with
+Give each host a distinct Seed Audio 1.5 voice reference via `create voice` and pass it with
 that host's image on every take, so the voice stays the same across the clip.
 
 ## Write The Exchange

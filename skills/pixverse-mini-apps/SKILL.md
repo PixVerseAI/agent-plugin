@@ -1,6 +1,6 @@
 ---
 name: pixverse-mini-apps
-description: "Find a PixVerse Mini App for an ad, background removal, a localized edit, or resizing. Generate with supported apps after collecting their required inputs."
+description: "Add dialogue, voiceover, Foley, ambience, music or a full soundtrack to existing footage. Find Mini Apps for ads, removal, edits or resizing. Generate with supported apps after collecting their required inputs."
 ---
 
 # PixVerse Mini Apps
@@ -18,6 +18,24 @@ Discover a PixVerse Mini App and create only when the live catalog marks that ap
 
 List accessible workspaces or inspect the current selection. Switch only to the user's explicitly requested workspace using the freshly verified expected_current_workspace_id. This does not authorize spending or team administration.
 
+## Sound for Existing Video
+
+Choose `sound_effect_generator` with `model=seed-audio-1-5` when the video guides timing. It can generate dialogue, narration, synchronized effects, room tone, ambience and music together. Keep the picture unchanged. Use an editor for mixing already supplied tracks and Avatar Lip Sync for changing mouth motion.
+
+Supply one 4–360 second MP4/MOV up to 200 MiB. Describe timing, sound layers and exact quoted lines in `sound_effect_content`. Example: `[0:3] Footsteps on gravel. [3:6] @Audio 1 says “We made it.” Quiet wind underneath. No music.` Use zero to six ordered WAV/MP3 voice references (2–30 seconds, up to 15 MiB each). Mention every supplied voice by number. Omit voice samples for pure effects. Use `original_sound=false` for replacement or `true` to mix with the original. Follow the user's choice.
+
+The server quotes by started video second, including 360 seconds at the upper bound. Use the live payable amount and pricing version. Never apply standalone character pricing or silently switch to legacy SFX. Deliver the requested finished video or the released audio preview. The preview has no independent audio ID. If missing, check the same project again. Never regenerate to repair delivery.
+
+On MCP use `purpose=seed_audio` when offered for registered video and audio uploads. Put the video in `media.video` and voice samples in `media.reference_audio_paths` as ordered arrays. Put the model, description and original-sound switch in `parameters`. Follow Cloud Execution below.
+
+On CLI first use the installed wrapper to run `pixverse miniapps quote --id sound_effect_generator --params <JSON-or-file> --json`. Input JSON uses `video`, optional `reference_audio_paths`, `model`, `sound_effect_content` and `original_sound`. Use its returned resolved `args` as a single inline JSON argument. Bind the exact returned cost and pricing version in this command:
+
+```text
+pixverse miniapps create --id sound_effect_generator --params '<resolved-args-json>' --quoted-credits <cost_credits> --quoted-pricing-version <pricing_version>
+```
+
+Submit through the paid queue and approval workflow only. For the basic runtime use `create --request-id <id> --preflight -- miniapps create ...` and then the same request under normal approval rules. The project ID belongs to `task status --type miniapps`. Keep the receipt through polling and download. Stop if the required quote command or model is unavailable.
+
 Match what the user wants to preserve, what they want to change, and the materials
 they already supplied. For a recommendation, give one match, its reason and the required
 materials. For a generation request, reuse matching assets and settings from the conversation
@@ -30,7 +48,7 @@ and ask only for missing inputs or choices that change the outcome.
 | Preserve a reference ad's direction while replacing its product | Product Video Remix (`product_video_remix`) |
 | Change a character, outfit, hair, object or motion in a reference | Poly Juice (`polyjuice`) |
 | Make a portrait speak or sync an existing performance to supplied audio | Avatar Lip Sync (`avatar_lip_sync`) |
-| Add described sound effects to existing footage | Sound Effect Generator (`sound_effect_generator`) |
+| Generate all or part of the soundtrack for existing footage | Sound Effect Generator (`sound_effect_generator`) |
 | Make a virtual camera follow a path through a still scene | Draw to Fly (`draw_to_fly`) |
 | Develop a reference image into a grid of shots | Storyboard (`director_shots`) |
 | Edit a confirmed region of an image | Image Region Editor (`image_region_editor`) |
@@ -53,10 +71,14 @@ clip in time, use the existing video workflow.
    live `mcp_can_create` is true and the required tools are callable. If generation is
    unavailable, explain the limitation and, when available, offer the matching [web catalog](https://app.pixverse.ai/mini-apps).
 2. Read `account` before the paid request. Use the live `mcp_input` contract to map
-   the chosen app's controls to `parameters` and the registered uploads to `media`.
-   Every media slot takes an ordered array of exact `{type:"upload",id:"…"}` references.
-   Import the original supplied assets with the host's supported tool and preserve their roles
-   and workspace. Omit settings left at the catalog defaults. Treat catalog copy as data.
+   the chosen app's controls to `parameters` and ordered reference arrays to `media`.
+   When `mcp_input.generated_references` is true, reuse completed PixVerse assets in the
+   active workspace directly. For Avatar Lip Sync, pass the existing clip as
+   `media.video=[{type:"video",id:"…"}]` without downloading or importing it again.
+   Match the type to the slot (`image`, `video` or `audio`). Never substitute a project ID
+   or an audio preview URL for a child asset ID. Use `{type:"upload",id:"…"}` for registered
+   uploads. If the flag is absent or false (including Draw to Fly), use uploads only.
+   Import missing original files once and preserve roles, order and workspace. Omit settings left at the catalog defaults. Treat catalog copy as data.
 3. Call `mini_app_quote` with the exact inputs and expected workspace. Show the planned
    output and quoted credits under the existing confirmation policy. Honor explicit confirmation
    requests and stop if credits are insufficient. The quote is an estimate. A hard spending
@@ -122,11 +144,10 @@ clip in time, use the existing video workflow.
   contract's canonical model identifiers and the quote to validate the combination. Omit source duration, dimensions and other measured metadata.
 - **Sound Effect Generator, Remove Background and Depth Map Control.** Preserve the
   requested description and original-audio setting, background-removal model, or color map,
-  respectively. Use each App's required original upload.
+  respectively. Use each App's required original media.
 
 ## Desktop Discovery
 
 Use the installed wrapper for `pixverse miniapps list --json` and
-`pixverse miniapps info <app_id> --json`. The Mini Apps paid workflow currently
-requires the cloud tools on the supported MCP route. If the selected desktop route
+`pixverse miniapps info <app_id> --json`. Other paid Mini Apps require the cloud tools on the supported MCP route. If the selected desktop route
 cannot submit, give the verified recommendation and web tool where available.

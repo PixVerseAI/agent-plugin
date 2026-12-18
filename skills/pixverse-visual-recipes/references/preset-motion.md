@@ -23,7 +23,7 @@ required starting-image stage. Do not omit that stage to save a task.
    not just a semantic reference. Preserve its background hue except the named
    temporary light/material effect. Retain other evidence if supported.
 5. Default ONE **6-second SILENT, 3:4, 1080p video**; user count/format/duration
-   overrides. Use GPT Image 2.6 Sunburst 1440p/high (prefer 2160p/high for advertising) for the starting plate and PixVerse V7 1080p, then Seedance 2.5 1080p
+   overrides. Use GPT Image 2.6 Sunburst 1440p/high (prefer 2160p/high for advertising) for the starting plate and PixVerse V7 1080p, then Seedance 2.6 1080p
    for motion. Apply only parameters exposed by the selected CLI mode.
 6. Apply prompt budgets and enhance only for Seedance. If there is no audio switch,
    request silence and **remove any audio stream at final export**, keeping the

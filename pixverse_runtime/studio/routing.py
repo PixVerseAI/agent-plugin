@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from ..core.pixverse import RETIRED_CREATE_KINDS, preferred_video_model
+from ..core.pixverse import RETIRED_CREATE_KINDS, preferred_video_model, validate_create_argv
 from .capabilities import create_model_parameter, create_model_supported, load_create_capabilities
 from .model_defaults import (
     DEFAULT_VIDEO_MODELS,
@@ -17,7 +17,7 @@ from .model_defaults import (
 )
 
 SEEDANCE_ASPECTS = {"16:9", "4:3", "1:1", "3:4", "9:16", "21:9"}
-SEEDANCE_25_ASPECTS = SEEDANCE_ASPECTS | {"auto"}
+SEEDANCE_26_ASPECTS = SEEDANCE_ASPECTS | {"auto"}
 V6_ASPECTS = SEEDANCE_ASPECTS | {"3:2", "2:3"}
 IMAGE_FAMILIES = (
     "gpt-image",
@@ -94,6 +94,7 @@ def recommend_route(
     intent: str = "final",
     mode: str = "auto",
     references: int = 0,
+    audio_references: int = 0,
     image_family: str = "auto",
     aspect_ratio: str = "",
     duration: float = 8,
@@ -123,6 +124,7 @@ def recommend_route(
             intent=intent,
             mode=mode,
             references=max(0, references),
+            audio_references=audio_references,
             aspect_ratio=aspect_ratio,
             duration=duration,
             quality=quality,
@@ -302,6 +304,7 @@ def _recommend_video(
     intent: str,
     mode: str,
     references: int,
+    audio_references: int,
     aspect_ratio: str,
     duration: float,
     quality: str,
@@ -353,24 +356,18 @@ def _recommend_video(
             candidate += ["--aspect-ratio", aspect_ratio]
         # The recommendation CLI accepts a count without any files. Do not
         # materialize an unbounded number of placeholders from a numeric input.
-        max_images = (
-            capabilities.get("modes", {})
-            .get(selected_mode, {})
-            .get("model_parameters", {})
-            .get("images", {})
-            .get(VIDEO_MODEL, {})
-            .get("max_count")
-        )
-        if selected_mode == "video":
-            max_images = 1
-        elif selected_mode == "transition":
-            max_images = 2
-        can_bind_images = not effective_references or (
-            isinstance(max_images, int) and effective_references <= max_images
-        )
+        # Bind up to the largest supported input set so the secondary model
+        # can still be checked when a shot exceeds V7's limits.
+        max_images = {"video": 1, "transition": 2, "reference": 30}.get(selected_mode, 0)
+        can_bind_images = effective_references <= max_images
         if effective_references and can_bind_images:
             candidate += ["--image" if selected_mode == "video" else "--images"]
             candidate += ["<reference>"] * effective_references
+        if audio_references:
+            if selected_mode != "reference" or not 1 <= audio_references <= 10:
+                blocking_issues.append("Use at most ten audio references in reference mode.")
+            else:
+                candidate += ["--audios", *(["<audio>"] * audio_references)]
         model = (
             preferred_video_model(candidate, capabilities)
             if can_bind_images
@@ -380,15 +377,15 @@ def _recommend_video(
             reasons.append("PixVerse V7 supports this request and is the first video choice.")
         else:
             reasons.append(
-                "PixVerse V7 support is not confirmed for these inputs. Use Seedance 2.5."
+                "PixVerse V7 support is not confirmed for these inputs. Use Seedance 2.6."
             )
         if capabilities.get("modes") and not create_model_supported(selected_mode, model):
             blocking_issues.append(
-                "Neither PixVerse V7 nor Seedance 2.5 is available for this request. Check capabilities before spending."
+                "Neither PixVerse V7 nor Seedance 2.6 is available for this request. Check capabilities before spending."
             )
 
     supported_seedance_aspects = (
-        SEEDANCE_25_ASPECTS if model == "seedance-2.5" else SEEDANCE_ASPECTS
+        SEEDANCE_26_ASPECTS if model == "seedance-2.6" else SEEDANCE_ASPECTS
     )
     if aspect_ratio not in supported_seedance_aspects and model.startswith("seedance"):
         if aspect_ratio in V6_ASPECTS:
@@ -407,12 +404,12 @@ def _recommend_video(
         )
     if (model == SECONDARY_VIDEO_MODEL and duration > 30) or (model == "v6" and duration > 15):
         blocking_issues.append(
-            "The selected model cannot produce this duration in one generation; Seedance 2.5 supports up to 30 seconds when its reviewed capability domain is available."
+            "The selected model cannot produce this duration in one generation; Seedance 2.6 supports up to 30 seconds when its reviewed capability domain is available."
         )
 
     selected_quality = quality or (FALLBACK_VIDEO_QUALITY if basic_membership else VIDEO_QUALITY)
     known_qualities = {
-        "seedance-2.5": {"480p", "720p", "1080p"},
+        "seedance-2.6": {"720p", "1080p"},
         "v6": {"360p", "540p", "720p", "1080p"},
     }
     if model == SECONDARY_VIDEO_MODEL and selected_quality == "2160p":
@@ -424,12 +421,17 @@ def _recommend_video(
         blocking_issues.append(
             f"{model} does not support quality {selected_quality}; choose a supported quality."
         )
-    if selected_mode == "reference" and effective_references < 1:
+    if model == SECONDARY_VIDEO_MODEL and can_bind_images and not blocking_issues:
+        try:
+            validate_create_argv([*candidate, "--model", model], capabilities=capabilities)
+        except ValueError as exc:
+            blocking_issues.append(str(exc))
+    if selected_mode == "reference" and effective_references < 1 and not audio_references:
         blocking_issues.append(
             "Reference mode needs at least one image, video, or audio reference."
         )
     if selected_mode == "reference" and model != VIDEO_MODEL:
-        if model == "seedance-2.5":
+        if model == "seedance-2.6":
             reference_capability = create_model_parameter("reference", model, "images")
             max_references = int(reference_capability.get("max_count") or 30)
         else:
@@ -522,7 +524,7 @@ def _recommend_video(
         "duration": duration,
         "reference_count": effective_references,
         # CLI parameter availability does not describe the provider's native
-        # output. Seedance 2.5 omits the toggle and uses provider defaults.
+        # output. Seedance 2.6 omits the toggle and uses provider defaults.
         "generated_audio_supported": True if audio_toggle or model == VIDEO_MODEL else None,
         "audio_flag_supported": audio_toggle,
         "audio_control": "toggle"

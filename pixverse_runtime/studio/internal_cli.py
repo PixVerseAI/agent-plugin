@@ -201,20 +201,20 @@ def _runtime_executable_is_usable(destination: Path) -> bool:
     return executable.is_file() and (os.name == "nt" or os.access(executable, os.X_OK))
 
 
-def _validate_seedance_25_mode(mode: str, payload: dict[str, Any]) -> None:
+def _validate_seedance_26_mode(mode: str, payload: dict[str, Any]) -> None:
     model_ids = payload.get("model_ids")
-    if not isinstance(model_ids, list) or "seedance-2.5" not in model_ids:
-        raise InternalCliError(f"internal CLI create capability {mode!r} must include seedance-2.5")
+    if not isinstance(model_ids, list) or "seedance-2.6" not in model_ids:
+        raise InternalCliError(f"internal CLI create capability {mode!r} must include seedance-2.6")
     model_parameters = payload.get("model_parameters")
     if not isinstance(model_parameters, dict):
         raise InternalCliError(f"internal CLI create capability {mode!r} lacks model_parameters")
 
     def parameter(name: str) -> dict[str, Any]:
         values = model_parameters.get(name)
-        value = values.get("seedance-2.5") if isinstance(values, dict) else None
+        value = values.get("seedance-2.6") if isinstance(values, dict) else None
         if not isinstance(value, dict):
             raise InternalCliError(
-                f"internal CLI create capability {mode!r} lacks seedance-2.5 {name!r} metadata"
+                f"internal CLI create capability {mode!r} lacks seedance-2.6 {name!r} metadata"
             )
         return value
 
@@ -223,25 +223,22 @@ def _validate_seedance_25_mode(mode: str, payload: dict[str, Any]) -> None:
         {str(value) for value in duration_values}
     ):
         raise InternalCliError(
-            f"internal CLI create capability {mode!r} has an unreviewed seedance-2.5 duration range"
+            f"internal CLI create capability {mode!r} has an unreviewed seedance-2.6 duration range"
         )
     if mode == "reference" and not {"auto", "0"}.intersection(
         str(value) for value in duration_values
     ):
         raise InternalCliError(
-            "internal CLI Seedance 2.5 reference capability must expose automatic duration"
+            "internal CLI Seedance 2.6 reference capability must expose automatic duration"
         )
     quality_values = parameter("quality").get("enum")
-    if not isinstance(quality_values, list) or set(quality_values) not in (
-        {"480p", "720p", "1080p"},
-        {"480p", "720p", "1080p", "2160p"},
-    ):
+    if not isinstance(quality_values, list) or set(quality_values) != {"720p", "1080p", "2160p"}:
         raise InternalCliError(
-            f"internal CLI create capability {mode!r} has an unreviewed seedance-2.5 quality set"
+            f"internal CLI create capability {mode!r} has an unreviewed seedance-2.6 quality set"
         )
     if parameter("audio").get("supported") is not False:
         raise InternalCliError(
-            f"internal CLI create capability {mode!r} unexpectedly enables the Seedance 2.5 audio parameter; review its serialization contract"
+            f"internal CLI create capability {mode!r} unexpectedly enables the Seedance 2.6 audio parameter; review its serialization contract"
         )
     if mode in {"video", "reference"}:
         aspect_values = parameter("aspect_ratio").get("enum")
@@ -251,43 +248,36 @@ def _validate_seedance_25_mode(mode: str, payload: dict[str, Any]) -> None:
             # Newer CLIs condition automatic framing on the input media.
             if any(
                 "auto" in rule.get("parameters", {}).get("aspect_ratio", {}).get("enum", [])
-                for rule in payload.get("model_rules", {}).get("seedance-2.5", [])
+                for rule in payload.get("model_rules", {}).get("seedance-2.6", [])
             ):
                 allowed.append(expected_aspects - {"auto"})
         if not isinstance(aspect_values, list) or set(aspect_values) not in allowed:
             raise InternalCliError(
-                f"internal CLI create capability {mode!r} has an unreviewed Seedance 2.5 aspect set"
+                f"internal CLI create capability {mode!r} has an unreviewed Seedance 2.6 aspect set"
             )
     if mode == "video":
         for name in ("multi_shot", "off_peak"):
             if parameter(name).get("supported") is not False:
                 raise InternalCliError(
-                    f"internal CLI Seedance 2.5 video capability unexpectedly enables {name}"
+                    f"internal CLI Seedance 2.6 video capability unexpectedly enables {name}"
                 )
     elif mode == "reference":
         if parameter("off_peak").get("supported") is not False:
             raise InternalCliError(
-                "internal CLI Seedance 2.5 reference capability unexpectedly enables off_peak"
+                "internal CLI Seedance 2.6 reference capability unexpectedly enables off_peak"
             )
         expected_limits = {"images": 30, "videos": 10, "audios": 10}
         for name, limit in expected_limits.items():
             if parameter(name).get("max_count") != limit:
                 raise InternalCliError(
-                    f"internal CLI Seedance 2.5 reference {name} limit is no longer {limit}"
+                    f"internal CLI Seedance 2.6 reference {name} limit is no longer {limit}"
                 )
-        task_types = parameter("task_type").get("enum")
-        if not isinstance(task_types, list) or set(task_types) != {
-            "auto",
-            "reference",
-            "edit",
-            "extend",
-        }:
-            raise InternalCliError(
-                "internal CLI Seedance 2.5 reference task-type set is unreviewed"
-            )
+        task = payload["model_parameters"].get("task_type", {}).get("seedance-2.6")
+        if task and task.get("supported") is not False:
+            raise InternalCliError("Seedance 2.6 does not support task_type")
     elif parameter("off_peak").get("supported") is not False:
         raise InternalCliError(
-            "internal CLI Seedance 2.5 transition capability unexpectedly enables off_peak"
+            "internal CLI Seedance 2.6 transition capability unexpectedly enables off_peak"
         )
 
 
@@ -477,15 +467,15 @@ def _validate_internal_capability_domains(
                 f"internal CLI create capability {mode!r} does not have a command entry"
             )
     model_catalog = create.get("model_catalog")
-    required_models = {"seedance-2.5", "flux-3.0", "wan-3.0"}
+    required_models = {"seedance-2.6", "flux-3.0", "wan-3.0"}
     if not isinstance(model_catalog, dict) or any(
         not isinstance(model_catalog.get(model), str) for model in required_models
     ):
         raise InternalCliError(
-            "internal CLI create model catalog lacks Seedance 2.5, FLUX 3, or Wan 3.0"
+            "internal CLI create model catalog lacks Seedance 2.6, FLUX 3, or Wan 3.0"
         )
     for mode in ("video", "reference", "transition"):
-        _validate_seedance_25_mode(mode, modes[mode])
+        _validate_seedance_26_mode(mode, modes[mode])
     _validate_latest_create_models(modes, create.get("shared_parameters", {}))
 
     canvas = domains.get("canvas")

@@ -34,14 +34,16 @@ For a narrative production, use [Cinematic Prompt](../../skills/pixverse-cinemat
 when a complete prompt is needed. Carry its latest text and approved shot
 boundaries into planning. Match each shot to its references before queuing.
 Keep a continuous take intact. Leave writing and local edits with the segment's
-writer and preserve the selected workflow.
+writer and preserve the selected workflow. For acted dialogue, plan Seed Audio
+1.5 references before motion using [Audio Craft](../../skills-shared/audio-craft.md).
+Bind completed takes by shot with `--shot-audio` in story queues.
 
 ## Default Creative Spine
 
 Resolve account membership before selecting the spine. `route queue --membership-tier auto --preflight` and `story queue --membership-tier auto --preflight` combine this check with queue preparation; reuse their route instead of hard-coding a model first.
 
 Apply `../../skills-shared/quality-policy.md`: GPT Image 2.6 Sunburst 2K/high (prefer 4K/high for advertising) for stills and control
-assets; PixVerse V7 1080p first, then Seedance 2.5 1080p for drafts and final shots. Apply the prompt-enhancement skill
+assets; PixVerse V7 1080p first, then Seedance 2.6 1080p for drafts and final shots. Apply the prompt-enhancement skill
 before every Seedance prompt/preflight. Alternative models are deliberate user choices.
 
 Free/Basic and any model-entitlement rejection pause for upgrade or explicit fallback.
@@ -50,7 +52,7 @@ references and checking its reduced capability limits. Keep login/balance/approv
 
 Keep supplied references and the requested medium. Simple videos do not acquire an
 extra paid board automatically; continuity work still needs separately approved control stages.
-Never feed a contact sheet or panel grid as a locked opening frame. Seedance 2.5 can use
+Never feed a contact sheet or panel grid as a locked opening frame. Seedance 2.6 can use
 one as a semantic storyboard reference, but separate ordered shot images provide stronger
 frame control. Apply the prompt-enhancement skill's storyboard/keyframe guidance.
 

@@ -14,7 +14,13 @@ from typing import Any
 
 from .account import VIDEO_GENERATION_KINDS, video_credit_guidance
 from .account import account_identity as identity
-from .billing import _entitlement_issues, billing_snapshot, insufficient_balance_blocker, quote_argv
+from .billing import (
+    _entitlement_issues,
+    billing_snapshot,
+    fingerprint,
+    insufficient_balance_blocker,
+    quote_argv,
+)
 from .capabilities import load_create_capabilities
 from .generation_contract import (
     INSUFFICIENT_BALANCE_CODES,
@@ -98,6 +104,12 @@ def receipt_path(request_id: str) -> Path:
     return repo_root() / "projects" / "pixverse-requests" / (request_id + ".json")
 
 
+def request_argv(argv: list[str]) -> list[str]:
+    if argv[:2] == ["miniapps", "create"]:
+        return ["pixverse", *argv]
+    return ["pixverse", "create", *argv]
+
+
 def prepare(
     argv: list[str],
     request_id: str,
@@ -123,13 +135,15 @@ def prepare(
         raise ValueError(
             "Request identity, region, workspace and output controls are managed by the runtime."
         )
-    argv = apply_generation_defaults(["pixverse", "create", *argv])
+    argv = apply_generation_defaults(request_argv(argv))
     if any(arg == "-" for arg in argv[2:]) or any("{{" in arg for arg in argv):
         raise ValueError(
             "Provide stable literal inputs or local files; stdin and dependency placeholders are unsupported."
         )
     kind = validate_create_argv(argv)
-    if not load_create_capabilities().get("modes", {}).get(kind):
+    if kind != "sound_effect_generator" and not load_create_capabilities().get("modes", {}).get(
+        kind
+    ):
         raise ValueError(
             "Create capabilities are unavailable; repair the managed CLI before generation."
         )
@@ -148,6 +162,9 @@ def prepare(
         else billing_snapshot(usage_limit=0, include_slots=False, include_model_catalogs=False)
     )
     account = snapshot.get("account", {})
+    bound_identity = (
+        identity(snapshot) if kind != "voice" or account.get("authenticated") is not False else None
+    )
     line = quote_argv(argv, task_id=request_id, snapshot=snapshot)
     confirmation = project_quote_confirmation_state("pixverse-requests")
     quote = {
@@ -168,27 +185,35 @@ def prepare(
         quote["video_credit_guidance"] = video_credit_guidance(
             line, account.get("credits_total"), load_create_capabilities()
         )
-    quote["identity"] = identity(snapshot)
+    if bound_identity is not None:
+        quote["identity"] = bound_identity
     return argv, quote
 
 
-def fingerprint(argv: list[str]) -> str:
-    files = {}
-    for arg in argv[3:]:
-        value = arg.split("=", 1)[1] if arg.startswith("-") and "=" in arg else arg
-        try:
-            candidate = Path(value).expanduser()
-            if candidate.is_file():
-                digest = hashlib.sha256()
-                with candidate.open("rb") as handle:
-                    for chunk in iter(lambda: handle.read(1024 * 1024), b""):
-                        digest.update(chunk)
-                files[str(candidate.resolve())] = digest.hexdigest()
-        except (OSError, ValueError):
-            pass
-    return hashlib.sha256(
-        json.dumps([argv, files], sort_keys=True, ensure_ascii=False).encode()
-    ).hexdigest()
+def confirm_voice_quote(path: Path, quote: dict, *, confirmed: bool, batch: str) -> bool:
+    """Bind --confirmed to the last displayed plan. Never store prompt or file contents."""
+    lines = quote.get("lines", [])
+    voices = [
+        (line["id"], line["voice_input_digest"], line["pre_generation_credits"])
+        for line in lines
+        if line.get("voice_input_digest")
+    ]
+    if not voices and not path.exists():
+        return confirmed
+    binding = [
+        batch,
+        quote.get("identity") or quote.get("preflight_identity") or identity(quote),
+        quote.get("approved_submission_keys"),
+        voices,
+    ]
+    digest = hashlib.sha256(json.dumps(binding, sort_keys=True).encode()).hexdigest()
+    if confirmed and path.is_file():
+        if json.loads(path.read_text(encoding="utf-8")).get("digest") == digest:
+            path.unlink()
+            return True
+    path.parent.mkdir(parents=True, exist_ok=True)
+    save(path, {"digest": digest})
+    return False
 
 
 def create(
@@ -203,7 +228,7 @@ def create(
     with request_lock(path):
         if path.exists():
             record = json.loads(path.read_text(encoding="utf-8"))
-            supplied = ["pixverse", "create", *argv]
+            supplied = request_argv(argv)
             bound = record["argv"]
             # Older receipts store the effective command, including the original model.
             # Rebuild omitted defaults in their original order for fingerprint comparison.
@@ -211,14 +236,15 @@ def create(
             # A capability refresh may change the default in either direction.
             # Rebuild the saved invocation without reselecting its model.
             original = supplied
-            if bound_model in DEFAULT_VIDEO_MODELS and not _argv_option_value(
-                supplied, "--model", "-m"
-            ):
+            supplied_model = _argv_option_value(supplied, "--model", "-m")
+            if bound_model in (*DEFAULT_VIDEO_MODELS, "seedance-2.5") and not supplied_model:
                 original = [*supplied, "--model", bound_model]
-                if bound_model == "pixverse-v7" and not _argv_option_value(
-                    supplied, "--quality", "-q"
-                ):
-                    original += ["--quality", VIDEO_QUALITY]
+            # Seedance 2.5 also defaulted to 1080p when explicitly selected.
+            if (
+                bound_model == "seedance-2.5"
+                or (bound_model == "pixverse-v7" and not supplied_model)
+            ) and not _argv_option_value(supplied, "--quality", "-q"):
+                original = [*original, "--quality", VIDEO_QUALITY]
             matches = supplied == bound or apply_generation_defaults(original) == bound
             if not matches and bound_model == "pixverse-v7":
                 matches = apply_generation_defaults(original, legacy_receipt=True) == bound
@@ -238,9 +264,20 @@ def create(
             return record
         argv, quote = prepare(argv, request_id, accept_basic_fallback=accept_basic_fallback)
         digest = fingerprint(argv)
+        voice_digest = quote["lines"][0].get("voice_input_digest")
+        if voice_digest and voice_digest != digest:
+            raise ValueError("Voice inputs changed since pricing. Obtain a fresh quote.")
+        if not quote["blocker"] and quote["requires_confirmation"]:
+            confirmed = confirm_voice_quote(
+                path.with_suffix(".quote.json"),
+                quote,
+                confirmed=confirmed and not preflight,
+                batch=digest,
+            )
         if preflight or quote["blocker"] or quote["requires_confirmation"] and not confirmed:
             return {
                 "status": "preflight",
+                "generation_started": False,
                 "request_id": request_id,
                 "quote": quote,
                 "error": quote["blocker"]
@@ -250,6 +287,18 @@ def create(
                     else ""
                 ),
             }
+        if voice_digest:
+            current = billing_snapshot(
+                usage_limit=0, include_slots=False, include_model_catalogs=False
+            )
+            if identity(current) != quote["identity"] or fingerprint(argv) != voice_digest:
+                return {
+                    "status": "preflight",
+                    "generation_started": False,
+                    "request_id": request_id,
+                    "error": "voice_preflight_changed",
+                    "message": "Voice inputs, account, workspace or region changed. Run a fresh preflight before submitting.",
+                }
         kind = create_kind(argv)
         detail = template_detail(argv) if kind == "template" else {}
         record = {
@@ -409,8 +458,10 @@ def follow(request_id: str, *, download: bool = False) -> dict:
                 raise ValueError(
                     "Incomplete submission receipt; recover the original output IDs before continuing."
                 )
+            project = (record.get("argv") or [])[1:3] == ["miniapps", "create"]
+            poll_type = "miniapps" if project else media
             result, payload = run_json(
-                ["pixverse", "task", "status", "--ids", task_id, "--type", media, "--json"],
+                ["pixverse", "task", "status", "--ids", task_id, "--type", poll_type, "--json"],
                 timeout=30,
             )
             if not result.ok:
@@ -458,10 +509,14 @@ def follow(request_id: str, *, download: bool = False) -> dict:
                 continue
             output.update(status=terminal or "running", error=error, message=message)
             if terminal == "failed" and error in PUBLIC_FAILURE_MESSAGES:
-                for field in ("url", "cover_url", "delivery"):
+                for field in ("url", "cover_url", "delivery", "assets"):
                     output.pop(field, None)
+                if project and isinstance(record.get("response"), dict):
+                    record["response"] = failure_receipt(record["response"])
             if terminal == "success":
                 output["url"], output["cover_url"] = result_urls(info)
+                if project:
+                    output["assets"] = info.get("assets", [])
                 credits, source = extract_credit_cost(info)
                 if credits is not None:
                     output["cost_credits"] = credits
@@ -469,7 +524,7 @@ def follow(request_id: str, *, download: bool = False) -> dict:
                 if download:
                     output["delivery"] = ensure_local_asset(
                         task_id=task_id,
-                        media_type=media,
+                        media_type=poll_type,
                         project_path=path.parent,
                         identity=record["identity"],
                         existing_path=output.get("delivery", {}).get("local_path", ""),

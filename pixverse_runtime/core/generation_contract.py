@@ -22,7 +22,7 @@ def media_type_for_kind(kind: str) -> str:
 
 
 def poll_type_for_kind(kind: str) -> str:
-    return media_type_for_kind(kind)
+    return "miniapps" if kind == "sound_effect_generator" else media_type_for_kind(kind)
 
 
 def stable_key(project: str, task_id: str, command: str) -> str:
@@ -66,7 +66,7 @@ def failure_receipt(info: dict[str, Any]) -> dict[str, Any]:
         key: info[key] for key in ("trace_id", "request_id", "status_code", "code") if key in info
     }
 
-    for key in (*MEDIA_ID_FIELDS, *GENERIC_ID_FIELDS):
+    for key in (*MEDIA_ID_FIELDS, *GENERIC_ID_FIELDS, "project_id"):
         if valid_media_id(info.get(key)):
             receipt[key] = info[key]
     for key in MEDIA_ID_ARRAYS:
@@ -181,7 +181,7 @@ def _parse_error_payload(
             for key, value in payload.items():
                 if key in {"code", "error", "error_type", "status_code"}:
                     merged[key] = value
-                elif key in (*MEDIA_ID_FIELDS, *GENERIC_ID_FIELDS):
+                elif key in (*MEDIA_ID_FIELDS, *GENERIC_ID_FIELDS, "project_id"):
                     if valid_media_id(value) and not valid_media_id(merged.get(key)):
                         merged[key] = value
                 elif key in MEDIA_ID_ARRAYS and isinstance(value, list):
@@ -261,6 +261,9 @@ def result_urls(info: dict[str, Any]) -> tuple[str, str]:
 
 def extract_task_ids(payload: dict[str, Any], kind: str) -> list[str]:
     """Prefer output-specific IDs. Generic task or batch IDs are fallbacks only."""
+    if kind == "sound_effect_generator":
+        value = payload.get("project_id")
+        return [str(value)] if valid_media_id(value) else []
     media = media_type_for_kind(kind)
     # Ordinary templates can return the other visual media type. Preserve the original
     # typed receipt spelling on success; failure_receipt validates untrusted error IDs.

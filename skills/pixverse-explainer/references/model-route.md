@@ -3,8 +3,8 @@
 | Layer | Default | Command shape |
 | --- | --- | --- |
 | Style key, cast, stages, props | GPT Image 2.6 Sunburst 2K/high | `pixverse create image --model gpt-image-2.6-sunburst --quality 1440p --detail-level high --aspect-ratio <ar> [--images <style-key> …] --prompt <file>` |
-| Animated blocks | PixVerse V7 first, then Seedance 2.5, 1080p, 10s | `pixverse create reference --quality 1080p --duration 10 --aspect-ratio <16:9 or 9:16> --images <stage> <cast…> <props…> --prompt <file>` |
-| Narration | speech-2.8-hd, one locked voice, speed 0.95–1.05 | `pixverse create voice --model speech-2.8-hd --voice-id <id> --language <code> --speed 1.0 --text <file>` |
+| Animated blocks | PixVerse V7 first, then Seedance 2.6, 1080p, 10s | `pixverse create reference --quality 1080p --duration 10 --aspect-ratio <16:9 or 9:16> --images <stage> <cast…> <props…> --prompt <file>` |
+| Narration | Seed Audio 1.5, consistent speaker and quoted lines | `pixverse create voice --model seed-audio-1-5 --text <file>` |
 
 For advertising image assets, prefer `--quality 2160p` (4K) with the same high detail;
 keep the video parameters unchanged and preserve explicit user choices.

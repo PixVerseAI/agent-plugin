@@ -1,6 +1,6 @@
 # Mode-Specific Prompt Decisions
 
-Use only the relevant section. Source: [BytePlus Seedance 2.5 guide](https://docs.byteplus.com/en/docs/ModelArk/2607689).
+Use only the relevant section. Source: [BytePlus Seedance guide](https://docs.byteplus.com/en/docs/ModelArk/2607689).
 These are agent writing patterns, not generated-media guarantees.
 
 ## Text To Video
@@ -34,8 +34,7 @@ the kitchen and morning light. Video 1 supplies only the slow camera arc. Create
 of the teapot pouring into a cup; preserve its spout geometry and blue glaze throughout.”
 
 For dialogue, associate each speaking character with both their visual and voice reference.
-Specify the exact line, language and visible delivery. Audio-only input is not supported
-on this PixVerse Seedance reference route; retain the required visual source.
+Specify the exact line, language and visible delivery. Audio alone is a valid reference with a prompt. Describe the desired visuals when no image or video is supplied.
 
 ## Storyboards, Independent Keyframes And Clay Previs
 
@@ -53,7 +52,7 @@ written action agrees with the source blocking rather than adding an incompatibl
 
 Name the source, edit region/time range, the existing element and its desired replacement.
 Specify what stays unchanged. Distinguish audio-only changes from visual changes.
-The source locks duration/framing; use `reference --task-type edit`, auto duration/framing
+The source locks duration/framing; use `reference`, auto duration/framing
 where the current CLI supports them. Never promise exact output duration from requested flags.
 
 Original pattern: “Edit Video 1 only from 4–7s: replace the yellow umbrella with the striped

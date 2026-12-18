@@ -45,7 +45,7 @@ Default to the stable spine unless the brief says otherwise:
 
 - Generate the requested medium directly for a simple prompt-only job; never add a board only because video quality matters.
 - GPT Image 2.6 Sunburst at 1440p/high (prefer 2160p/high for advertising) for final stills, all image edits/refinements and explicitly chosen character, scene, look, product, or per-shot control assets. Other image models require an explicit user choice or the shared fallback decision.
-- Without a user-selected video model, prefer PixVerse V7 1080p, then Seedance 2.5 1080p.
+- Without a user-selected video model, prefer PixVerse V7 1080p, then Seedance 2.6 1080p.
 - Use that order for lightweight drafts, previews, simple social clips, and cost-sensitive work.
 - Use that order for serious output, strong reference following, product/brand/automotive hero work, and official production playbooks.
 - Reference assets must stay in the chain when they define the requested subject. Do not silently degrade a reference task into pure text-to-video.

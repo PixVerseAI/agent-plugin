@@ -12,7 +12,7 @@ For cloud finishing, follow `../../skills-shared/cloud-sandbox.md` when the sand
 Cloud finishing requires the sandbox tools.
 
 When this workflow generates images or video, apply `../../skills-shared/quality-policy.md`:
-GPT Image 2.6 Sunburst 2K/high for images (prefer 4K/high for advertising), PixVerse V7 1080p first for video, then Seedance 2.5 1080p with its prompt enhancement,
+GPT Image 2.6 Sunburst 2K/high for images (prefer 4K/high for advertising), PixVerse V7 1080p first for video, then Seedance 2.6 1080p with its prompt enhancement,
 and a stopped upgrade/fallback choice for Free/Basic or model-entitlement rejection.
 
 Produce the spoken performance itself: a person delivers exact words to camera with a stable
@@ -40,8 +40,8 @@ margin; natural takes add pauses.
 
 Identity: a supplied portrait or an accepted generated image from the phone-capture kit
 (`../../skills-shared/prompt-kits.md`), seated or standing where the brief needs, with calm
-space where graphics will go. Voice: one short TTS reference line (`create voice`, a preset
-that fits the person) reused on every take as an `--audios` reference. Record image, voice
+space where graphics will go. Reuse a supplied voice or generate a short Seed Audio 1.5 line with
+`create voice` and use it on every take as an `--audios` reference. Record image, voice
 and wardrobe in project memory so later segments and variants keep them.
 
 ## Generate Takes

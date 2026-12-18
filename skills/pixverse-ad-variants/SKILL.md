@@ -12,7 +12,7 @@ For cloud finishing, follow `../../skills-shared/cloud-sandbox.md` when the sand
 Cloud finishing requires the sandbox tools.
 
 When this workflow generates images or video, apply `../../skills-shared/quality-policy.md`:
-GPT Image 2.6 Sunburst 2K/high for images (prefer 4K/high for advertising), PixVerse V7 1080p first for video, then Seedance 2.5 1080p with its prompt enhancement,
+GPT Image 2.6 Sunburst 2K/high for images (prefer 4K/high for advertising), PixVerse V7 1080p first for video, then Seedance 2.6 1080p with its prompt enhancement,
 and a stopped upgrade/fallback choice for Free/Basic or model-entitlement rejection.
 
 
@@ -42,10 +42,10 @@ Distinguish local editorial changes from visual regeneration:
 
 A candidate generation route is not proof of exact preservation. If a requirement exceeds current model limits, explain the affected requirement and propose a smaller edit or source-preserving composition before paid work.
 
-For Seedance 2.5 source edits, the current route is `create reference --task-type edit`
+For Seedance 2.6 source edits, the current route is `create reference`
 with the original video in `--videos`, `--duration auto`, `--aspect-ratio auto` and
 `--quality 1080p`. Verify the offline capability through the gateway before composing
-the queue. Keep this task type explicit for edits. The CLI has no Seedance audio toggle; preserve original audio at
+the queue. Describe the edit in the prompt and omit the task selector. The CLI has no Seedance audio toggle; preserve original audio at
 export. Follow the concrete prompt and finishing references linked from the source recipe.
 
 ## Prompt Example

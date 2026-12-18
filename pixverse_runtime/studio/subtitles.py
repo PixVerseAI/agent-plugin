@@ -5,6 +5,8 @@ import shlex
 from pathlib import Path
 from typing import Any
 
+from ..core.pixverse import validate_seed_settings, voice_model
+
 TIMESTAMP_RE = re.compile(
     r"^(?P<start>\d{2}:\d{2}:\d{2},\d{3})\s+-->\s+(?P<end>\d{2}:\d{2}:\d{2},\d{3})(?:\s+.*)?$"
 )
@@ -257,12 +259,18 @@ def build_voice_queue_from_srt(
     text_prefix: str = "voice",
     task_prefix: str = "voice",
     label_prefix: str = "Voice segment",
-    model: str = "speech-2.8-hd",
+    model: str = "",
     voice_id: str = "",
     language: str = "",
     speed: str = "",
     force: bool = False,
 ) -> dict[str, Any]:
+    base = ["pixverse", "create", "voice"]
+    if voice_id:
+        base.extend(["--voice-id", voice_id])
+    model = model or voice_model(base)
+    if model == "seed-audio-1-5":
+        validate_seed_settings([*base, *(["--speed", speed] if speed else [])])
     if output.exists() and not force:
         raise FileExistsError(f"Queue spec already exists: {output}")
     text_dir = segments_dir or output.parent / "tts-segments"
@@ -270,14 +278,17 @@ def build_voice_queue_from_srt(
     tasks: list[dict[str, str]] = []
     for idx, segment in enumerate(segments, start=1):
         task_id = f"{task_prefix}_{idx:03d}"
-        command = ["pixverse", "create", "voice", "--model", model]
-        if voice_id:
-            command.extend(["--voice-id", voice_id])
-        if language:
+        command = [*base, "--model", model]
+        if language and model != "seed-audio-1-5":
             command.extend(["--language", language])
         if speed:
             command.extend(["--speed", speed])
-        command.extend(["--text", str(segment["path"])])
+        if model == "seed-audio-1-5":
+            spoken = Path(segment["path"]).read_text(encoding="utf-8").strip()
+            direction = f"Speak in {language}. " if language and language != "auto" else ""
+            command.extend(["--text", f"{direction}Clear speech only. Say “{spoken}”"])
+        else:
+            command.extend(["--text", str(segment["path"])])
         tasks.append(
             {
                 "id": task_id,

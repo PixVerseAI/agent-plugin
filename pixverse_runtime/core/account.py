@@ -95,7 +95,17 @@ def _entitlement_issues(lines: list[dict[str, Any]], membership: str) -> list[di
     for item in lines:
         kind = str(item.get("kind") or "")
         model = str(item.get("model") or "")
-        if kind == "template":
+        if model == "seed-audio-1-5":
+            issues.append(
+                {
+                    "task": str(item.get("id") or ""),
+                    "kind": kind,
+                    "model": model,
+                    "required_model": model,
+                    "message": "Seed Audio requires Standard or higher.",
+                }
+            )
+        elif kind == "template":
             issues.append(
                 {
                     "task": str(item.get("id") or ""),
@@ -139,21 +149,26 @@ def insufficient_balance_blocker(quote: dict[str, Any]) -> str:
     balance = account.get("credits_total")
     if isinstance(balance, int) and balance <= 0:
         return "insufficient_balance"
-    if balance is None:
-        return "balance_unknown"
     # The managed CLI usually has no price before submission. Never infer a
     # minimum from previous runs, model names or an unrelated batch total.
+    required = 0
     for line in quote.get("lines", []):
+        if line.get("reused") or line.get("restored"):
+            continue
+        if line.get("has_enough_credits") is False:
+            return "insufficient_balance"
         price = line.get("pre_generation_credits")
         if (
-            line.get("kind") in VIDEO_GENERATION_KINDS
+            line.get("kind") in VIDEO_GENERATION_KINDS | {"sound_effect_generator", "voice"}
             and line.get("count") == 1
             and type(price) is int
             and type(balance) is int
-            and price > balance
+            and price >= 0
         ):
-            return "insufficient_balance"
-    return ""
+            required += price
+            if required > balance:
+                return "insufficient_balance"
+    return "balance_unknown" if balance is None else ""
 
 
 def video_credit_guidance(

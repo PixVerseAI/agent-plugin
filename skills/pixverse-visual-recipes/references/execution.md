@@ -13,7 +13,7 @@ Recipe names select creative instructions; they are not PixVerse model or API ID
 For a new effect name, obtain enough visual detail to define the visible mechanism,
 then author the prompt using the actual image/video modes. Do not infer hidden
 parameters from a display name. Apply GPT Image 2.6 Sunburst 2K/high (prefer 4K/high for advertising) for stills and edits and
-PixVerse V7 1080p, then Seedance 2.5 1080p for video, subject to the shared quality policy.
+PixVerse V7 1080p, then Seedance 2.6 1080p for video, subject to the shared quality policy.
 
 Submit through the normal preflight path, save the returned task ID and resume that
 task. Redisplaying a result never creates a second generation. Retain all returned

@@ -88,6 +88,41 @@ def split_command(command: str) -> list[str]:
     return argv
 
 
+def sound_project_args(argv: list[str]) -> dict[str, Any]:
+    """Only accept the exact, immutable, already uploaded Mini App quote."""
+    fields = argv[3:]
+    required = {"--id", "--params", "--quoted-credits", "--quoted-pricing-version"}
+    if len(fields) != 8 or set(fields[::2]) != required:
+        raise ValueError(
+            "Bind the sound Mini App quote with --id, --params, --quoted-credits and --quoted-pricing-version"
+        )
+    options = dict(zip(fields[::2], fields[1::2]))
+    if (
+        options["--id"] != "sound_effect_generator"
+        or not re.fullmatch(r"[0-9]+", options["--quoted-credits"])
+        or not re.fullmatch(r"[a-zA-Z0-9_.]+", options["--quoted-pricing-version"])
+    ):
+        raise ValueError("Invalid sound Mini App quote")
+    args = json.loads(options["--params"])
+    if not isinstance(args, dict) or args.get("model") != "seed-audio-1-5":
+        raise ValueError("Use seed-audio-1-5 with the quoted sound project inputs")
+    refs = args.get("reference_audio_paths", [])
+    if not isinstance(refs, list) or len(refs) > 6:
+        raise ValueError("Invalid audio references")
+    for key in [args.get("video"), *refs]:
+        if (
+            not isinstance(key, str)
+            or "/" not in key
+            or key.startswith(("/", ".", "~"))
+            or ".." in key.split("/")
+            or "://" in key
+            or "{{" in key
+            or Path(key).is_file()
+        ):
+            raise ValueError("Reuse the registered media paths from miniapps quote")
+    return args
+
+
 def create_kind(argv: list[str]) -> str:
     normalized = _normalize_pixverse_create_globals(argv)
     if len(normalized) >= 3 and normalized[1] == "create":
@@ -95,8 +130,11 @@ def create_kind(argv: list[str]) -> str:
         if kind in CREATE_KINDS or kind in RETIRED_CREATE_KINDS:
             return kind
     if argv[1:3] == ["miniapps", "create"]:
+        if _argv_option_value(argv, "--id") == "sound_effect_generator":
+            sound_project_args(argv)
+            return "sound_effect_generator"
         raise ValueError(
-            "MiniApps creation is not supported by the pixverse-runtime paid queue yet; pixverse miniapps list/info remain available for read-only inspection"
+            "MiniApps creation is not supported for this app. The paid queue accepts only quoted Seed Audio sound_effect_generator projects."
         )
     raise ValueError("queued command must be `pixverse create <kind> ...`")
 
@@ -149,7 +187,9 @@ def apply_generation_defaults(
     model = _argv_option_value(args, "--model", "-m")
     explicit_model = bool(model)
     if not model:
-        if kind == "image":
+        if kind == "voice" and not legacy_receipt:
+            model = voice_model(args)
+        elif kind == "image":
             model = LEGACY_SUNBURST_MODEL if legacy_receipt else IMAGE_MODEL
         elif kind in {"video", "reference"} or (
             kind == "transition" and len(_argv_list_option_values(args, "--images")) == 2
@@ -226,16 +266,74 @@ def validate_queue_scope(argv: list[str]) -> None:
         )
 
 
+def voice_model(argv: list[str]) -> str:
+    explicit = _argv_option_value(argv, "--model", "-m")
+    if explicit:
+        return explicit
+    if (
+        _argv_option_value(argv, "--voice-id", "--provider-voice-id")
+        or effective_pixverse_region(argv[1:]) == "cn"
+    ):
+        return "speech-2.8-hd"
+    return "seed-audio-1-5"
+
+
+def validate_seed_settings(argv: list[str]) -> None:
+    if effective_pixverse_region(argv[1:]) != "global":
+        raise ValueError("Seed Audio requires the global region")
+    if _argv_has_option(argv, "--reference-image") and _argv_has_option(argv, "--reference-audio"):
+        raise ValueError("Choose one image or audio references")
+    if _argv_option_value(argv, "--voice-id", "--provider-voice-id"):
+        raise ValueError("Seed Audio does not support presets")
+    for flag, low, high in [("--speed", -50, 100), ("--volume", -50, 100), ("--pitch", -12, 12)]:
+        if _argv_has_option(argv, flag):
+            raw = _argv_option_value(argv, flag)
+            if not re.fullmatch(r"-?[0-9]+", raw) or not low <= int(raw) <= high:
+                raise ValueError(f"{flag} must be an integer from {low} to {high}")
+
+
+def voice_quote_command(argv: list[str]) -> list[str]:
+    # Pin the flag immediately after the command so no value or delimiter can consume it.
+    args = _normalize_pixverse_create_globals(argv)
+    if (
+        args[:3] != ["pixverse", "create", "voice"]
+        or "--" in args
+        or any(
+            a.split("=")[0] in {"--env", "--workspace-id", "--region", "--open-system"}
+            for a in argv
+        )
+    ):
+        raise ValueError("Use a standalone voice quote with the active account")
+    if voice_model(args) != "seed-audio-1-5":
+        raise ValueError("Voice quotes require Seed Audio")
+    validate_create_argv(args)
+    return [*args[:3], "--quote-only", *args[3:], *([] if "--json" in args else ["--json"])]
+
+
 def validate_create_argv(argv: list[str], *, capabilities: dict[str, Any] | None = None) -> str:
     """Validate release-pinned capability walls that would otherwise spend a failed task."""
     validate_queue_scope(argv)
     argv = _normalize_pixverse_create_globals(argv)
     kind = create_kind(argv)
+    if kind == "sound_effect_generator":
+        if effective_pixverse_region(argv[1:]) != "global":
+            raise ValueError("Seed Audio requires the global region")
+        return kind
+    if _argv_has_option(argv, "--quote-only"):
+        raise ValueError("Do not queue read-only quotes")
     if kind == "upscale":
         quality = _argv_option_value(argv, "--quality", "-q")
         if quality and quality != "2160p":
             raise ValueError("PixVerse video upscale supports only --quality 2160p")
     model = _argv_option_value(argv, "--model", "-m")
+    if kind == "voice":
+        model = voice_model(argv)
+        if model == "seed-audio-1-5":
+            validate_seed_settings(argv)
+        if not _argv_option_value(argv, "--text").strip() and not (
+            model == "seed-audio-1-5" and _argv_option_value(argv, "--reference-image").strip()
+        ):
+            raise ValueError("Voice requires --text unless Seed Audio has a reference image")
     reason = retired_creation_reason(kind, model)
     if reason:
         raise ValueError(reason)
@@ -282,60 +380,62 @@ def validate_create_argv(argv: list[str], *, capabilities: dict[str, Any] | None
             and _argv_option_value(argv, "--relax-mode").lower() != "false"
         ):
             raise ValueError("PixVerse V7 does not support Relax mode")
-    if model == "seedance-2.5":
+    if model == "seedance-2.6":
         if kind not in {"video", "reference", "transition"}:
             raise ValueError(
-                "Seedance 2.5 is supported only for video, reference, and two-frame transition generation"
+                "Seedance 2.6 is supported only for video, reference, and two-frame transition generation"
             )
         for flag, message in (
             (
                 "--audio",
-                "Seedance 2.5 does not expose an audio toggle; omit --audio and describe the desired sound in the prompt. This does not mean the model cannot generate audio",
+                "Seedance 2.6 does not expose an audio toggle; omit --audio and describe the desired sound in the prompt. This does not mean the model cannot generate audio",
             ),
             (
                 "--no-audio",
-                "Seedance 2.5 does not expose an audio toggle; omit --no-audio and remove the audio track during local export if a silent deliverable is required",
+                "Seedance 2.6 does not expose an audio toggle; omit --no-audio and remove the audio track during local export if a silent deliverable is required",
             ),
-            ("--multi-shot", "Seedance 2.5 does not support generated multi-shot mode"),
-            ("--off-peak", "Seedance 2.5 does not support off-peak generation"),
+            ("--multi-shot", "Seedance 2.6 does not support generated multi-shot mode"),
+            ("--off-peak", "Seedance 2.6 does not support off-peak generation"),
         ):
             if _argv_has_option(argv, flag):
                 raise ValueError(message)
         quality = _argv_option_value(argv, "--quality", "-q")
-        if quality and quality not in {"480p", "720p", "1080p"}:
+        if quality and quality not in {"720p", "1080p"}:
             mode = capabilities.get("modes", {}).get(kind, {})
             available = (
                 mode.get("model_parameters", {}).get("quality", {}).get(model, {}).get("enum", [])
             )
             if quality != "2160p" or quality not in available:
-                raise ValueError(
-                    "Seedance 2.5 quality must be 480p, 720p, 1080p or an advertised 2160p"
-                )
+                raise ValueError("Seedance 2.6 quality must be 720p, 1080p or an advertised 2160p")
         aspect_ratio = _argv_option_value(argv, "--aspect-ratio")
         if (
             aspect_ratio
             and kind in {"video", "reference"}
             and (aspect_ratio not in {"auto", "21:9", "16:9", "4:3", "1:1", "3:4", "9:16"})
         ):
-            raise ValueError(f"Seedance 2.5 does not support aspect ratio {aspect_ratio}")
+            raise ValueError(f"Seedance 2.6 does not support aspect ratio {aspect_ratio}")
         duration = _argv_option_value(argv, "--duration", "-d")
         if duration and (not (kind == "reference" and duration == "auto")):
             try:
                 duration_value = float(duration)
             except ValueError as exc:
-                raise ValueError("Seedance 2.5 duration must be an integer from 4 to 30") from exc
+                raise ValueError("Seedance 2.6 duration must be an integer from 4 to 30") from exc
             if not duration_value.is_integer() or duration_value < 4 or duration_value > 30:
-                raise ValueError("Seedance 2.5 duration must be an integer from 4 to 30")
-        task_type = _argv_option_value(argv, "--task-type")
-        if task_type:
-            if kind != "reference":
-                raise ValueError(
-                    "--task-type is available only for Seedance 2.5 reference generation"
-                )
-            if task_type not in {"auto", "reference", "edit", "extend"}:
-                raise ValueError(
-                    "Seedance 2.5 --task-type must be auto, reference, edit, or extend"
-                )
+                raise ValueError("Seedance 2.6 duration must be an integer from 4 to 30")
+        if kind == "transition" and aspect_ratio:
+            raise ValueError("Seedance 2.6 transition derives framing from the ordered images")
+        if kind == "reference" and duration == "auto" and aspect_ratio and aspect_ratio != "auto":
+            raise ValueError("Seedance 2.6 automatic duration requires automatic framing")
+        if _argv_has_option(argv, "--task-type"):
+            raise ValueError("Seedance 2.6 does not support --task-type")
+        if (
+            kind == "reference"
+            and not _argv_list_option_values(argv, "--videos")
+            and (duration == "auto" or aspect_ratio == "auto")
+        ):
+            raise ValueError(
+                "Seedance 2.6 automatic duration or framing requires a video reference"
+            )
         if kind == "reference":
             reference_limits = {"--images": 30, "--videos": 10, "--audios": 10}
             reference_counts = {
@@ -344,10 +444,12 @@ def validate_create_argv(argv: list[str], *, capabilities: dict[str, Any] | None
             for option, limit in reference_limits.items():
                 if reference_counts[option] > limit:
                     raise ValueError(
-                        f"Seedance 2.5 reference accepts at most {limit} values for {option}"
+                        f"Seedance 2.6 reference accepts at most {limit} values for {option}"
                     )
             if sum(reference_counts.values()) > 50:
-                raise ValueError("Seedance 2.5 reference accepts at most 50 total media references")
+                raise ValueError("Seedance 2.6 reference accepts at most 50 total media references")
+        if not _argv_option_value(argv, "--prompt").strip():
+            raise ValueError(f"Seedance 2.6 {kind} requires --prompt")
     if kind == "music" and model in {"music-v1", "music-v2"} and _argv_has_option(argv, "--lyrics"):
         raise ValueError(
             f"{model} does not support --lyrics; choose automatic lyrics or instrumental"
@@ -580,7 +682,10 @@ def _validate_create_capability_argv(
     model_ids = mode.get("model_ids")
     if model and isinstance(model_ids, list) and (model not in model_ids):
         raise ValueError(f"model {model!r} is not supported by pixverse create {kind}")
-    if selected_model in {"minimax-h3", "minimax-h3-max", "pixverse-v7"} and kind == "video":
+    if (
+        selected_model in {"minimax-h3", "minimax-h3-max", "pixverse-v7", "seedance-2.6"}
+        and kind == "video"
+    ):
         aspect = _argv_option_value(argv, "--aspect-ratio")
         image = _argv_option_value(argv, "--image", "--asset-image")
         if not image and aspect == "auto":
@@ -604,7 +709,7 @@ def _validate_create_capability_argv(
         )
         if overrides.get("aspect_ratio", {}).get("supported") is not False:
             raise ValueError("Check the installed CLI for Kling 4.5 Preview image-to-video support")
-    if kind == "reference" and selected_model in {"pixverse-v7", "seedance-2.5"}:
+    if kind == "reference" and selected_model in {"pixverse-v7", "seedance-2.5", "seedance-2.6"}:
         overrides = _reference_overrides(argv, mode, selected_model)
     for name, override in overrides.items():
         if name in parameters:
@@ -797,6 +902,9 @@ def _argv_list_option_values(argv: list[str], name: str) -> list[str]:
 
 
 def ensure_async_json_args(argv: list[str], key: str) -> list[str]:
+    if argv[1:3] == ["miniapps", "create"]:
+        sound_project_args(argv)
+        return [*argv, "--json", "--no-wait"]
     out = list(argv)
     if "--json" not in out and "-p" not in out:
         out.append("--json")
@@ -836,7 +944,12 @@ def asset_cache_directory(
         scope = [identity[key] for key in ("region", "account", "workspace")]
         digest = hashlib.sha256(json.dumps(scope, separators=(",", ":")).encode()).hexdigest()
         root = root / "by-identity" / digest
-    directory = {"image": "images", "video": "videos", "audio": "audio"}.get(media_type, "media")
+    directory = {
+        "image": "images",
+        "video": "videos",
+        "audio": "audio",
+        "miniapps": "miniapps",
+    }.get(media_type, "media")
     name = re.sub(r"[^A-Za-z0-9._-]+", "-", task_id).strip("-.") or "unknown-task"
     destination = root / directory / name
     return destination if identity is not None else destination.resolve()
@@ -862,7 +975,7 @@ def ensure_local_asset(
     and project QA a real local file. A task-specific directory also makes this
     operation idempotent when a queue is resumed or reconciled.
     """
-    normalized_type = media_type if media_type in {"image", "video", "audio"} else ""
+    normalized_type = media_type if media_type in {"image", "video", "audio", "miniapps"} else ""
     destination = asset_cache_directory(project_path, normalized_type, task_id, identity)
     if identity is not None and destination.resolve() != destination:
         return {
@@ -943,6 +1056,7 @@ def latest_local_asset(destination: Path, media_type: str = "") -> Path | None:
     suffixes = {
         "image": {".gif", ".jpeg", ".jpg", ".png", ".webp"},
         "video": {".m4v", ".mov", ".mp4", ".webm"},
+        "miniapps": {".mp4", ".mov"},
         "audio": {".aac", ".flac", ".m4a", ".mp3", ".ogg", ".wav"},
     }.get(media_type, set())
     candidates = sorted(

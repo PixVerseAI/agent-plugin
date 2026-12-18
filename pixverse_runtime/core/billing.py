@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import hashlib
+import json
 import subprocess
 import time
 from collections import defaultdict
@@ -26,7 +28,7 @@ from .account import (
     membership_tier as membership_tier,
 )
 from .capabilities import load_create_capabilities
-from .pixverse import create_kind
+from .pixverse import _argv_list_option_values, create_kind, voice_model, voice_quote_command
 from .shell import CommandResult
 from .state import utc_now
 from .template import is_canvas_template, output_media, template_detail
@@ -133,13 +135,69 @@ def _billing_query(
         )
 
 
+def fingerprint(argv: list[str]) -> str:
+    files = {}
+    for arg in argv[3:]:
+        value = arg.split("=", 1)[1] if arg.startswith("-") and "=" in arg else arg
+        try:
+            candidate = Path(value).expanduser()
+            if candidate.is_file():
+                digest = hashlib.sha256()
+                with candidate.open("rb") as handle:
+                    for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+                        digest.update(chunk)
+                files[str(candidate.resolve())] = digest.hexdigest()
+        except (OSError, ValueError):
+            pass
+    return hashlib.sha256(
+        json.dumps([argv, files], sort_keys=True, ensure_ascii=False).encode()
+    ).hexdigest()
+
+
+def can_quote_voice(snapshot: dict[str, Any]) -> bool:
+    account = snapshot.get("account")
+    return not isinstance(account, dict) or account.get("authenticated") is not False
+
+
+class QuoteTimeout(ValueError):
+    """A read-only quote timed out before submission."""
+
+
+def quote_seed_voice(argv: list[str], run_json: Any) -> tuple[int, bool, str]:
+    digest = fingerprint(argv)
+    try:
+        result, payload = run_json(voice_quote_command(argv), timeout=90)
+    except subprocess.TimeoutExpired:
+        raise QuoteTimeout("Voice quote timed out. Retry the quote.") from None
+    price = payload.get("cost_credits") if isinstance(payload, dict) else None
+    if not result.ok or type(price) is not int or price < 0:
+        raise ValueError("Seed Audio quote unavailable. No generation was submitted.")
+    if digest != fingerprint(argv):
+        raise ValueError("Voice inputs changed during pricing. Obtain a fresh quote.")
+    return price, payload.get("has_enough_credits") is not False, digest
+
+
 def quote_argv(
     argv: list[str], *, task_id: str = "", label: str = "", snapshot: dict[str, Any]
 ) -> dict[str, Any]:
     kind = create_kind(argv)
-    model = _option_value(argv, "--model", "-m") or _default_model(kind, snapshot)
+    model = (
+        voice_model(argv)
+        if kind == "voice"
+        else _option_value(argv, "--model", "-m") or _default_model(kind, snapshot)
+    )
     count = _int_option(argv, "--count", default=1)
     params = _generation_params(argv)
+    voice_digest = ""
+    enough: bool | None = None
+    price: int | str = "not_available"
+    if kind == "sound_effect_generator":
+        model = "seed-audio-1-5"
+        params = json.loads(_option_value(argv, "--params") or "{}")
+        params["pricing_version"] = _option_value(argv, "--quoted-pricing-version")
+        price = int(_option_value(argv, "--quoted-credits") or "")
+    elif kind == "voice" and model == "seed-audio-1-5" and can_quote_voice(snapshot):
+        price, enough, voice_digest = quote_seed_voice(argv, shell.run_json)
     detail = template_detail(argv) if kind == "template" else {}
     if detail:
         model = str(
@@ -165,10 +223,15 @@ def quote_argv(
         "model": model,
         "params": params,
         "count": count,
-        "pre_generation_credits": "not_available",
+        "pre_generation_credits": price,
+        **(
+            {"has_enough_credits": enough, "voice_input_digest": voice_digest}
+            if enough is not None
+            else {}
+        ),
         "note": GENERATION_CONFIRMATION_NOTE,
         "prompt_preview": _prompt_preview(argv),
-        **({"prompt_enhance_skill": PROMPT_ENHANCE_SKILL} if model == "seedance-2.5" else {}),
+        **({"prompt_enhance_skill": PROMPT_ENHANCE_SKILL} if model == "seedance-2.6" else {}),
         "command": " ".join(argv),
     }
 
@@ -202,11 +265,6 @@ def _default_model(kind: str, snapshot: dict[str, Any]) -> str:
             load_create_capabilities().get("modes", {}).get("image", {}).get("default_model")
             or "unknown"
         )
-    if kind == "voice":
-        voice_models = snapshot.get("voice_models")
-        if isinstance(voice_models, dict) and voice_models.get("default_model"):
-            return str(voice_models["default_model"])
-        return "speech-2.8-hd"
     if kind == "music":
         music_models = snapshot.get("music_models")
         if isinstance(music_models, dict) and music_models.get("default_model"):
@@ -266,6 +324,7 @@ def _generation_params(argv: list[str]) -> dict[str, Any]:
         "--aspect-ratio",
         "--seed",
         "--image",
+        "--reference-image",
         "--voice-id",
         "--provider-voice-id",
         "--language",
@@ -279,6 +338,9 @@ def _generation_params(argv: list[str]) -> dict[str, Any]:
         "--duration-seconds",
     )
     params: dict[str, Any] = {}
+    references = _argv_list_option_values(argv, "--reference-audio")
+    if references:
+        params["reference_audio"] = references
     for name in names:
         value = _option_value(argv, name)
         if value is not None:

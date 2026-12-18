@@ -16,7 +16,7 @@ from typing import Any
 
 from ..core import pixverse as creation_core
 from ..core.account import AccountIdentityUnavailable, account_identity
-from ..core.billing import billing_snapshot
+from ..core.billing import billing_snapshot, fingerprint
 from ..core.generation_contract import (
     CONCURRENCY_CODES,
     PUBLIC_FAILURE_MESSAGES,
@@ -129,7 +129,7 @@ class TaskSpec:
     reuse: dict[str, Any] | None = None
 
 
-REUSE_FIELDS = ("task_id", "path", "url", "cover_url", "local_path")
+REUSE_FIELDS = ("task_id", "path", "url", "cover_url", "audio_preview_url", "local_path")
 
 
 def reuse_record_from_manifest(manifest: Path, task_id: str) -> dict[str, Any] | None:
@@ -165,6 +165,7 @@ class TaskState:
     task_id: str = ""
     status: str = "pending"
     url: str = ""
+    audio_preview_url: str = ""
     cover_url: str = ""
     path: str = ""
     local_path: str = ""
@@ -194,6 +195,7 @@ class TaskState:
             "task_id": self.task_id,
             "status": self.status,
             "url": self.url,
+            **({"audio_preview_url": self.audio_preview_url} if self.audio_preview_url else {}),
             "cover_url": self.cover_url,
             "path": self.path,
             "local_path": self.local_path,
@@ -306,6 +308,21 @@ def _terminal_event(event: str, state: TaskState, **extra: Any) -> dict[str, Any
     return payload
 
 
+def _project_audio_preview(state: TaskState, info: dict[str, Any]) -> str:
+    if state.kind != "sound_effect_generator" or info.get("app_id") not in (None, state.kind):
+        return ""
+    if str(info.get("project_id") or info.get("id") or state.task_id) != state.task_id:
+        return ""
+    assets = info.get("assets")
+    if isinstance(assets, list):
+        for asset in assets:
+            if isinstance(asset, dict) and asset.get("type") == "audio" and not asset.get("id"):
+                url = asset.get("url")
+                if isinstance(url, str) and url.startswith("https://"):
+                    return url
+    return ""
+
+
 def _apply_terminal(
     state: TaskState,
     info: dict[str, Any],
@@ -329,6 +346,7 @@ def _apply_terminal(
     if terminal != "success":
         return
     state.url, state.cover_url = result_urls(info)
+    state.audio_preview_url = _project_audio_preview(state, info)
     poll_cost, poll_source = extract_credit_cost(info)
     if poll_cost is not None and state.cost_credits is None:
         state.cost_credits = poll_cost
@@ -545,6 +563,8 @@ def localize_bound_ledger_asset(
             "status": "download_failed",
             "error": "The original queue receipt has an incomplete identity.",
         }
+    if state.kind == "sound_effect_generator":
+        media_type = "miniapps"
     cache = creation_core.asset_cache_directory(
         project_path, media_type, state.task_id, state.identity
     )
@@ -618,7 +638,7 @@ def _localize_successful_state(
     )
     localized = ensure_local_asset(
         task_id=state.task_id,
-        media_type=state.media_type,
+        media_type="miniapps" if state.kind == "sound_effect_generator" else state.media_type,
         project_path=project_path,
         existing_path=state.local_path,
         identity=state.identity,
@@ -746,7 +766,16 @@ def _prepare_queue_states(
     for state in states.values():
         if state.status == "pending" and not state.spec.reuse:
             try:
-                validate_create_argv(split_command(state.command))
+                args = split_command(state.command)
+                validate_create_argv(args)
+                if (
+                    state.kind == "voice"
+                    and creation_core.voice_model(args) == "seed-audio-1-5"
+                    and PLACEHOLDER_RE.search(state.command)
+                ):
+                    raise ValueError(
+                        "Seed Audio requires resolved inputs before pricing. Finish dependencies first and use their literal values."
+                    )
             except ValueError as exc:
                 raise ValueError(f"task {state.spec.id} invalid command: {exc}") from exc
     return states, restored
@@ -935,6 +964,10 @@ def _restore_queue_states_from_manifest(
             state.provider_info.pop("code", None)
             state.task_id = str(row.get("task_id") or "")
             state.url = str(row.get("url") or "")
+            state.audio_preview_url = str(
+                row.get("audio_preview_url")
+                or _project_audio_preview(state, row.get("provider_info") or {})
+            )
             state.cover_url = str(row.get("cover_url") or "")
             state.path = str(row.get("path") or "")
             state.local_path = str(row.get("local_path") or "")
@@ -1010,6 +1043,7 @@ def _apply_reused_states(states: dict[str, TaskState], manifest: Path) -> list[s
         state.identity = reuse.get("identity")
         state.task_id = str(reuse.get("task_id") or "")
         state.url = str(reuse.get("url") or "")
+        state.audio_preview_url = str(reuse.get("audio_preview_url") or "")
         state.cover_url = str(reuse.get("cover_url") or "")
         state.path = str(reuse.get("path") or "")
         local_path = str(reuse.get("local_path") or "")
@@ -1326,7 +1360,9 @@ def _resolve_states(
                 still_open.append(state)
             continue
         if state.task_id:
-            by_type.setdefault(state.media_type, []).append(state)
+            by_type.setdefault(
+                "miniapps" if state.kind == "sound_effect_generator" else state.media_type, []
+            ).append(state)
 
     for poll_type, group in by_type.items():
         ids = ",".join(state.task_id for state in group)
@@ -1405,7 +1441,7 @@ def _record_pending_reconcile(states: list[TaskState], project_path: Path) -> No
 def _state_from_manifest_row(row: dict[str, Any]) -> TaskState:
     """Rebuild a minimal TaskState from an append-only manifest event."""
     kind = str(row.get("kind") or "")
-    if kind not in CREATE_KINDS:
+    if kind not in CREATE_KINDS and kind != "sound_effect_generator":
         kind = "video"
     command = str(row.get("command") or "")
     return TaskState(
@@ -1535,6 +1571,11 @@ def reconcile_project(*, project_path: Path, dry_run: bool = False) -> dict[str,
                 "id": state.spec.id,
                 "task_id": state.task_id,
                 "url": state.url,
+                **(
+                    {"audio_preview_url": state.audio_preview_url}
+                    if state.audio_preview_url
+                    else {}
+                ),
                 "path": state.path,
                 "local_path": state.local_path,
                 "local_preview_status": state.local_preview_status,
@@ -1573,6 +1614,7 @@ def run_queue(
     dry_run: bool = False,
     approved_submission_keys: set[str] | None = None,
     preflight_identity: dict[str, Any] | None = None,
+    voice_inputs: dict[str, str] | None = None,
     poll_interval: float = 15.0,
     status_interval: float = 30.0,
     deadline_seconds: float = 25 * 60,
@@ -1591,6 +1633,7 @@ def run_queue(
             dry_run=dry_run,
             approved_submission_keys=approved_submission_keys,
             preflight_identity=preflight_identity,
+            voice_inputs=voice_inputs,
             poll_interval=poll_interval,
             status_interval=status_interval,
             deadline_seconds=deadline_seconds,
@@ -1606,6 +1649,7 @@ def _run_queue(
     dry_run: bool = False,
     approved_submission_keys: set[str] | None = None,
     preflight_identity: dict[str, Any] | None = None,
+    voice_inputs: dict[str, str] | None = None,
     poll_interval: float = 15.0,
     status_interval: float = 30.0,
     deadline_seconds: float = 25 * 60,
@@ -1875,6 +1919,12 @@ def _run_queue(
                 collect_downloads(wait=True)
                 state.error_message = str(exc)
                 return pause_for_identity(exc)
+            if (
+                voice_inputs
+                and state.spec.id in voice_inputs
+                and fingerprint(split_command(resolved)) != voice_inputs[state.spec.id]
+            ):
+                raise ValueError("Voice inputs changed since pricing. Obtain a fresh quote.")
             if preflight_identity is not None and preflight_identity != current_identity:
                 raise QueueIdentityMismatch(
                     "Account, workspace or region changed since preflight. Run a fresh preflight."
@@ -2141,7 +2191,7 @@ def _run_queue(
                         or (receipt_id and state.error_class == "insufficient_balance")
                         else "failed"
                     )
-                    if state.status == "unresolved":
+                    if state.status == "unresolved" or state.kind == "sound_effect_generator":
                         state.task_id = receipt_id or ""
                     state.error_message = PUBLIC_FAILURE_MESSAGES.get(
                         state.error_class, result.stderr or result.stdout
@@ -2210,7 +2260,9 @@ def _run_queue(
                     append_jsonl(manifest, _terminal_event(event, state))
                     progressed = True
                     continue
-                by_type.setdefault(state.media_type, []).append(state)
+                by_type.setdefault(
+                    "miniapps" if state.kind == "sound_effect_generator" else state.media_type, []
+                ).append(state)
             for poll_type, group in by_type.items():
                 ids = ",".join(state.task_id for state in group)
                 progress_once(

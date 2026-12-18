@@ -74,7 +74,7 @@ Audio and template choices require their actual catalog/entitlements, not an inv
 A simple video with unspecified duration defaults to five seconds where the selected mode supports it. For Kling 4.5 Preview use its ten-second default.
 
 Without a user-selected model, check live support for PixVerse V7 1080p first and
-Seedance 2.5 1080p second. Preserve explicit settings and references. Resolve this
+Seedance 2.6 1080p second. Preserve explicit settings and references. Resolve this
 before submission. Never retry on another model after a rejection.
 
 When a quote for one video exceeds spendable credits or the service rejects it for

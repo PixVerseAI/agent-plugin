@@ -19,6 +19,8 @@ Generate standalone music using live music models and supported lyrics or instru
 
 List accessible workspaces or inspect the current selection. Switch only to the user's explicitly requested workspace using the freshly verified expected_current_workspace_id. This does not authorize spending or team administration.
 
+For generated sound synchronized to existing footage, use `pixverse-mini-apps` → `sound_effect_generator` with Seed Audio 1.5. It can supply dialogue, effects, ambience and music together. For independent narration or effects prefer Seed Audio 1.5 in `pixverse-create-voice`. Keep independent songs and instrumentals in the music workflow.
+
 Discover supported music models and input fields from the current catalog. Describe mood, instrumentation, energy, desired duration and any supplied lyrics. Do not invent voices, exact timing guarantees or unsupported sound-generation modes.
 
 For execution, read `../../skills-shared/execution-surface.md`. It selects the supported CLI or MCP branch, checks account and quality requirements, and preserves submission identity through delivery.
@@ -32,7 +34,7 @@ When the requested result is a new or replaced placement in an existing PixVerse
 ## CLI Execution
 
 Apply `../../skills-shared/quality-policy.md` to all generated images/videos: GPT Image 2.6 Sunburst 2K/high (prefer 4K/high for advertising),
-PixVerse V7 1080p first, then Seedance 2.5 1080p with its prompt enhancement, and an explicit upgrade/fallback
+PixVerse V7 1080p first, then Seedance 2.6 1080p with its prompt enhancement, and an explicit upgrade/fallback
 choice for Free/Basic or model-entitlement rejection.
 
 For an explicitly selected Canvas project or node, read
@@ -85,7 +87,7 @@ Use in-video generated sound when the brief wants the model to synchronize ambie
 
 Before using `--audio`, decide and record one of these modes:
 
-These switches apply only when the selected model exposes them. Seedance 2.5 omits both
+These switches apply only when the selected model exposes them. Seedance 2.6 omits both
 `--audio` and `--no-audio`; keep sound intent in the prompt, inspect returned sound, and mute
 locally for a silent deliverable. Missing toggle support does not establish missing audio.
 

@@ -153,7 +153,7 @@ Give the densest visible speech at least one brief closed-mouth recovery between
 Require native speech support from the selected model for these recipes. Do not activate a
 separate narrator or paste unrelated TTS over visible lips. Use `create reference`
 with clean board, creator, product in that order (omit inapplicable roles). Current
-Seedance 2.5 CLI has no audio toggle; express native sound in the prompt and preserve
+Seedance 2.6 CLI has no audio toggle; express native sound in the prompt and preserve
 the audio requirement without inventing `--audio`. Product-only uses board + product.
 Apply Seedance prompt enhancement without replacing this recipe's cut timing/structure.
 

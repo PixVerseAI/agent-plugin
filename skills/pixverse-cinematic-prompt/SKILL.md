@@ -160,5 +160,9 @@ Never bypass an account, budget or billing failure with a different transport.
   For a standalone clip, use [Create Video](../pixverse-create-video/SKILL.md).
   For separate shots, map the approved text by shot ID
   and carry shared constraints forward. Resolve missing mappings before queuing.
+  For spoken scenes, hand off the speaker, exact line, language, timing and
+  performance cues with each shot. The owner follows [dialogue for a new
+  narrative video](../../shared/codex/audio-craft.md) using Seed Audio 1.5
+  references before motion. Keep this writing step text-only.
   Never paste the whole segment into every shot. Refresh preflight for changed
   pending jobs. Recover submitted jobs by ID instead of submitting them again.

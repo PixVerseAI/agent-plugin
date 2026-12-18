@@ -35,7 +35,7 @@ The plugin includes 44 Skills for creation, production, editing, Mini Apps, Canv
 | :--- | :--- |
 | Image Generation | Create or edit images from prompts and references, including product photos, character references, and visual concepts. |
 | Video Generation | Generate video clips from text or images, with supported reference, transition, and transformation modes. |
-| Voice Generation | Generate speech from text with your chosen voice and language. |
+| Voice Generation | Create standalone narration, dialogue and sound effects. Use the Sound Effect Generator Mini App for a synchronized video soundtrack. |
 | Music Generation | Create music from a prompt using the available models and options. |
 | Templates and Effects | Browse PixVerse templates, check their required inputs, and generate images or videos. |
 | Video Scripts | Write complete scripts, narration, and scene plans without generating media. |

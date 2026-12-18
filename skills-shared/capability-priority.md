@@ -8,7 +8,7 @@ Apply `./quality-policy.md` for image/video defaults, automatic Seedance prompt 
 
 | Tier | Capabilities | Agent stance |
 |---|---|---|
-| Primary creative spine | GPT Image 2.6 Sunburst 2K/high (prefer 4K/high for advertising) stills and image edits; PixVerse V7 1080p, then Seedance 2.5 1080p for supported video and reference modes; image-to-video from locked boards; `pixverse-runtime queue`; smart project resume; QA | Think of these first for most serious visual work |
+| Primary creative spine | GPT Image 2.6 Sunburst 2K/high (prefer 4K/high for advertising) stills and image edits; PixVerse V7 1080p, then Seedance 2.6 1080p for supported video and reference modes; image-to-video from locked boards; `pixverse-runtime queue`; smart project resume; QA | Think of these first for most serious visual work |
 | Core support | setup/account/slots, quote, task status/wait, asset upload/download/info, upscale, local ffmpeg/subtitles | Use to make the spine reliable |
 | Conditional modes | transition, voice, music, template generation | Use when the brief or source assets specifically call for them |
 | Management/edge | saved folders, workspace switch, config defaults, template discovery, subscribe | Know they exist, but do not surface in ordinary creative decisions |
@@ -18,11 +18,11 @@ Apply `./quality-policy.md` for image/video defaults, automatic Seedance prompt 
 - For product, character or UI fidelity, use suitable supplied references first. Add a paid board only for an authorized control need.
 - User provided subject/reference materials: route them into image reference, video reference, or I2V. Do not replace them with pure prompt interpretation.
 - Serious product, brand, automotive, or hero video: GPT Image 2.6 Sunburst 2K/high (prefer 4K/high for advertising) board/plate/storyboard -> the first compatible reference model.
-- Fast social draft or early exploration: prefer PixVerse V7 1080p, then Seedance 2.5 1080p.
-- If V7 cannot meet the brief, use `seedance-2.5` when the reviewed normalized capability domain is present and the shot needs 16–30 seconds, automatic framing/duration, or more than nine image references, or the user selects it. The CLI omits the audio toggle; keep sound in the prompt and inspect the result. This is not evidence that native audio is unsupported.
+- Fast social draft or early exploration: prefer PixVerse V7 1080p, then Seedance 2.6 1080p.
+- If V7 cannot meet the brief, use `seedance-2.6` when the reviewed normalized capability domain is present and the shot needs 16–30 seconds, automatic framing/duration, or more than nine image references, or the user selects it. The CLI omits the audio toggle; keep sound in the prompt and inspect the result. This is not evidence that native audio is unsupported.
 - FLUX 3 and Wan 3.0 are reviewed internal capability additions, not automatic routing replacements. Use them when the user selects them or their declared mode/parameter strengths solve a named need, then validate the exact offline Create contract.
 - For multi-shot continuity, reuse accepted assets and complete the required storyboard frames before video.
-- For an approved continuation, check Seedance reference support for `--task-type extend`.
+- For an approved continuation, use a video reference and describe the continuation.
 - First and last states are known: transition instead of generic video.
 - Exact text/logo/UI: create a locked image plate; do not rely on video text generation.
 - Inside a Canvas-bound project, executable graph-native editing nodes outrank local FFmpeg when they

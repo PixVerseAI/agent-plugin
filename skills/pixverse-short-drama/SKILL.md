@@ -46,7 +46,7 @@ Run helper commands through `"${PIXVERSE_RUNTIME}"`. Do not assume the user's cu
 ## CLI Execution
 
 Apply `../../skills-shared/quality-policy.md` to all generated images/videos: GPT Image 2.6 Sunburst 2K/high (prefer 4K/high for advertising),
-PixVerse V7 1080p first, then Seedance 2.5 1080p with its prompt enhancement, and an explicit upgrade/fallback
+PixVerse V7 1080p first, then Seedance 2.6 1080p with its prompt enhancement, and an explicit upgrade/fallback
 choice for Free/Basic or model-entitlement rejection.
 
 For an explicitly selected Canvas project or node, read
@@ -100,7 +100,7 @@ For an episode with character references, bind the accepted images as identity a
 wardrobe inputs for the relevant shot. For example:
 
 ```bash
-pixverse create reference --model seedance-2.5 --quality 1080p --duration 15 --aspect-ratio 9:16 --images ./accepted-character.png --prompt "..."
+pixverse create reference --model seedance-2.6 --quality 1080p --duration 15 --aspect-ratio 9:16 --images ./accepted-character.png --prompt "..."
 ```
 
 For a shot generated from text alone:
@@ -109,9 +109,11 @@ For a shot generated from text alone:
 pixverse create video --quality 1080p --duration 15 --aspect-ratio 9:16 --prompt "..."
 ```
 
-Use the first compatible model for previews and final shots. Prefer PixVerse V7 1080p, then Seedance 2.5 1080p. Apply `../../skills-internal/pixverse-seedance-prompt-enhance/SKILL.md` only for Seedance. Preserve the workflow's creative controls.
+Use the first compatible model for previews and final shots. Prefer PixVerse V7 1080p, then Seedance 2.6 1080p. Apply `../../skills-internal/pixverse-seedance-prompt-enhance/SKILL.md` only for Seedance. Preserve the workflow's creative controls.
 
-For exact spoken lines, consider standalone voice plus post-editing.
+For acted lines, follow [Audio Craft](../../skills-shared/audio-craft.md) before
+motion. Prefer Seed Audio 1.5 dialogue references with the approved cast images
+and keep the native video soundtrack through the edit.
 
 ## Quality Checks
 

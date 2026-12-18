@@ -57,7 +57,7 @@ continues over.
 
 ## Voice consistency
 
-Generate one short TTS reference line per recurring speaker (`create voice`), then pass it as
+Use an approved voice or generate a short Seed Audio 1.5 read per recurring speaker, then pass it as
 an `--audios` reference on every supported reference take of that speaker together with their image.
 Write the intended delivery in the prompt; a voice reference conditions timbre, it does not
 guarantee identical reproduction. Keep reference audio short and clean.

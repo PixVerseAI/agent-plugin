@@ -17,7 +17,7 @@ two directories above the Skill directory. In each shell session set
 `"${PIXVERSE_RUNTIME}"` from the user's working directory. Do not assume the current
 directory is the plugin checkout.
 
-Read `./quality-policy.md` for every image/video route. Before Seedance 2.5 queue composition,
+Read `./quality-policy.md` for every image/video route. Before Seedance 2.6 queue composition,
 apply `../skills-internal/pixverse-seedance-prompt-enhance/SKILL.md` to the actual prompt.
 Check the actual submitted text with [prompt budgets](./prompt-budgets.md), preserving
 the selected recipe's complete shot plan when compacting repeated wording.
@@ -51,7 +51,7 @@ from the recommendation needs an explicit-model queue, never an automatic substi
 ```
 
 - For a still use `--kind image` and omit `--prepared-model`. Pass requested `--aspect-ratio` and video `--duration`. Use `--intent draft` for a
-  requested preview. Default to GPT Image 2.6 Sunburst 2K/high for images and the first compatible video model, PixVerse V7 1080p then Seedance 2.5 1080p.
+  requested preview. Default to GPT Image 2.6 Sunburst 2K/high for images and the first compatible video model, PixVerse V7 1080p then Seedance 2.6 1080p.
   Resolve incompatible settings before running the command. Keep explicit model choices. Never switch after an account or balance rejection.
 - For image references, repeat `--reference` in the intended order. For a video with
   an exact opening image, use `--mode video` with one `--reference`. For two ordered

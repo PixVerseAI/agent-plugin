@@ -19,7 +19,9 @@ from typing import Any
 from urllib.parse import quote, urlsplit
 
 from ..core.account import VIDEO_GENERATION_KINDS, account_identity, video_credit_guidance
-from ..core.pixverse import CREATE_KINDS, KLING_45, RETIRED_CREATE_KINDS
+from ..core.billing import QuoteTimeout
+from ..core.pixverse import CREATE_KINDS, KLING_45, RETIRED_CREATE_KINDS, voice_quote_command
+from ..core.requests import confirm_voice_quote
 from . import __version__
 from .billing import billing_snapshot, insufficient_balance_blocker, quote_queue
 from .canvas_editor import EDITOR_CONTRACTS, paid_editor_path
@@ -780,6 +782,14 @@ def main(argv: list[str] | None = None) -> int:
     )
     story_queue.add_argument("--reference", action="append", default=[])
     story_queue.add_argument(
+        "--shot-audio",
+        action="append",
+        nargs=2,
+        metavar=("SHOT", "PATH"),
+        default=[],
+        help="Bind a completed audio reference to one 1-based shot. Repeat in speaker order.",
+    )
+    story_queue.add_argument(
         "--shot-reference",
         action="append",
         default=[],
@@ -1054,7 +1064,7 @@ def main(argv: list[str] | None = None) -> int:
     subtitles_voice_queue.add_argument("--text-prefix", default="voice")
     subtitles_voice_queue.add_argument("--task-prefix", default="voice")
     subtitles_voice_queue.add_argument("--label-prefix", default="Voice segment")
-    subtitles_voice_queue.add_argument("--model", default="speech-2.8-hd")
+    subtitles_voice_queue.add_argument("--model", default="")
     subtitles_voice_queue.add_argument("--voice-id", default="")
     subtitles_voice_queue.add_argument("--language", default="")
     subtitles_voice_queue.add_argument("--speed", default="")
@@ -3811,6 +3821,19 @@ def _pixverse_passthrough(args: list[str]) -> int:
     is_help = _is_explicit_pixverse_help_request(original_args, policy_args)
     if is_help:
         return run_passthrough(["pixverse", *original_args])
+    if original_args[:2] == ["create", "voice"] and original_args.count("--quote-only") == 1:
+        try:
+            command = voice_quote_command(
+                ["pixverse", *[a for a in original_args if a != "--quote-only"]]
+            )
+        except ValueError as exc:
+            print(
+                json.dumps(
+                    {"error": "request_blocked", "message": str(exc), "generation_started": False}
+                )
+            )
+            return 2
+        return run_passthrough(command)
     if direct_paid_create and policy_args[1] in RETIRED_CREATE_KINDS:
         print(
             json.dumps(
@@ -3885,7 +3908,7 @@ def _pixverse_passthrough(args: list[str]) -> int:
                 {
                     "error": "miniapps_create_unsupported",
                     "message": (
-                        "Paid MiniApps creation is not supported by the pixverse-runtime queue yet. "
+                        "Use a quoted queue for Seed Audio video sound. Other paid MiniApps are unsupported. "
                         "Use pixverse miniapps list/info for read-only inspection; do not bypass "
                         "generation preflight, billing, polling, or receipt capture."
                     ),
@@ -11655,6 +11678,20 @@ def _story_queue(args: argparse.Namespace) -> int:
             "story_needs_multiple_shots",
             "A story queue needs at least two ordered --shot prompts. Use route queue for a one-shot clip.",
         )
+    shot_audio: dict[int, list[str]] = {}
+    for number, path in args.shot_audio:
+        if (
+            not re.fullmatch(r"[1-9][0-9]{0,8}", number)
+            or int(number) > len(shots)
+            or not path.strip()
+            or path.startswith("-")
+            or args.no_audio
+        ):
+            return _print_story_error(
+                "story_invalid_audio_reference",
+                "Use --shot-audio SHOT PATH for an audible shot numbered from 1 through the shot count.",
+            )
+        shot_audio.setdefault(int(number), []).append(path.strip())
     if per_shot_references and len(per_shot_references) != len(shots):
         return _print_story_error(
             "story_shot_reference_count_mismatch",
@@ -11694,13 +11731,14 @@ def _story_queue(args: argparse.Namespace) -> int:
             intent="final",
             mode="reference",
             references=shot_reference_count,
+            audio_references=len(shot_audio.get(number, [])),
             aspect_ratio=args.aspect_ratio,
             duration=duration,
             quality=args.quality,
             membership_tier=membership_tier,
             accept_basic_fallback=args.accept_basic_fallback,
         )
-        for duration in durations
+        for number, duration in enumerate(durations, 1)
     ]
     invalid = [
         route
@@ -11723,8 +11761,27 @@ def _story_queue(args: argparse.Namespace) -> int:
             "A selected model has a confirmed native-audio limitation. Choose a route that can deliver the requested sound.",
             routes=audio_incompatible,
         )
-    for shot_route in routes:
-        _record_route_audio_intent(shot_route, audio=args.audio, no_audio=args.no_audio)
+    if shot_audio:
+        audio_limits = (
+            load_create_capabilities()
+            .get("modes", {})
+            .get("reference", {})
+            .get("model_parameters", {})
+            .get("audios", {})
+        )
+        for number, paths in shot_audio.items():
+            model = routes[number - 1]["model"]
+            limit = audio_limits.get(model, {})
+            maximum = limit.get("max_count")
+            if not limit.get("supported") or not isinstance(maximum, int) or len(paths) > maximum:
+                return _print_story_error(
+                    "story_audio_reference_unsupported",
+                    f"{model} cannot accept {len(paths)} audio reference(s) for shot {number}.",
+                )
+    for number, shot_route in enumerate(routes, start=1):
+        _record_route_audio_intent(
+            shot_route, audio=args.audio or number in shot_audio, no_audio=args.no_audio
+        )
     video_models = sorted({str(route.get("model") or "") for route in routes})
     story_video_model = video_models[0] if len(video_models) == 1 else "mixed"
     if output.exists() and not args.force:
@@ -11777,6 +11834,8 @@ def _story_queue(args: argparse.Namespace) -> int:
             f"pixverse create reference --model {shot_route['model']} --quality {shot_route['quality']} "
             f"--duration {duration:g} --aspect-ratio {args.aspect_ratio} --images {rendered_refs}"
         )
+        if index in shot_audio:
+            command += " --audios " + shlex.join(shot_audio[index])
         if audio_flag and shot_route.get("audio_flag_supported") is not False:
             command += f" {audio_flag}"
         command += f" --prompt {shlex.quote(shot)}"
@@ -11819,16 +11878,20 @@ def _story_queue(args: argparse.Namespace) -> int:
             "Every shot preserves the same identity/world references and uses the selected quality route.",
         ],
     }
-    if "seedance-2.5" in video_models:
+    if "seedance-2.6" in video_models:
         route["prompt_enhance_skill"] = PROMPT_ENHANCE_SKILL
     route["basic_fallback_accepted"] = args.accept_basic_fallback
+    if shot_audio:
+        route["audio_reference_counts"] = [
+            len(shot_audio.get(i, [])) for i in range(1, len(shots) + 1)
+        ]
     if per_shot_references:
         route["reasons"].append(
             "Each shot has its own approved storyboard/control frame instead of sharing one composition across the whole film."
         )
         route["shot_specific_reference_count"] = len(per_shot_references)
-    if args.audio or args.no_audio:
-        route["audio_requirement"] = "audible" if args.audio else "silent"
+    if args.audio or args.no_audio or shot_audio:
+        route["audio_requirement"] = "silent" if args.no_audio else "audible"
         audio_notes = list(
             dict.fromkeys(
                 note
@@ -12893,10 +12956,15 @@ def _queue(args: argparse.Namespace, *, prepared_quote: dict[str, object] | None
         return 2
     path = project_dir(project_slug) if args.dry_run else ensure_project(project_slug)
     quote: dict[str, object] | None = None
+    voice_inputs = {}
     if not args.dry_run:
         # Only an uninterrupted --standalone run supplies its in-memory
         # preflight. A separate invocation (including --confirmed) checks afresh.
-        quote = prepared_quote if prepared_quote is not None else _quote_queue_or_print(spec_path)
+        quote = (
+            prepared_quote
+            if prepared_quote is not None
+            else _quote_queue_or_print(spec_path, confirmed=args.confirmed)
+        )
         if quote is None:
             return 2
         access_blocker = insufficient_balance_blocker(quote)
@@ -12909,7 +12977,14 @@ def _queue(args: argparse.Namespace, *, prepared_quote: dict[str, object] | None
                 )
             )
             return 4
-        if quote.get("requires_confirmation") and not args.confirmed:
+        voice_inputs = {
+            line["id"]: line["voice_input_digest"]
+            for line in quote.get("lines", [])
+            if line.get("voice_input_digest")
+        }
+        if quote.get("requires_confirmation") and not quote.get(
+            "confirmation_matched", args.confirmed
+        ):
             confirmation_options = [
                 f"Run this batch only: {runtime_command()} queue run {shlex.quote(str(spec_path))} --confirmed",
                 "When the user requests automatic generation for this project: "
@@ -12919,8 +12994,11 @@ def _queue(args: argparse.Namespace, *, prepared_quote: dict[str, object] | None
                 json.dumps(
                     {
                         "error": "quote_confirmation_required",
+                        "generation_started": False,
                         "message": (
-                            "Per-batch confirmation is enabled for this project. "
+                            "The previous confirmation does not match this quote. Show the updated batch and wait for fresh approval before using --confirmed again."
+                            if args.confirmed
+                            else "Per-batch confirmation is enabled for this project. "
                             "Show planned tasks, model/key parameters, and balance state; do not promise exact credits before creation. "
                             "Then rerun with --confirmed. Offer project-scoped continuation with the phrase "
                             "'Allow future generation'; store it only after the user chooses it."
@@ -12940,7 +13018,8 @@ def _queue(args: argparse.Namespace, *, prepared_quote: dict[str, object] | None
             spec_path=spec_path,
             project_path=path,
             dry_run=args.dry_run,
-            preflight_identity=prepared_quote.get("preflight_identity") if prepared_quote else None,
+            preflight_identity=quote.get("preflight_identity") if quote else None,
+            voice_inputs=voice_inputs,
             approved_submission_keys=set(quote["approved_submission_keys"])
             if quote and "approved_submission_keys" in quote
             else None,
@@ -13277,6 +13356,7 @@ def _queue_append(args: argparse.Namespace) -> int:
                 "path",
                 "url",
                 "cover_url",
+                "audio_preview_url",
                 "local_path",
                 "identity",
                 "completed_at",
@@ -13798,15 +13878,21 @@ def _queue_billing_summary(
         post_snapshot.get("account") if isinstance(post_snapshot.get("account"), dict) else {}
     )
     post_credits = post_account.get("credits_total") if isinstance(post_account, dict) else None
-    task_ids = {
-        str(item.get("task_id")) for item in _queue_output_assets(results) if item.get("task_id")
-    }
+    task_ids: set[str] = set()
+    project_ids: set[str] = set()
+    for item in _queue_output_assets(results):
+        if item.get("task_id"):
+            ids = project_ids if item.get("kind") == "sound_effect_generator" else task_ids
+            ids.add(str(item["task_id"]))
     usage_by_task_id = _usage_credits_by_task_id(post_snapshot.get("usage"), task_ids)
     summary: dict[str, object] = {
         "pre_credits_total": pre_credits,
         "post_credits_total": post_credits,
         "observed_credit_delta": None,
         "usage_credits_by_task_id": usage_by_task_id,
+        "usage_credits_by_project_id": _usage_credits_by_task_id(
+            post_snapshot.get("usage"), project_ids, id_field="project_id"
+        ),
         "source": "pre-run account quote; post-run account snapshot deferred at queue deadline"
         if defer_snapshot
         else "pixverse account info before/after queue run",
@@ -13842,6 +13928,11 @@ def _queue_asset_ledger(
                 "task_id": item.get("task_id") or "",
                 "url": item.get("url") or "",
                 "cover_url": item.get("cover_url") or "",
+                **(
+                    {"audio_preview_url": item["audio_preview_url"]}
+                    if item.get("audio_preview_url")
+                    else {}
+                ),
                 "path": item.get("path") or "",
                 "local_path": item.get("local_path") or "",
                 "local_preview_status": item.get("local_preview_status") or "",
@@ -13882,7 +13973,9 @@ def _queue_invoice_summary(
     }
 
 
-def _usage_credits_by_task_id(usage_payload: object, task_ids: set[str]) -> dict[str, object]:
+def _usage_credits_by_task_id(
+    usage_payload: object, task_ids: set[str], *, id_field: str = "video_id"
+) -> dict[str, object]:
     items = usage_payload.get("items") if isinstance(usage_payload, dict) else []
     grouped: dict[str, dict[str, object]] = {}
     if not isinstance(items, list):
@@ -13890,7 +13983,9 @@ def _usage_credits_by_task_id(usage_payload: object, task_ids: set[str]) -> dict
     for item in items:
         if not isinstance(item, dict):
             continue
-        task_id = str(item.get("video_id") or "")
+        if id_field == "video_id" and item.get("project_id"):
+            continue
+        task_id = str(item.get(id_field) or "")
         if task_id not in task_ids:
             continue
         credits = item.get("credits")
@@ -13913,10 +14008,14 @@ def _usage_credits_by_task_id(usage_payload: object, task_ids: set[str]) -> dict
 
 
 def _apply_usage_credits(results: list[dict[str, object]], billing: dict[str, object]) -> None:
-    usage = billing.get("usage_credits_by_task_id")
-    if not isinstance(usage, dict):
-        return
     for item in _queue_output_assets(results):
+        usage = billing.get(
+            "usage_credits_by_project_id"
+            if item.get("kind") == "sound_effect_generator"
+            else "usage_credits_by_task_id"
+        )
+        if not isinstance(usage, dict):
+            continue
         task_id = str(item.get("task_id") or "")
         entry = usage.get(task_id)
         if not isinstance(entry, dict):
@@ -14133,13 +14232,39 @@ def _quote_queue_or_print(
     usage_limit: int | None = None,
     *,
     snapshot: dict[str, object] | None = None,
+    confirmed: bool = False,
 ) -> dict[str, object] | None:
     try:
-        if usage_limit is None and snapshot is None:
-            return quote_queue(spec_path)
-        if snapshot is None:
-            return quote_queue(spec_path, usage_limit=usage_limit)
-        return quote_queue(spec_path, usage_limit=usage_limit, snapshot=snapshot)
+        options = {}
+        if usage_limit is not None:
+            options["usage_limit"] = usage_limit
+        if snapshot is not None:
+            options["snapshot"] = snapshot
+        quote = quote_queue(spec_path, **options)
+        if quote.get("requires_confirmation") and not insufficient_balance_blocker(quote):
+            key = hashlib.sha256(str(spec_path.resolve()).encode()).hexdigest()
+            pending = local_data_home() / "queue-quotes" / (key + ".json")
+            if pending.exists() or quote.get("preflight_identity"):
+                quote["confirmation_matched"] = confirm_voice_quote(
+                    pending,
+                    quote,
+                    confirmed=confirmed,
+                    batch=hashlib.sha256(spec_path.read_bytes()).hexdigest(),
+                )
+        return quote
+    except (QuoteTimeout, subprocess.TimeoutExpired):
+        print(
+            json.dumps(
+                {
+                    "error": "quote_timeout",
+                    "action": "quote queue",
+                    "message": "Quote timed out. Retry the quote.",
+                    "retryable": True,
+                    "generation_started": False,
+                }
+            )
+        )
+        return None
     except (OSError, json.JSONDecodeError, ValueError) as exc:
         print(
             json.dumps(
@@ -14169,6 +14294,12 @@ def _quote_markdown(quote: dict[str, object]) -> str:
     spec = str(quote.get("spec") or "")
     requires_confirmation = bool(quote.get("requires_confirmation"))
     access_blocker = insufficient_balance_blocker(quote)
+
+    def quoted_price(item: dict[str, Any]) -> str:
+        price = item.get("pre_generation_credits")
+        return str(price) if type(price) is int and item.get("count") else ""
+
+    show_prices = any(quoted_price(item) for item in lines if isinstance(item, dict))
     out = [
         "# PixVerse Generation Preflight",
         "",
@@ -14193,8 +14324,10 @@ def _quote_markdown(quote: dict[str, object]) -> str:
         "",
         "## Planned generation",
         "",
-        "| Task | Label | Kind | Media | Model | Count | Key params | Prompt preview |",
-        "|---|---|---|---|---|---:|---|---|",
+        "| Task | Label | Kind | Media | Model | Count |"
+        + (" Quoted credits |" if show_prices else "")
+        + " Key params | Prompt preview |",
+        "|---|---|---|---|---|---:|" + ("---:|" if show_prices else "") + "---|---|",
     ]
     for item in lines:
         if not isinstance(item, dict):
@@ -14211,6 +14344,7 @@ def _quote_markdown(quote: dict[str, object]) -> str:
                     _md_cell(item.get("media_type")),
                     _md_cell(item.get("model")),
                     _md_cell(item.get("count")),
+                    *([quoted_price(item) or "-"] if show_prices else []),
                     _md_cell(params_text),
                     _md_cell(item.get("prompt_preview")),
                 ]
@@ -14436,6 +14570,17 @@ def _subtitles(args: argparse.Namespace) -> int:
                     },
                     indent=2,
                     ensure_ascii=False,
+                )
+            )
+            return 2
+        except ValueError as exc:
+            print(
+                json.dumps(
+                    {
+                        "error": "invalid_voice_queue",
+                        "message": str(exc),
+                        "generation_started": False,
+                    }
                 )
             )
             return 2

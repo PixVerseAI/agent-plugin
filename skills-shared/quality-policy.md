@@ -15,7 +15,7 @@ Do not apply the generation model, 1080p default or premium-model fallback to an
 |---|---|---|---|
 | Images, drafts, boards, references, realism refinements, image edits, mockups and final stills | GPT Image 2.6 Sunburst (`gpt-image-2.6-sunburst`) | 2K (`--quality 1440p`) | `--detail-level high` |
 | Advertising images, campaign KVs, ad posters, product hero/banner images and ad control plates | GPT Image 2.6 Sunburst (`gpt-image-2.6-sunburst`) | Prefer 4K (`--quality 2160p`) | `--detail-level high` |
-| Video, previews and final shots | PixVerse V7 (`pixverse-v7`) first, then Seedance 2.5 (`seedance-2.5`) | `--quality 1080p` | Use the first compatible model. Enhance only Seedance prompts. |
+| Video, previews and final shots | PixVerse V7 (`pixverse-v7`) first, then Seedance 2.6 (`seedance-2.6`) | `--quality 1080p` | Use the first compatible model. Enhance only Seedance prompts. |
 | Image fallback, only after the user's choice | Nano Banana 2 Lite (`gemini-3.1-flash-lite`) | `1080p` | no GPT detail flag |
 | Video fallback, only after the user's choice | PixVerse `v6` | `540p` | keep the creative brief and supported references |
 
@@ -25,7 +25,7 @@ Apply this order only when the user has left the video model open. Check the act
 mode, resolution, duration, aspect, reference roles and controls against the installed
 CLI capabilities or live MCP/Canvas selector. Check V7 for
 `video`, `reference` and two-frame `transition` in the global region. If V7 is unavailable or
-incompatible, check Seedance 2.5 before submission. If neither fits, ask which constraint may
+incompatible, check Seedance 2.6 before submission. If neither fits, ask which constraint may
 change. Never probe V7 with a paid call, silently replace a named model, or switch
 after an entitlement, balance, network or submission failure. Keep existing receipts.
 Use V7's own controls. Seedance limits, prompt recipes and audio flags are model-specific.
@@ -85,7 +85,7 @@ Image editing is not an exception to the default model. Include each required ge
 or edit task in preflight; keep the matching aspect and protected content. Explicit user
 choices and the membership fallback contract below still take precedence.
 
-Before writing a Seedance 2.5 prompt, apply
+Before writing a Seedance 2.6 prompt, apply
 `../skills-internal/pixverse-seedance-prompt-enhance/SKILL.md` automatically. Enhance locally as the
 agent; no extra generation, remote enhancer, new runtime, or user approval for the rewrite.
 Preserve explicit verbatim prompts. Final prompts and parameters must be present before

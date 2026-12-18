@@ -1,12 +1,12 @@
 # Restyle Routes
 
 Verify the offline contract before composing: `"${PIXVERSE_RUNTIME}" pixverse capabilities create
-reference --model seedance-2.5 --json`. Stop if an explicitly requested operation is
+reference --model seedance-2.6 --json`. Stop if an explicitly requested operation is
 unavailable. Confirm a different route before submission.
 
 | Need | Route | Keeps | Does not keep |
 |---|---|---|---|
-| New look, world, wardrobe, medium on the same footage | First compatible model with `create reference --task-type edit --videos <source> --duration auto --aspect-ratio auto` | motion, cuts, framing, timing (model-dependent) | exact audio (restore at export), pixel-exact untargeted areas |
+| New look, world, wardrobe, medium on the same footage | First compatible model with `create reference --videos <source> --duration auto --aspect-ratio auto` | motion, cuts, framing, timing (model-dependent) | exact audio (restore at export), pixel-exact untargeted areas |
 | Same performance, different person | same edit route with the person reference in `--images`, prompt replaces every appearance | motion, cuts, timing | original face; speech reuse if lips change |
 | Colour, crop, speed, letterbox, titles | FFmpeg through the editing workflow | everything | nothing generative |
 

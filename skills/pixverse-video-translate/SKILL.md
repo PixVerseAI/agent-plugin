@@ -12,7 +12,7 @@ For cloud finishing, follow `../../skills-shared/cloud-sandbox.md` when the sand
 Cloud finishing requires the sandbox tools.
 
 When this workflow generates images or video, apply `../../skills-shared/quality-policy.md`:
-GPT Image 2.6 Sunburst 2K/high for images (prefer 4K/high for advertising), PixVerse V7 1080p first for video, then Seedance 2.5 1080p with its prompt enhancement,
+GPT Image 2.6 Sunburst 2K/high for images (prefer 4K/high for advertising), PixVerse V7 1080p first for video, then Seedance 2.6 1080p with its prompt enhancement,
 and a stopped upgrade/fallback choice for Free/Basic or model-entitlement rejection.
 
 The same piece in another language, not a subtitle pass. The script is rewritten for the
@@ -42,7 +42,7 @@ segments; translations change length, so re-choose take durations.
 
 - **Native speech** (default when a person is on camera): regenerate each take through
   `../pixverse-talking-head/SKILL.md` with the same host image and a voice reference in the
-  target language (`create voice` with a matching preset and `--language`).
+  target language (Seed Audio 1.5 with the language and exact quoted line in the prompt).
 - **Narration over existing picture**: keep the accepted takes muted, generate narration with
   `../pixverse-create-voice/SKILL.md`, and align it as an audio take so anchors come from the
   narration. In the render plan use `base: {"media": "<absolute original video path>",

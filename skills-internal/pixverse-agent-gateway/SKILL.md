@@ -36,9 +36,11 @@ For template search, browsing, previews and creation, use
 its queue task. The queue resolves image/video output types and preserves every
 published-template output receipt. Published Canvas templates own fixed settings
 and reject idempotency overrides; unknown submissions must not be retried.
-MiniApps paid creation remains outside the queue.
+Only the Seed Audio 1.5 `sound_effect_generator` MiniApp may use the paid queue.
+Follow `pixverse-mini-apps` to bind the resolved arguments, quoted credits and pricing
+version, then recover by project ID. Keep all other paid MiniApps outside the queue.
 
-For animated faceless production, `pixverse-explainer` keeps the same PixVerse V7 then Seedance 2.5
+For animated faceless production, `pixverse-explainer` keeps the same PixVerse V7 then Seedance 2.6
 priority at 1080p and submits its filled block template as the prompt; follow its
 `../../skills/pixverse-explainer/references/model-route.md`. Gemini Omni Flash is an
 on-request alternative there.
@@ -51,7 +53,7 @@ Resolve membership, then choose the creative control layer. Automatic route comp
 "${PIXVERSE_RUNTIME}" route queue projects/<slug>/queue.json --project <slug> --kind <image|video> --membership-tier auto --prompt <prompt-or-file> --preflight --format markdown
 ```
 
-Default to GPT Image 2.6 Sunburst 2K/high (prefer 4K/high for advertising) and PixVerse V7 1080p, then Seedance 2.5 1080p when V7 cannot meet the brief. Free/Basic pauses for upgrade or explicit fallback consent; see the shared quality policy. Only accepted fallback uses Nano Banana 2 Lite 1080p and v6 540p.
+Default to GPT Image 2.6 Sunburst 2K/high (prefer 4K/high for advertising) and PixVerse V7 1080p, then Seedance 2.6 1080p when V7 cannot meet the brief. Free/Basic pauses for upgrade or explicit fallback consent; see the shared quality policy. Only accepted fallback uses Nano Banana 2 Lite 1080p and v6 540p.
 
 | Need | Prefer |
 |---|---|
@@ -61,13 +63,13 @@ Default to GPT Image 2.6 Sunburst 2K/high (prefer 4K/high for advertising) and P
 | premium visual lock, product plate, character sheet, UI/text plate | `pixverse create image --model gpt-image-2.6-sunburst --quality 1440p --detail-level high` |
 | premium simple prompt-only video preview | one direct 1080p video task using the shared order; do not add an image |
 | premium serious reference-heavy video | `pixverse create reference` |
-| premium 16–30s / automatic duration-framing / 10–30 image-reference shot | check V7 first, then `seedance-2.5` without a CLI audio toggle; preserve sound intent in the prompt and inspect output |
+| premium 16–30s / automatic duration-framing / 10–30 image-reference shot | check V7 first, then `seedance-2.6` without a CLI audio toggle; preserve sound intent in the prompt and inspect output |
 | explicitly selected FLUX 3 video | validate the video-only 5–20s contract from offline capabilities |
 | explicitly selected MiniMax H3 Max | `minimax-h3-max` video/reference/two-frame transition; 5–15s; ≤12 mixed references; see the 1.4.4 review for framing and audio boundaries |
 | explicitly selected Wan 3.0 | validate video/reference/two-frame transition parameters; audio-only reference is allowed |
 | exact first frame to motion | image-to-video from a locked board |
 | first and last frames are known | `pixverse create transition` |
-| continue a successful clip | Seedance 2.5 `create reference --task-type extend` with an approved video source |
+| continue a successful clip | Seedance 2.6 `create reference` with an approved video source |
 | Canvas-bound edit or composition | read the Canvas skill, inspect runtime capabilities, then reuse graph assets through native nodes first |
 | non-Canvas or explicitly local-only editorial need | download asset, then use local post tools |
 
@@ -119,7 +121,7 @@ For ordinary batches under the automatic policy, add `--run-if-allowed` to that 
 
 For a straightforward direct image/video route, `"${PIXVERSE_RUNTIME}" route queue ... --preflight` composes one task. The extra board exists only under explicit `--mode board-to-video`; never infer it from a text-only final video. Do not use a combined board-to-video queue when a human/model must inspect and select the board before video.
 
-For an already-designed multi-shot story, `"${PIXVERSE_RUNTIME}" story queue ... --shot-reference <board> ... --membership-tier auto --preflight` composes ordered account-compatible reference shots from approved per-shot boards: PixVerse V7 1080p first, then Seedance 2.5 1080p for supported shots; v6 540p only after explicit fallback consent. It enforces each selected model's duration and reference limits. The optional shared `--board-prompt` path is a lower-control compact workflow, not the default for a serious film.
+For an already-designed multi-shot story, `"${PIXVERSE_RUNTIME}" story queue ... --shot-reference <board> ... --membership-tier auto --preflight` composes ordered account-compatible reference shots from approved per-shot boards: PixVerse V7 1080p first, then Seedance 2.6 1080p for supported shots; v6 540p only after explicit fallback consent. It enforces each selected model's duration and reference limits. The optional shared `--board-prompt` path is a lower-control compact workflow, not the default for a serious film.
 
 Use `"${PIXVERSE_RUNTIME}" queue run <spec.json>` for multiple paid tasks, dependent image-to-video chains, or concurrency-limited work. Default automatic execution needs no `--confirmed`; add it only after batch approval when confirmation is enabled.
 

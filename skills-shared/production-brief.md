@@ -49,7 +49,7 @@ a blank plate and a suggestion to add text later are unfinished work.
 ## Sound Is A Deliverable Requirement
 
 An unsupported `audio` parameter means the CLI cannot control that switch; it does not prove a
-model lacks native sound. Seedance 2.5 uses provider defaults through the current Create route:
+model lacks native sound. Seedance 2.6 uses provider defaults through the current Create route:
 omit `--audio` and `--no-audio` in manual queue commands, keep requested sound in the prompt,
 and inspect the returned result. Do not add TTS merely because the switch is unavailable.
 If a silent file is required, remove any returned audio track during local export and verify it.

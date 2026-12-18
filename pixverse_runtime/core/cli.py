@@ -8,6 +8,7 @@ import subprocess
 from typing import Any
 
 from . import __version__, requests
+from .billing import QuoteTimeout
 from .cli_support import node_version_satisfies
 from .compatibility import (
     PIXVERSE_CLI_MINIMUM_VERSION,
@@ -16,6 +17,7 @@ from .compatibility import (
     pixverse_cli_runtime_is_supported,
     pixverse_cli_runtime_root,
 )
+from .pixverse import voice_quote_command
 from .preferences import (
     preferences_snapshot,
     set_project_quote_confirmation_mode,
@@ -70,6 +72,10 @@ def passthrough(args: list[str]) -> int:
         ("template", "list"),
         ("template", "info"),
         ("template", "categories"),
+        ("miniapps", "quote"),
+        ("miniapps", "info"),
+        ("miniapps", "list"),
+        ("voice", "presets"),
         ("voice", "models"),
         ("voice", "list"),
         ("music", "models"),
@@ -79,6 +85,10 @@ def passthrough(args: list[str]) -> int:
     if args == ["subscribe"]:
         emit({"url": "https://app.pixverse.ai/subscribe", "action": "open_in_supported_browser"})
         return 0
+    if args[:2] == ["create", "voice"] and args.count("--quote-only") == 1:
+        return run_passthrough(
+            voice_quote_command(["pixverse", *[a for a in args if a != "--quote-only"]])
+        )
     if tuple(args[:2]) not in allowed:
         raise ValueError(
             "Unsupported direct command. Use create for paid work and status/download for saved requests."
@@ -149,6 +159,16 @@ def main(argv: list[str] | None = None) -> int:
             result = requests.follow(args.request_id, download=args.command == "download")
         emit(result)
         return 1 if result.get("error") or result.get("status") in {"failed", "unresolved"} else 0
+    except QuoteTimeout as exc:
+        emit(
+            {
+                "error": "quote_timeout",
+                "message": str(exc),
+                "retryable": True,
+                "generation_started": False,
+            }
+        )
+        return 2
     except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
         emit({"error": "request_blocked", "message": str(exc)})
         return 2

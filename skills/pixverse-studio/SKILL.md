@@ -19,7 +19,7 @@ Help choose the installed workflow for the requested deliverable. Refer website 
 List accessible workspaces or inspect the current selection. Switch only to the user's explicitly requested workspace using the freshly verified expected_current_workspace_id. This does not authorize spending or team administration.
 
 When this workflow generates images or video, apply `../../skills-shared/quality-policy.md`:
-GPT Image 2.6 Sunburst 2K/high for images (prefer 4K/high for advertising), PixVerse V7 1080p first for video, then Seedance 2.5 1080p with its prompt enhancement,
+GPT Image 2.6 Sunburst 2K/high for images (prefer 4K/high for advertising), PixVerse V7 1080p first for video, then Seedance 2.6 1080p with its prompt enhancement,
 and a stopped upgrade/fallback choice for Free/Basic or model-entitlement rejection.
 
 
@@ -107,4 +107,4 @@ Use `project portfolio` only if several projects may match. For Canvas resume/po
 select `--surface canvas`; its **Cloud Preview And On-Demand Delivery** contract overrides
 ordinary queue/local defaults. A directory binding alone does not activate Canvas.
 
-Prompt enhancement also runs automatically before Seedance 2.5 generation.
+Prompt enhancement also runs automatically before Seedance 2.6 generation.

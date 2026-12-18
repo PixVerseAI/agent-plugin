@@ -1,7 +1,7 @@
 # Model Routing
 
 Apply `./quality-policy.md` for every image/video workflow. These are plugin creative
-choices. For video, choose PixVerse V7 1080p first and Seedance 2.5 1080p second. Resolve the model for each mode before submission. A user-selected model always wins.
+choices. For video, choose PixVerse V7 1080p first and Seedance 2.6 1080p second. Resolve the model for each mode before submission. A user-selected model always wins.
 
 | Need | Default route |
 |---|---|
@@ -10,17 +10,20 @@ choices. For video, choose PixVerse V7 1080p first and Seedance 2.5 1080p second
 | Text-only or opening-frame video, preview or final | First compatible model, `--quality 1080p` through `create video` |
 | Identity/style/motion/audio reference or ordered independent keyframes | First compatible `create reference`, 1080p |
 | Strict first/last frames | First compatible two-frame `create transition`, 1080p |
-| Edit source video or its sound | First compatible `create reference --task-type edit`, auto duration/framing |
-| Continue source video | First compatible `create reference --task-type extend`, auto framing |
+| Edit source visuals | First compatible `create reference`, auto duration/framing |
+| Continue source video | First compatible `create reference`, auto framing |
 | User accepts image fallback after the subscription choice | `gemini-3.1-flash-lite --quality 1080p`, no detail flag |
 | User accepts video fallback after the subscription choice | `v6 --quality 540p`, only supported modes |
-| Narration / BGM | `speech-2.8-hd` with an explicit voice / `music-2.6`, instrumental unless requested |
+| New narrative video with dialogue | [Seed Audio 1.5 references](./audio-craft.md) and native video sound |
+| Existing footage needs any generated soundtrack | Seed Audio 1.5 via `sound_effect_generator` in Mini Apps |
+| Standalone speech / effects / ambience | `seed-audio-1-5` with a prompt and optional voices or image |
+| Independent song or instrumental | Music workflow with live music catalog |
 
-Always apply `../skills-internal/pixverse-seedance-prompt-enhance/SKILL.md` to Seedance 2.5 prompts
+Always apply `../skills-internal/pixverse-seedance-prompt-enhance/SKILL.md` to Seedance 2.6 prompts
 before preflight. Draft intent does not lower model, resolution or detail. Honor explicit
 model/format/quality/reference choices; make any incompatible constraint visible before spend.
 
-For animated faceless production, `pixverse-explainer` keeps the same PixVerse V7 then Seedance 2.5
+For animated faceless production, `pixverse-explainer` keeps the same PixVerse V7 then Seedance 2.6
 priority at 1080p and submits its filled block template as the prompt; follow its
 `../skills/pixverse-explainer/references/model-route.md`. Gemini Omni Flash is an
 on-request alternative there.
@@ -37,10 +40,9 @@ Automatic `route queue` uses the defaults above; an explicit model outside those
 routes uses `queue write` with its offline capability contract. Do not substitute
 a default merely because the route helper has no selector for the requested model.
 
-Seedance 2.5 supports 4–30 second video/transition shots and reference auto duration where
+Seedance 2.6 supports 4–30 second video/transition shots and reference auto duration where
 exposed. Reference limits are up to 30 images, 10 videos, 10 audio inputs, 50 total; inspect
-current input duration limits too. Reference mode requires a prompt and a visual source when
-using audio. It has no CLI audio, multi-shot or off-peak flag; sound and intended cuts belong
+current input duration limits too. Reference mode requires a prompt even with audio alone. It has no CLI audio, multi-shot or off-peak flag; sound and intended cuts belong
 in the enhanced prompt. Guaranteed silent delivery needs audio removal at export.
 
 Verify the exact model and

@@ -16,6 +16,12 @@ Script-only work needs no login or tools.
 
 Select the installed workflow for the requested deliverable and supplied assets. Reuse accepted character references and hand the brief to the selected workflow. Routing alone requires no account, quote, generation or sandbox; execution follows the selected workflow contract.
 
+For new narrative video with dialogue, route the approved lines through
+[Audio Craft](../../skills-shared/audio-craft.md) for Seed Audio 1.5 performance
+references before video generation. Keep the generated video soundtrack.
+
+For generated sound synchronized to existing footage, use `pixverse-mini-apps` → `sound_effect_generator` with Seed Audio 1.5. It can supply dialogue, effects, ambience and music together. For independent narration or effects prefer Seed Audio 1.5 in `pixverse-create-voice`. Keep independent songs and instrumentals in the music workflow.
+
 ## Start from the requested result
 
 Use the conversation and supplied media. A short request can be complete.

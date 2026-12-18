@@ -18,12 +18,15 @@ from ..core.account import (
 from ..core.account import (
     _entitlement_issues as _entitlement_issues,
 )
+from ..core.account import account_identity
 from ..core.account import (
     insufficient_balance_blocker as paid_access_blocker,
 )
 from ..core.account import (
     membership_tier as membership_tier,
 )
+from ..core.billing import _generation_params, can_quote_voice, quote_seed_voice
+from ..core.pixverse import voice_model
 from .capabilities import load_create_capabilities
 from .model_defaults import PROMPT_ENHANCE_SKILL
 from .pixverse import create_kind, load_quote_states, split_command
@@ -159,6 +162,7 @@ def quote_queue(
     counts_by_media: dict[str, int] = defaultdict(int)
     total_count = 0
 
+    voice_identity = None
     reused_count = 0
     has_receipts = any(state.status != "pending" for state in states.values())
     approved_submission_keys = [
@@ -186,11 +190,21 @@ def quote_queue(
             )
             continue
         kind = create_kind(argv)
+        if (
+            voice_identity is None
+            and kind == "voice"
+            and not task.reuse
+            and voice_model(argv) == "seed-audio-1-5"
+            and can_quote_voice(snapshot)
+        ):
+            # Capture the quoted identity before the CLI can spend time resolving references.
+            voice_identity = account_identity(snapshot)
         line = quote_argv(
             argv,
             task_id=task.id,
             label=task.label,
             snapshot=snapshot,
+            fetch_price=not task.reuse,
         )
         if task.reuse:
             # An accepted asset carried into this queue: no submission, no charge.
@@ -222,9 +236,10 @@ def quote_queue(
     queue_payload = json.loads(spec_path.read_text(encoding="utf-8"))
     fallback_accepted = queue_payload.get("basic_fallback_accepted") is True
     membership_choice_required = membership_tier == "basic" and not fallback_accepted
-    recovery_only = has_receipts and not approved_submission_keys
+    recovery_only = (has_receipts or reused_count > 0) and not approved_submission_keys
     entitlement_issues = _entitlement_issues(
-        [line for line in lines if not line.get("restored")], membership_tier
+        [line for line in lines if not line.get("restored") and not line.get("reused")],
+        membership_tier,
     )
     balance = account.get("credits_total")
     balance_state = "unknown"
@@ -285,6 +300,7 @@ def quote_queue(
 
     return {
         "project": project,
+        **({"preflight_identity": voice_identity} if voice_identity else {}),
         "spec": str(spec_path),
         "quoted_at": utc_now(),
         "account": account,
@@ -299,7 +315,7 @@ def quote_queue(
                 "recovery_only": recovery_only,
                 "approved_submission_keys": approved_submission_keys,
             }
-            if has_receipts
+            if has_receipts or reused_count or voice_identity
             else {}
         ),
         "entitlement_state": "incompatible" if entitlement_issues else "compatible",
@@ -331,11 +347,28 @@ def quote_argv(
     task_id: str = "",
     label: str = "",
     snapshot: dict[str, Any],
+    fetch_price: bool = True,
 ) -> dict[str, Any]:
     kind = create_kind(argv)
-    model = _option_value(argv, "--model", "-m") or _default_model(kind, snapshot)
+    model = (
+        voice_model(argv)
+        if kind == "voice"
+        else _option_value(argv, "--model", "-m") or _default_model(kind, snapshot)
+    )
     count = _int_option(argv, "--count", default=1)
     params = _generation_params(argv)
+    voice_digest = ""
+    enough: bool | None = None
+    price: int | str = "not_available"
+    if kind == "sound_effect_generator":
+        model = "seed-audio-1-5"
+        params = json.loads(_option_value(argv, "--params") or "{}")
+        params["pricing_version"] = _option_value(argv, "--quoted-pricing-version")
+        price = int(_option_value(argv, "--quoted-credits") or "")
+    elif (
+        kind == "voice" and model == "seed-audio-1-5" and fetch_price and can_quote_voice(snapshot)
+    ):
+        price, enough, voice_digest = quote_seed_voice(argv, run_json)
     detail = template_detail(argv) if kind == "template" else {}
     if detail:
         model = str(
@@ -361,10 +394,15 @@ def quote_argv(
         "model": model,
         "params": params,
         "count": count,
-        "pre_generation_credits": "not_available",
+        "pre_generation_credits": price,
+        **(
+            {"has_enough_credits": enough, "voice_input_digest": voice_digest}
+            if enough is not None
+            else {}
+        ),
         "note": GENERATION_CONFIRMATION_NOTE,
         "prompt_preview": _prompt_preview(argv),
-        **({"prompt_enhance_skill": PROMPT_ENHANCE_SKILL} if model == "seedance-2.5" else {}),
+        **({"prompt_enhance_skill": PROMPT_ENHANCE_SKILL} if model == "seedance-2.6" else {}),
         "command": " ".join(argv),
     }
 
@@ -404,11 +442,6 @@ def _default_model(kind: str, snapshot: dict[str, Any]) -> str:
             load_create_capabilities().get("modes", {}).get("image", {}).get("default_model")
             or "unknown"
         )
-    if kind == "voice":
-        voice_models = snapshot.get("voice_models")
-        if isinstance(voice_models, dict) and voice_models.get("default_model"):
-            return str(voice_models["default_model"])
-        return "speech-2.8-hd"
     if kind == "music":
         music_models = snapshot.get("music_models")
         if isinstance(music_models, dict) and music_models.get("default_model"):
@@ -458,44 +491,6 @@ def _option_value(argv: list[str], *names: str) -> str | None:
 
 def _has_flag(argv: list[str], name: str) -> bool:
     return name in argv
-
-
-def _generation_params(argv: list[str]) -> dict[str, Any]:
-    names = (
-        "--quality",
-        "--detail-level",
-        "--duration",
-        "--aspect-ratio",
-        "--seed",
-        "--image",
-        "--voice-id",
-        "--provider-voice-id",
-        "--language",
-        "--speed",
-        "--stability",
-        "--similarity-boost",
-        "--style",
-        "--volume",
-        "--pitch",
-        "--emotion",
-        "--duration-seconds",
-    )
-    params: dict[str, Any] = {}
-    for name in names:
-        value = _option_value(argv, name)
-        if value is not None:
-            params[name.lstrip("-").replace("-", "_")] = value
-    for flag in (
-        "--audio",
-        "--no-audio",
-        "--multi-shot",
-        "--no-multi-shot",
-        "--instrumental",
-        "--off-peak",
-    ):
-        if _has_flag(argv, flag):
-            params[flag.lstrip("-").replace("-", "_")] = True
-    return params
 
 
 def _prompt_text(argv: list[str]) -> str:

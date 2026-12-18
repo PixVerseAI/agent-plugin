@@ -40,8 +40,7 @@ when the phase says so and fill the templates in rather than inventing new struc
 8. **Prompts say what happens.** Write positive, visible instructions. Keep exclusions
    to the single NEGATIVE line of the block template. No commentary, no reasons, no
    "this shows that…" inside a prompt.
-9. **Narration is brisk and fills the film.** Natural TTS speed (0.95–1.05, never a
-   slowed read), each block's line filling 8.2–9.6s of its 10s window.
+9. **Narration is brisk and fills the film.** Natural Seed Audio 1.5 speed (omit the speed flag), each block's line filling 8.2–9.6s of its 10s window.
 10. **Words on screen come from the edit.** Generated video carries no letters or
     digits; captions and exact labels are burned in afterwards.
 

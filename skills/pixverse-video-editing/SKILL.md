@@ -19,6 +19,8 @@ Finish owned footage in one complete timeline: trim, sequence, mix audio and bur
 
 List accessible workspaces or inspect the current selection. Switch only to the user's explicitly requested workspace using the freshly verified expected_current_workspace_id. This does not authorize spending or team administration.
 
+For generated sound synchronized to existing footage, use `pixverse-mini-apps` → `sound_effect_generator` with Seed Audio 1.5. It can supply dialogue, effects, ambience and music together. For independent narration or effects prefer Seed Audio 1.5 in `pixverse-create-voice`. Keep independent songs and instrumentals in the music workflow.
+
 Edit the supplied footage directly, including clips made outside PixVerse. Keep source files
 intact and write a new master under `projects/<slug>/deliverables/`. A request to cut, reframe
 or mix existing media needs no PixVerse login, model lookup, generation queue or paid preflight.
@@ -65,7 +67,7 @@ Run helper commands through `"${PIXVERSE_RUNTIME}"`. Do not assume the user's cu
 ## CLI Execution
 
 Apply `../../skills-shared/quality-policy.md` to all generated images/videos: GPT Image 2.6 Sunburst 2K/high (prefer 4K/high for advertising),
-PixVerse V7 1080p first, then Seedance 2.5 1080p with its prompt enhancement, and an explicit upgrade/fallback
+PixVerse V7 1080p first, then Seedance 2.6 1080p with its prompt enhancement, and an explicit upgrade/fallback
 choice for Free/Basic or model-entitlement rejection.
 
 For an explicitly selected Canvas project or node, read
@@ -125,7 +127,7 @@ Workflow:
 - Reuse accepted audio, or produce narration in natural sections through `../pixverse-create-voice/SKILL.md`. Write `projects/<slug>/prompts/narration.srt` from verified words and actual timing through `../pixverse-captions/SKILL.md`.
 - Keep entries readable in one or two lines with sensible phrase boundaries. Match the requested typography; clean display punctuation only when that style is desired, retaining the spoken source text.
 - Inspect the timed captions: `"${PIXVERSE_RUNTIME}" subtitles inspect projects/<slug>/prompts/narration.srt`.
-- For an explicit fixed-window take list, `"${PIXVERSE_RUNTIME}" subtitles voice-queue projects/<slug>/prompts/narration.srt projects/<slug>/voice-queue.json --project <slug> --segments-dir projects/<slug>/prompts/tts-segments --voice-id <voice_id> --language zh` can prepare separate takes. It is not the default for every captioned film; preserve the voice model's natural speed unless the user requests a speed change.
+- For an explicit fixed-window take list, `"${PIXVERSE_RUNTIME}" subtitles voice-queue projects/<slug>/prompts/narration.srt projects/<slug>/voice-queue.json --project <slug> --segments-dir projects/<slug>/prompts/tts-segments --model seed-audio-1-5 --language zh` can prepare separate takes. It is not the default for every captioned film; preserve the voice model's natural speed unless the user requests a speed change.
 - Quote and confirm a new voice queue before running it. Do not create voice tasks for a caption-only change.
 - Measure each returned take. Align the final subtitle windows to speech, or fit explicitly timed takes to their required windows without clipping words. One caption does not need to own one voice asset.
 - Burn subtitles from the same SRT, or convert the same SRT to ASS for style. Use the plugin default subtitle style unless the user asks for a different look.

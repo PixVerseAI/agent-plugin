@@ -1,6 +1,53 @@
 # Audio Craft
 
+For generated sound synchronized to existing footage, use `pixverse-mini-apps` → `sound_effect_generator` with Seed Audio 1.5. It can supply dialogue, effects, ambience and music together. For independent narration or effects prefer Seed Audio 1.5 in `pixverse-create-voice`. Keep independent songs and instrumentals in the music workflow.
+
 PixVerse can create video with prompted audio, standalone voice, and standalone music. Choose intentionally. For high-quality film/trailer/commercial work, write the sound intention as plainly as the visual intention.
+
+## Dialogue for a new narrative video
+
+After Cinematic Prompt releases the accepted text, the video or drama workflow
+owns generation. For acted dialogue, default to a Seed Audio 1.5 performance
+reference followed by native video sound. Prompt or script delivery stops at
+text. Keep explicit model, voice, silence, soundtrack and single-take choices.
+Retain specialized UGC, singing, narration and existing-footage workflows.
+
+1. Map each approved shot to its cast images, speakers, language, exact lines,
+   entry times and delivery. Keep these bindings separate from the accepted
+   prompt. Reuse matching supplied or completed audio. Never send sound to
+   `enhance_prompt` or restart writing because a take is ready.
+2. Before spending, verify the voice model, video reference mode, native audio
+   and all media limits in the current region. Include both stages in the cost
+   plan and follow the normal account, quote, approval and recovery rules for
+   each. If a required control is unavailable, explain the conflict before
+   submission. Never silently drop a reference, switch models or split a take.
+3. Use [Create Voice](../skills/pixverse-create-voice/SKILL.md) for missing
+   performances. Use `seed-audio-1-5` with a short dry scene read. Describe
+   each speaker, emotion, breath and pace outside the quoted lines. Keep a
+   quick exchange together when the order matters. For returning speakers,
+   reuse approved voice references in the same order. Leave music and effects
+   to the video model. Example: A tired man stifles a sneeze and whispers
+   “I think I’m going to sneeze.” A woman answers sharply “My turn.”
+4. Wait for each required audio task. Check measured duration and format
+   against the selected video model before video preflight. V7 accepts up to
+   five audio files, at least 3 seconds each and 30 seconds total. Keep a
+   short line intact with natural breathing room. Stop on failed, pending
+   or unusable input. Recover by the original ID before any new submission.
+5. Use [Create Video](../skills/pixverse-create-video/SKILL.md) in reference
+   mode. Bind only the matching takes and approved visual controls. Keep exact
+   words, speaker cues, action sounds and score direction in the video prompt.
+   The audio guides delivery and timbre. It cannot guarantee exact timing,
+   identical voices or verbatim lines.
+   - CLI: pass completed local paths via `create reference --audios` alongside
+     the images. For a storyboard with approved shots use `story queue` with
+     `--shot-audio 1 first.mp3 --shot-audio 3 third.mp3`. Shot 2 gets no audio
+     reference. Repeat the same shot number for multiple speakers in order.
+   - MCP: use `create_video` with `mode=reference`, ordered `images` and
+     `audios`. Use completed audio IDs when supported or registered upload IDs
+     in the same workspace. Keep decimal IDs as strings. Never pass a URL as an ID.
+6. Keep the video's native mix through assembly. Do not overlay the guide,
+   double the dialogue or invoke Sound Effect Generator for a second pass
+   unless requested. For a revision, reuse unaffected takes and shots.
 
 ## Sound Design Principle
 
@@ -17,14 +64,14 @@ Default hierarchy:
 | quick one-shot demo, UGC native clip, casual social result | video `--audio` can be acceptable |
 | trailer/film/commercial with synced ambience/SFX | video `--audio` with a plain natural-language no-music instruction, then QA |
 | exact off-screen narration | standalone voice in natural sections, then measured timing and local mix |
-| exact visible dialogue | native speech shots or an actually supported sync route; new TTS alone does not repair lips |
+| acted narrative dialogue | Seed Audio 1.5 reference and native speech shots as above |
 | reusable score | standalone music, then local trim/fade/duck |
-| precise Foley/ambience | user-provided or local/library SFX stems; do not pretend current PixVerse CLI has standalone SFX generation |
+| precise Foley/ambience | supplied stems or standalone Seed Audio 1.5 effects |
 
 If a generated video track contains unwanted music or bad ambience/SFX, reject that audio. Do not mix more music on top of it and call it finished.
 
 The `--audio`/`--no-audio` examples apply only to models exposing those CLI switches.
-Seedance 2.5 omits both switches and uses provider defaults; preserve sound directions in the
+Seedance 2.6 omits both switches and uses provider defaults; preserve sound directions in the
 prompt, inspect the result, and mute during export if silence is required. An absent toggle
 does not establish that native audio is unsupported.
 
@@ -40,7 +87,7 @@ Music: ...
 
 Good for single-shot social clips where audio is part of the generated moment and the user can accept a baked, non-editable track.
 
-For Seedance 2.5 dialogue continuity across shots, prefer reference video mode with image/video references plus `--audios` voice references. Use concise, clean voice references and keep total audio duration/count within the current CLI limits, and still write the exact dialogue in the shot prompt. Do not include generated music in those video prompts; score the edit later.
+For Seedance 2.6 dialogue continuity across shots, prefer reference video mode with image/video references plus `--audios` voice references. Use concise, clean voice references and keep total audio duration/count within the current CLI limits, and still write the exact dialogue in the shot prompt. Do not include generated music in those video prompts; score the edit later.
 
 For film, trailer, drama, commercial, and animation shots, `--audio` is appropriate when the brief wants the video model to synchronize ambience and effects to the motion. The prompt must describe that goal directly in natural language. Do not rely on a terse `Music: none` line after using music-shaped words elsewhere.
 
@@ -103,7 +150,7 @@ The helpers below inspect or prepare supplied text; none is an automatic speech 
 "${PIXVERSE_RUNTIME}" subtitles clean projects/<slug>/prompts/narration.srt projects/<slug>/prompts/narration.clean.srt
 "${PIXVERSE_RUNTIME}" subtitles inspect projects/<slug>/prompts/narration.clean.srt
 "${PIXVERSE_RUNTIME}" subtitles style
-"${PIXVERSE_RUNTIME}" subtitles voice-queue projects/<slug>/prompts/narration.clean.srt projects/<slug>/voice-queue.json --project <slug> --segments-dir projects/<slug>/prompts/tts-segments --voice-id <voice_id> --language zh
+"${PIXVERSE_RUNTIME}" subtitles voice-queue projects/<slug>/prompts/narration.clean.srt projects/<slug>/voice-queue.json --project <slug> --segments-dir projects/<slug>/prompts/tts-segments --model seed-audio-1-5 --language zh
 "${PIXVERSE_RUNTIME}" quote queue projects/<slug>/voice-queue.json
 "${PIXVERSE_RUNTIME}" subtitles text projects/<slug>/prompts/narration.srt
 "${PIXVERSE_RUNTIME}" subtitles text projects/<slug>/prompts/narration.srt --output projects/<slug>/prompts/narration.txt
@@ -163,5 +210,5 @@ ordinary Create flags do not establish Canvas support.
 - For ads, let SFX mark product beats.
 - For MV, the music owns the edit rhythm.
 
-For Seedance 2.5 video, apply `../skills-internal/pixverse-seedance-prompt-enhance/SKILL.md` and the
+For Seedance 2.6 video, apply `../skills-internal/pixverse-seedance-prompt-enhance/SKILL.md` and the
 1080p default in `./quality-policy.md`; its CLI has no audio toggle.

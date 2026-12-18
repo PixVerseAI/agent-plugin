@@ -43,8 +43,7 @@ Do not refresh an already-supported runtime merely because a skill was loaded.
 - `create upscale` targets only `2160p` and defaults to it.
 - Google Lyria 3 Pro supports auto lyrics, instrumental generation, and image references. Put
   lyric-like direction in `--prompt`; it does not support a separate `--lyrics` value.
-- Read-only `miniapps list` and `miniapps info` are available. Paid `miniapps create` remains outside
-  the plugin queue until it has dedicated preflight, receipt, polling, and recovery support.
+- Read-only `miniapps list` and `miniapps info` are available. Only `sound_effect_generator` with a bound Seed Audio quote can use the paid MiniApp queue. Recover by project ID.
 - CLI 1.4.13 introduced optional GPT Image 2.5 `--background auto|transparent|opaque`
   and `--relax-mode [boolean]` / `--no-relax-mode` on video, image, transition
   and reference. Never request Relax mode for V7. Check the active capability before using these on an older
@@ -151,9 +150,9 @@ invalidate generation: recover the free download instead of generating again.
 ## Surface Boundaries
 
 The queue supports the reviewed Create modes, including image/video templates and
-published templates with multiple typed outputs. MiniApps paid generation remains
-outside that queue until dedicated preflight, receipt, polling and recovery support
-exists. Do not bypass preflight with a direct paid command. Destructive account,
+published templates with multiple typed outputs. Only the Seed Audio 1.5 `sound_effect_generator` MiniApp may use the paid queue.
+Follow `pixverse-mini-apps` to bind the resolved arguments, quoted credits and pricing
+version, then recover by project ID. Keep all other paid MiniApps outside the queue. Do not bypass preflight with a direct paid command. Destructive account,
 asset and configuration operations require the user's intended action.
 
 Canvas must advertise each selected model and route in its live adapter. Offline

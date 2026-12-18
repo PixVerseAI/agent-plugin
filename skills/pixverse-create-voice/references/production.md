@@ -2,12 +2,12 @@
 
 Ordinary TTS is a direct take; do not impose the specialized retries below on every read.
 Native UGC/host speech stays in its video workflow. Select the matching mode before audio
-generation. Use real returned voice IDs and actual model capabilities, not source-platform
+generation. For preset TTS use real returned voice IDs and actual model capabilities, not source-platform
 voice pairs, removed scripts, markup or rate flags copied into another engine.
 
 ## Fixed Video Windows
 
-One numbered line maps to one fixed window. Lock voice ID, model, language and a single
+One numbered line maps to one fixed window. Lock the reference voice or preset ID, model, language and a single
 delivery direction in the project record; reread that record for every submission.
 Mood changes wording/performance, not voice identity. Preserve ordering and accepted takes.
 

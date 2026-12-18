@@ -12,7 +12,7 @@ For cloud finishing, follow `../../skills-shared/cloud-sandbox.md` when the sand
 Cloud finishing requires the sandbox tools.
 
 When this workflow generates images or video, apply `../../skills-shared/quality-policy.md`:
-GPT Image 2.6 Sunburst 2K/high for images (prefer 4K/high for advertising), PixVerse V7 1080p first for video, then Seedance 2.5 1080p with its prompt enhancement,
+GPT Image 2.6 Sunburst 2K/high for images (prefer 4K/high for advertising), PixVerse V7 1080p first for video, then Seedance 2.6 1080p with its prompt enhancement,
 and a stopped upgrade/fallback choice for Free/Basic or model-entitlement rejection.
 
 Keep what moves; change how it looks. A restyle preserves the source's duration, motion,
@@ -48,8 +48,8 @@ preservation. Read `./references/routes.md` for the current capability walls.
 
 ## Generate
 
-Compose the queue through the gateway. Check PixVerse V7 first for the exact edit controls. If unavailable, use Seedance 2.5
-`create reference --task-type edit` with the source in `--videos`, `--duration auto`,
+Compose the queue through the gateway. Check PixVerse V7 first for the exact edit controls. If unavailable, use Seedance 2.6
+`create reference` with the source in `--videos`, `--duration auto`,
 `--aspect-ratio auto`, `--quality 1080p`, plus identity/style references in `--images`.
 Write the prompt as a preservation contract: what the model must keep (every movement,
 gesture, cut, framing, timing, untargeted text), then the one change, then the render style
