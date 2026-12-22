@@ -402,7 +402,11 @@ def quote_argv(
         ),
         "note": GENERATION_CONFIRMATION_NOTE,
         "prompt_preview": _prompt_preview(argv),
-        **({"prompt_enhance_skill": PROMPT_ENHANCE_SKILL} if model == "seedance-2.6" else {}),
+        **(
+            {"prompt_enhance_skill": PROMPT_ENHANCE_SKILL}
+            if model in {"seedance-2.6", "seedance-2.6-flash"}
+            else {}
+        ),
         "command": " ".join(argv),
     }
 

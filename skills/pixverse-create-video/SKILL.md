@@ -46,6 +46,10 @@ Use `kling-4.5-preview` in the global region when the selected surface offers it
 - For one opening image, use `video` with the image. For first and last frames, use `transition` with exactly those two images in order. In both cases the prompt is optional and the images supply framing. Omit the aspect ratio, including `auto`.
 - This model has no multi-reference or video editing mode. Keep all inputs and resolve any mismatch before spending.
 
+## Explicit model requests
+
+Use Muse Video 2 (`muse-video-2`) for a named global request with a required prompt up to 10,000 Unicode characters. Choose `video` for text or a first frame and `reference` for up to 20 images, five videos and five audio clips, including audio alone. Each video must be at least four seconds and all videos together at most 30 seconds. Use 720p and 4–30 whole output seconds, default 5. Default to automatic framing only with a first frame or video input, otherwise 16:9. Fixed framing is also available. Native audio stays on. Omit the audio, task type, multi-shot and off-peak controls. Billing adds combined video input seconds rounded up once to the output duration.
+
 ## PixVerse V7 eligibility and controls
 
 Check the selected surface for `pixverse-v7` and the requested mode. If either is missing, including on older CLI versions, report unavailability on that surface. Preserve explicit model, audio and quality choices. Recover uncertain submissions on the original account and workspace.

@@ -22,6 +22,7 @@ For images the catalog also includes `midjourney-v8.2`, `midjourney-niji-v7`, `m
 
 | Model id | Quality | Duration | Aspect notes |
 |---|---|---|---|
+| `muse-video-2` | 720p | 4–30s | automatic framing with a first frame or reference video, fixed output duration |
 | `pixverse-v7` | 480p, 720p, 1080p, 1440p | 3–60s | 16:9, 21:9, 4:3, 1:1, 3:4, 9:16, 3:2, 2:3 and contextual auto |
 | `v6` | 360p–1080p | 1–15s | broad ratios including `3:2`, `2:3`, `21:9` |
 | `pixverse-c1` | 360p–1080p | 1–15s | broad ratios through `2:3` |
@@ -49,8 +50,8 @@ existing submissions by ID and stop new requests for either model.
 
 | Mode | Supported model families |
 |---|---|
-| `create video` | PixVerse V7, v6, C1, Seedance 2.0/2.6, MiniMax H3/H3 Max, FLUX 3, Wan 3.0, HappyWan, Gemini Omni, Kling including 4K, Grok, Veo |
-| `create reference` | PixVerse V7, v6, C1, Seedance 2.0/2.6, MiniMax H3/H3 Max, Wan 3.0, HappyWan, Gemini Omni, Kling 4.0 and O3 Pro/Standard, Grok Imagine |
+| `create video` | PixVerse V7, Muse Video 2, v6, C1, Seedance 2.0/2.6, MiniMax H3/H3 Max, FLUX 3, Wan 3.0, HappyWan, Gemini Omni, Kling including 4K, Grok, Veo |
+| `create reference` | PixVerse V7, Muse Video 2, v6, C1, Seedance 2.0/2.6, MiniMax H3/H3 Max, Wan 3.0, HappyWan, Gemini Omni, Kling 4.0 and O3 Pro/Standard, Grok Imagine |
 | two-frame `create transition` | PixVerse V7, v6, C1, Seedance 2.0/2.6, MiniMax H3/H3 Max, Wan 3.0, HappyWan, Kling including 4.5 Preview and excluding 4K, Veo 3.1 |
 | 3+ ordered transition keyframes | No single CLI transition supports these. Keep every frame and ask before splitting the sequence. |
 | `create upscale` | 2160p only |
@@ -174,6 +175,15 @@ remains the default. Music duration is automatic. Trim locally when needed.
 references and lyric direction in the prompt, but no separate `--lyrics` value.
 See `./audio-craft.md`; consult the active manifest for text limits rather than
 copying removed limits from historical snapshots.
+
+## Seedance 2.6 Flash
+
+Use `seedance-2.6-flash` when explicitly requested. It supports text or one opening
+image with `create video`, two ordered frames with `create transition`, and
+`create reference`. Use a prompt, 720p or 1080p and 4–30 seconds. References
+allow 10 images, 5 videos and 5 audio clips, including audio alone. Automatic
+duration requires a video reference and automatic framing. Omit task type,
+audio toggles, multi-shot and off-peak flags. Keep the existing default priority.
 
 ## Seedance 2.6
 

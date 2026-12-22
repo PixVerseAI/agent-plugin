@@ -61,6 +61,8 @@ RETIRED_CREATE_KINDS = {"modify", "motion-control", "extend"}
 RETIRED_VIDEO_MODELS = {"v4.5", "v5", "v5.5", "v5.6", "happyhorse-1.0", "sora-2", "sora-2-pro"}
 RETIRED_IMAGE_MODELS = {"seedream-4.5", "seedream-5.0-lite"}
 KLING_45 = "kling-4.5-preview"
+MUSE_VIDEO = "muse-video-2"
+MIDJOURNEY_MODELS = {"midjourney-v8.2", "midjourney-niji-v7"}
 V7_MODES = {"video", "reference", "transition"}
 CREATE_KINDS = {
     "video",
@@ -219,6 +221,13 @@ def apply_generation_defaults(
             args.extend(["--duration", "10"])
         if kind == "video" and not _argv_option_value(args, "--image", "--aspect-ratio"):
             args.extend(["--aspect-ratio", "16:9"])
+    if model == MUSE_VIDEO and kind in {"video", "reference"} and not legacy_receipt:
+        if not _argv_option_value(args, "--quality", "-q"):
+            args.extend(["--quality", "720p"])
+        if not _argv_option_value(args, "--duration", "-d"):
+            args.extend(["--duration", "5"])
+        if not _argv_option_value(args, "--aspect-ratio"):
+            args.extend(["--aspect-ratio", "auto" if _muse_auto_framing(kind, args) else "16:9"])
     if model == "pixverse-v7" and kind in V7_MODES and not legacy_receipt:
         images, videos, audios = _reference_counts(args)
         single_video = kind == "reference" and videos == 1
@@ -234,6 +243,12 @@ def apply_generation_defaults(
         if kind != "transition" and not _argv_option_value(args, "--aspect-ratio"):
             args.extend(["--aspect-ratio", "auto" if automatic_framing else "16:9"])
     return args
+
+
+def _muse_auto_framing(kind: str, argv: list[str]) -> bool:
+    if kind == "video":
+        return bool(_argv_option_value(argv, "--image", "--asset-image"))
+    return bool(_argv_list_option_values(argv, "--videos"))
 
 
 def _reference_counts(argv: list[str]) -> tuple[int, int, int]:
@@ -380,7 +395,37 @@ def validate_create_argv(argv: list[str], *, capabilities: dict[str, Any] | None
             and _argv_option_value(argv, "--relax-mode").lower() != "false"
         ):
             raise ValueError("PixVerse V7 does not support Relax mode")
-    if model == "seedance-2.6":
+    if model == MUSE_VIDEO:
+        if effective_pixverse_region(argv[1:]) != "global":
+            raise ValueError("Muse Video 2 requires the global region")
+        if kind not in {"video", "reference"}:
+            raise ValueError("Muse Video 2 supports only video and reference in generation queues")
+        prompt = _prompt_text(argv)
+        if not prompt.strip() or len(prompt) > 10000:
+            raise ValueError("Muse Video 2 requires a prompt of up to 10000 characters")
+        if _argv_option_value(argv, "--aspect-ratio") == "auto" and not _muse_auto_framing(
+            kind, argv
+        ):
+            raise ValueError("Muse automatic framing requires a first frame or reference video")
+        for flag in (
+            "--audio",
+            "--no-audio",
+            "--task-type",
+            "--off-peak",
+            "--multi-shot",
+            "--no-multi-shot",
+        ):
+            if _argv_has_option(argv, flag):
+                raise ValueError(f"Muse Video 2 does not support {flag}")
+    if model in MIDJOURNEY_MODELS:
+        if effective_pixverse_region(argv[1:]) != "global":
+            raise ValueError("Midjourney requires the global region")
+        if len(_prompt_text(argv)) > 1024:
+            raise ValueError("Midjourney accepts at most 1024 characters")
+        if _argv_has_option(argv, "--seed"):
+            raise ValueError("Midjourney does not support --seed")
+    if model in {"seedance-2.6", "seedance-2.6-flash"}:
+        flash = model == "seedance-2.6-flash"
         if kind not in {"video", "reference", "transition"}:
             raise ValueError(
                 "Seedance 2.6 is supported only for video, reference, and two-frame transition generation"
@@ -401,6 +446,8 @@ def validate_create_argv(argv: list[str], *, capabilities: dict[str, Any] | None
                 raise ValueError(message)
         quality = _argv_option_value(argv, "--quality", "-q")
         if quality and quality not in {"720p", "1080p"}:
+            if flash:
+                raise ValueError("Seedance 2.6 Flash quality must be 720p or 1080p")
             mode = capabilities.get("modes", {}).get(kind, {})
             available = (
                 mode.get("model_parameters", {}).get("quality", {}).get(model, {}).get("enum", [])
@@ -437,7 +484,11 @@ def validate_create_argv(argv: list[str], *, capabilities: dict[str, Any] | None
                 "Seedance 2.6 automatic duration or framing requires a video reference"
             )
         if kind == "reference":
-            reference_limits = {"--images": 30, "--videos": 10, "--audios": 10}
+            reference_limits = (
+                {"--images": 10, "--videos": 5, "--audios": 5}
+                if flash
+                else {"--images": 30, "--videos": 10, "--audios": 10}
+            )
             reference_counts = {
                 option: len(_argv_list_option_values(argv, option)) for option in reference_limits
             }
@@ -446,10 +497,11 @@ def validate_create_argv(argv: list[str], *, capabilities: dict[str, Any] | None
                     raise ValueError(
                         f"Seedance 2.6 reference accepts at most {limit} values for {option}"
                     )
-            if sum(reference_counts.values()) > 50:
-                raise ValueError("Seedance 2.6 reference accepts at most 50 total media references")
-        if not _argv_option_value(argv, "--prompt").strip():
+        prompt = _prompt_text(argv)
+        if not prompt.strip():
             raise ValueError(f"Seedance 2.6 {kind} requires --prompt")
+        if len(prompt) > 15000:
+            raise ValueError("Seedance 2.6 accepts at most 15000 characters")
     if kind == "music" and model in {"music-v1", "music-v2"} and _argv_has_option(argv, "--lyrics"):
         raise ValueError(
             f"{model} does not support --lyrics; choose automatic lyrics or instrumental"
@@ -651,7 +703,7 @@ def _validate_create_capability_argv(
     create = load_create_capabilities() if capabilities is None else capabilities
     modes = create.get("modes") if isinstance(create.get("modes"), dict) else {}
     mode = modes.get(kind) if isinstance(modes, dict) else None
-    if model in {"pixverse-v7", KLING_45} and (
+    if model in {"pixverse-v7", KLING_45, MUSE_VIDEO, *MIDJOURNEY_MODELS} and (
         not isinstance(mode, dict)
         or not isinstance(mode.get("model_ids"), list)
         or model not in mode["model_ids"]
@@ -683,7 +735,8 @@ def _validate_create_capability_argv(
     if model and isinstance(model_ids, list) and (model not in model_ids):
         raise ValueError(f"model {model!r} is not supported by pixverse create {kind}")
     if (
-        selected_model in {"minimax-h3", "minimax-h3-max", "pixverse-v7", "seedance-2.6"}
+        selected_model
+        in {"minimax-h3", "minimax-h3-max", "pixverse-v7", "seedance-2.6", "seedance-2.6-flash"}
         and kind == "video"
     ):
         aspect = _argv_option_value(argv, "--aspect-ratio")
@@ -709,7 +762,13 @@ def _validate_create_capability_argv(
         )
         if overrides.get("aspect_ratio", {}).get("supported") is not False:
             raise ValueError("Check the installed CLI for Kling 4.5 Preview image-to-video support")
-    if kind == "reference" and selected_model in {"pixverse-v7", "seedance-2.5", "seedance-2.6"}:
+    if kind == "reference" and selected_model in {
+        "pixverse-v7",
+        MUSE_VIDEO,
+        "seedance-2.5",
+        "seedance-2.6",
+        "seedance-2.6-flash",
+    }:
         overrides = _reference_overrides(argv, mode, selected_model)
     for name, override in overrides.items():
         if name in parameters:
@@ -881,6 +940,26 @@ def _argv_option_value(argv: list[str], *names: str) -> str:
             if value.startswith(f"{name}="):
                 return value.split("=", 1)[1]
     return ""
+
+
+def _prompt_text(argv: list[str]) -> str:
+    """Match CLI resolveTextInput for files without consuming stdin or rewriting argv."""
+    value = _argv_option_value(argv, "--prompt")
+    if value == "-":
+        return value
+    try:
+        path = Path(value)
+        if path.is_file():
+            # Node trims UTF-8 file input (including BOM) and preserves interior CRLF.
+            text = path.read_bytes().decode("utf-8", errors="replace")
+            return text.strip(
+                "\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005"
+                "\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"
+            )
+    except (OSError, ValueError):
+        # Long literal prompts and inaccessible paths remain literal CLI arguments.
+        pass
+    return value
 
 
 def _argv_has_option(argv: list[str], name: str) -> bool:

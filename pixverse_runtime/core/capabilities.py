@@ -94,7 +94,29 @@ def _normalized_create_domain(payload: Any) -> dict[str, Any]:
         or (not isinstance(create.get("modes"), dict))
     ):
         return {}
-    return _normalize_reference_duration_contract(create)
+    normalized = _normalize_reference_duration_contract(create)
+    # New CLI manifests intern repeated descriptions, including seed-omission warnings.
+    descriptions = normalized.get("shared_descriptions", [])
+    for mode in normalized["modes"].values():
+        overrides = mode.get("model_parameters") if isinstance(mode, dict) else None
+        if not isinstance(overrides, dict):
+            continue
+        for models in overrides.values():
+            if not isinstance(models, dict):
+                continue
+            for contract in models.values():
+                if not isinstance(contract, dict) or "description_ref" not in contract:
+                    continue
+                index = contract.pop("description_ref")
+                if (
+                    not isinstance(descriptions, list)
+                    or type(index) is not int
+                    or not 0 <= index < len(descriptions)
+                    or not isinstance(descriptions[index], str)
+                ):
+                    raise ValueError("Invalid CLI model parameter description reference")
+                contract["description"] = descriptions[index]
+    return normalized
 
 
 def _capabilities_payload(payload: Any) -> dict[str, Any]:

@@ -21,6 +21,8 @@ List accessible workspaces or inspect the current selection. Switch only to the 
 
 Preserve the requested subject, reference roles, layout and format. Describe the visible result clearly. For still images, explicitly select `gpt-image-2.6-sunburst` at `1440p` with `high` detail; for advertising images, prefer `2160p` (4K) with the same detail. For GIFs, preserve a requested supported frame size. If no size was requested, use the selected interface’s GIF default. Preserve explicit user parameters; do not rely on tool-schema defaults. Use separate requests for independent compositions; do not introduce video tasks.
 
+For explicitly requested Midjourney V8.2 (`midjourney-v8.2`) or Niji V7 (`midjourney-niji-v7`), check the global catalog. Use a prompt of up to 1,024 Unicode characters without embedded command flags, up to four reference images, 1080p and a fixed ratio. Use the available raw, stylize (0–1000) and variety (0–100) controls. Omit seed. Verify separate operation support before offering a variation or upscale. For Nano Banana 3, Krea 2/3 or Kling Image 4.0, read the exact model's quality, reference and background options before submission.
+
 For execution, read `../../skills-shared/execution-surface.md`. It selects the supported CLI or MCP branch, checks account and quality requirements, and preserves submission identity through delivery.
 
 When the requested result is a new or replaced placement in an existing PixVerse website, return the completed asset and its receipt to [Web Design](../pixverse-web-design/SKILL.md) for embedding and acceptance of the revised HTML. For a standalone asset request, complete normal media delivery.

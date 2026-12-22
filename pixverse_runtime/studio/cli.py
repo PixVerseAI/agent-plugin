@@ -11878,7 +11878,7 @@ def _story_queue(args: argparse.Namespace) -> int:
             "Every shot preserves the same identity/world references and uses the selected quality route.",
         ],
     }
-    if "seedance-2.6" in video_models:
+    if {"seedance-2.6", "seedance-2.6-flash"}.intersection(video_models):
         route["prompt_enhance_skill"] = PROMPT_ENHANCE_SKILL
     route["basic_fallback_accepted"] = args.accept_basic_fallback
     if shot_audio:

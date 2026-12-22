@@ -6,7 +6,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-from ..core.capabilities import _normalize_reference_duration_contract
+from ..core.capabilities import _normalized_create_domain
 from .canvas_sync import (
     CANVAS_OPTIONAL_REVIEWED_COMMANDS,
     CANVAS_REVIEWED_COMMAND_POLICIES,
@@ -24,25 +24,9 @@ from .compatibility import (
 )
 from .internal_cli import (
     CANVAS_CAPABILITY_DISCOVERY,
-    CREATE_CAPABILITIES_SCHEMA,
     INTERNAL_CLI_CHANNEL,
     InternalCliError,
 )
-
-
-def _normalized_create_domain(payload: Any) -> dict[str, Any]:
-    if not isinstance(payload, dict) or payload.get("schema_version") != "1.2.0":
-        return {}
-    domains = payload.get("capability_domains")
-    create = domains.get("create") if isinstance(domains, dict) else None
-    if (
-        not isinstance(create, dict)
-        or create.get("schema_version") != CREATE_CAPABILITIES_SCHEMA
-        or create.get("encoding") != "normalized"
-        or not isinstance(create.get("modes"), dict)
-    ):
-        return {}
-    return _normalize_reference_duration_contract(create)
 
 
 def _capabilities_payload(payload: Any) -> dict[str, Any]:
