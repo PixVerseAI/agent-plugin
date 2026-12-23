@@ -78,8 +78,37 @@ def failure_receipt(info: dict[str, Any]) -> dict[str, Any]:
     return receipt
 
 
+REVIEW_ACTIONS = {
+    "text": "revise_description",
+    "image": "replace_image",
+    "video": "replace_video",
+    "audio": "replace_audio",
+}
+
+
+def review_recovery(reason: str, *, has_id: bool) -> dict[str, Any]:
+    if reason not in INPUT_REVISIONS and reason not in {
+        "audit_reject",
+        "reference_rejected",
+        "submission_unknown",
+    }:
+        return {}
+    return {
+        "task_created": True if has_id else None,
+        "credit_status": "unknown",
+        "review_target": next(
+            (key for key, value in REVIEW_ACTIONS.items() if value == reason), "unknown"
+        ),
+        "recommended_action": "review_existing_task" if has_id else "verify_submission",
+        "retry_generation_required": False,
+    }
+
+
 def review_failure(info: dict[str, Any]) -> str:
     if str(info.get("code")) == "500063":
+        target = info.get("review_target")
+        if isinstance(target, str) and target in REVIEW_ACTIONS:
+            return REVIEW_ACTIONS[target]
         for key, message in INPUT_REVISIONS.items():
             if info.get("error") == message:
                 return key
@@ -103,7 +132,7 @@ def classify_error(result: CommandResult, payload: dict[str, Any] | None = None)
         payload = _parse_error_payload(result)
     if rejection := review_failure(payload):
         return rejection
-    if str(payload.get("code")) == "500054":
+    if str(payload.get("code")) == "500054" or payload.get("error_type") == "submission_unknown":
         return "submission_unknown"
     text = f"{result.stderr}\n{result.stdout}\n{json.dumps(payload, ensure_ascii=False)}".lower()
     if (
@@ -179,7 +208,7 @@ def _parse_error_payload(
             continue
         if isinstance(payload, dict):
             for key, value in payload.items():
-                if key in {"code", "error", "error_type", "status_code"}:
+                if key in {"code", "error", "error_type", "status_code", "review_target"}:
                     merged[key] = value
                 elif key in (*MEDIA_ID_FIELDS, *GENERIC_ID_FIELDS, "project_id"):
                     if valid_media_id(value) and not valid_media_id(merged.get(key)):

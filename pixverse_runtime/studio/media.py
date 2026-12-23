@@ -13,6 +13,7 @@ import re
 import shutil
 import subprocess
 from dataclasses import dataclass, field
+from fractions import Fraction
 from pathlib import Path
 from typing import Any
 
@@ -39,6 +40,10 @@ class MediaInfo:
     audio_channels: int = 0
     video_codec: str = ""
     audio_codec: str = ""
+    video_duration: float | Fraction = 0.0
+    audio_duration: float | Fraction = 0.0
+    video_start: Fraction = Fraction(0)
+    audio_start: Fraction = Fraction(0)
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -71,6 +76,27 @@ def _run(argv: list[str], timeout: float = 600) -> subprocess.CompletedProcess[s
     return proc
 
 
+def stream_frames(info: MediaInfo, kind: str, fps: int) -> int:
+    available, duration = (
+        (info.has_video, info.video_duration)
+        if kind == "video"
+        else (info.has_audio, info.audio_duration)
+    )
+    if not available or not duration or not 0 < duration < float("inf"):
+        return 0
+    return int(duration * fps)
+
+
+def _stream_start(stream: dict[str, Any]) -> Fraction:
+    try:
+        return int(stream["start_pts"]) * Fraction(stream["time_base"])
+    except (KeyError, TypeError, ValueError, ZeroDivisionError, OverflowError):
+        try:
+            return Fraction(str(stream.get("start_time") or 0))
+        except (ValueError, ZeroDivisionError):
+            return Fraction(0)
+
+
 def probe(path: str | Path) -> MediaInfo:
     ffprobe = _require("ffprobe")
     source = Path(path)
@@ -98,7 +124,18 @@ def probe(path: str | Path) -> MediaInfo:
         info.duration = 0.0
     for stream in payload.get("streams") or []:
         kind = stream.get("codec_type")
+        try:
+            duration = int(stream["duration_ts"]) * Fraction(stream["time_base"])
+        except (KeyError, TypeError, ValueError, ZeroDivisionError, OverflowError):
+            duration = Fraction(0)
+        if duration <= 0:
+            try:
+                duration = Fraction(str(stream.get("duration") or 0))
+            except (ValueError, ZeroDivisionError):
+                duration = Fraction(0)
         if kind == "video" and not info.has_video:
+            info.video_duration = duration
+            info.video_start = _stream_start(stream)
             info.has_video = True
             info.width = int(stream.get("width") or 0)
             info.height = int(stream.get("height") or 0)
@@ -116,6 +153,8 @@ def probe(path: str | Path) -> MediaInfo:
                     pass
         elif kind == "audio" and not info.has_audio:
             info.has_audio = True
+            info.audio_duration = duration
+            info.audio_start = _stream_start(stream)
             info.audio_codec = str(stream.get("codec_name") or "")
             info.audio_sample_rate = int(stream.get("sample_rate") or 0)
             info.audio_channels = int(stream.get("channels") or 0)

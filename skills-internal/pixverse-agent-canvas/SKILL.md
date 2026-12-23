@@ -14,6 +14,13 @@ For the CLI route, run commands through the installed wrapper as `"${PIXVERSE_RU
 Read `../../skills-shared/web-handoff.md` before the first browser action. Its exact Codex in-app
 Browser selection is shared by OAuth, subscription, workspace management, and Canvas.
 
+For project inventory, cut lists and take review, read
+`../pixverse-agent/references/project-media.md`. For large layouts with unknown geometry,
+inspect `layout_preview` on an explicit preview. Compare requested and effective dimensions,
+conflicts and pending measurements. Leave at least 40 px between neighboring boxes. Apply
+only the intended placements, then verify the affected nodes against the graph readback.
+A pending measurement or a browser login screen leaves visual verification open.
+
 ## Connected Canvas
 
 Use this section only for explicit Canvas work when the execution gate selects MCP, or to
@@ -471,8 +478,9 @@ When Canvas can express the requested result:
 
 - create or update the native editing node through the guarded graph mutation path, and connect the
   existing sources only as that node's contract requires; for `video_compose`, put sources in
-  `payload.tracks[].segments[].material.node_id` and also declare every one in the enclosing node's
-  top-level `depends_on` array
+  `payload.tracks[].segments[].material.node_id` only. Omit top-level `depends_on`.
+  Keep repeated uses in playback order. Preview and apply remove redundant legacy edges
+  from the submitted copy and report the change. Resolve any unrelated IDs first.
 - reuse existing graph edges and provider-backed references such as the source node's `file_path` as
   allowed by the current schema; do not copy an existing Canvas asset into a new upload/reference node
 - keep composition, sequencing, track mixing, compression, and any other capability-declared
@@ -727,7 +735,7 @@ duration/quality/aspect/audio/reference
 value outside the adapter-resolved Create contract returns `canvas_paid_target_contract_invalid` with
 field-level issues and repair fields where deterministic. It validates values already present in the
 graph and never invents Canvas fields or silently applies generic CLI defaults. `video_compose`
-preflight also verifies that every material source is present in `depends_on`. Apply a
+preflight reads material IDs from tracks and checks that each source exists in the project. Apply a
 guarded repair patch, sync, then run a fresh preflight. Preflight is read-only and must not silently
 repair the graph. Unknown generation modes are not guessed.
 
@@ -930,8 +938,10 @@ stop browser automation immediately; do not infer success from a failed screensh
 A system browser is permitted only when the user explicitly requests `"${PIXVERSE_RUNTIME}" canvas handoff
 --open-system`.
 
-The in-app Browser has a separate profile. If Canvas redirects to `/login`, ask the user to sign in in
-that same Codex Browser tab. Never transfer CLI credentials, tokens, or cookies into the page.
+The in-app Browser has a separate profile. If Canvas redirects to `/login`, report the cloud
+readback and unverified preview separately. Continue authorized CLI work. For requested private
+Web inspection, ask the user to sign in in that same Codex Browser tab. Never transfer CLI
+credentials, tokens, or cookies into the page.
 
 ## Reviewed Command Surface
 

@@ -1142,7 +1142,7 @@ def latest_local_asset(destination: Path, media_type: str = "") -> Path | None:
         (
             path
             for path in destination.rglob("*")
-            if not path.name.startswith(".")
+            if not any(part.startswith(".") for part in path.relative_to(destination).parts)
             and (not suffixes or path.suffix.lower() in suffixes)
             and _usable_local_file(path)
             and path.resolve().is_relative_to(destination)

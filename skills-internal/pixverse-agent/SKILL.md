@@ -111,6 +111,11 @@ When the user does not override the route:
 5. For feature-length work, decompose script -> act/reel -> scene -> shot -> production batch, reusing approved bibles and never building one monolithic queue.
 6. Keep user-provided subject/product/character/storyboard references in the chain. If reference mode fails, repair the reference chain before considering pure text-to-video.
 
+For a returning production, read `./references/project-media.md` when locating a take,
+changing one use of a clip, comparing performances, organizing a mixed Saved folder or
+recovering a missing preview. Keep a full inventory once and pass only changed rows
+to the next decision. Do not start a replacement for an interrupted delivery.
+
 ## Rigidity Budget
 
 | Rule | Examples | Behavior |

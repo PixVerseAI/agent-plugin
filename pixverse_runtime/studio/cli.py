@@ -18,11 +18,16 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote, urlsplit
 
-from ..core.account import VIDEO_GENERATION_KINDS, account_identity, video_credit_guidance
+from ..core.account import (
+    VIDEO_GENERATION_KINDS,
+    AccountIdentityUnavailable,
+    account_identity,
+    video_credit_guidance,
+)
 from ..core.billing import QuoteTimeout
 from ..core.pixverse import CREATE_KINDS, KLING_45, RETIRED_CREATE_KINDS, voice_quote_command
 from ..core.requests import confirm_voice_quote
-from . import __version__
+from . import __version__, production
 from .billing import billing_snapshot, insufficient_balance_blocker, quote_queue
 from .canvas_editor import EDITOR_CONTRACTS, paid_editor_path
 from .canvas_sync import (
@@ -43,6 +48,7 @@ from .canvas_sync import (
     changed_node_ids,
     diff_canvas_snapshots,
     load_canvas_sync_state,
+    only_upload_renditions_completed,
     parse_canvas_graph_output,
     render_canvas_sync_markdown,
     snapshot_canvas_graph,
@@ -487,6 +493,7 @@ def main(argv: list[str] | None = None) -> int:
 
     project = sub.add_parser("project", help="Project notebook helpers.")
     project_sub = project.add_subparsers(dest="project_command", required=True)
+    production.add_commands(project_sub)
     project_list = project_sub.add_parser("list", help="List local PixVerse project workspaces.")
     project_list.add_argument("--limit", type=int, default=50)
     project_portfolio_parser = project_sub.add_parser(
@@ -1271,6 +1278,13 @@ def _canvas(args: argparse.Namespace) -> int:
     payload = {
         "schema_version": CANVAS_BROWSER_HANDOFF_SCHEMA_VERSION,
         "project_id": project_id,
+        "diagnostics": _canvas_diagnostics(
+            project_id,
+            region,
+            load_canvas_sync_state(
+                path=canvas_sync_state_path(binding_path=binding_path), project_id=project_id
+            ),
+        ),
         "region": region,
         "editor_url": editor_url,
         "binding_path": str(binding_path),
@@ -1278,13 +1292,39 @@ def _canvas(args: argparse.Namespace) -> int:
             editor_url,
             refresh_after_mutation=True,
         ),
-        "authentication": _web_authentication_handoff(),
+        "authentication": {
+            **_web_authentication_handoff(),
+            "action_if_login_redirected": "Continue authorized CLI work. Sign in in this browser only for private Web preview.",
+        },
         "fallback": _web_direct_link_fallback(editor_url),
     }
     if args.open_system:
         payload["system_browser_opened"] = _open_web_url(editor_url, label="Canvas")
     print(json.dumps(payload, indent=2, ensure_ascii=False))
     return 0
+
+
+def _canvas_diagnostics(
+    project_id: str, region: str, snapshot: dict[str, Any] | None = None
+) -> dict[str, Any]:
+    """A saved checkpoint is evidence of a previous read, never a browser credential."""
+    snapshot = snapshot or {}
+    override = bool(os.environ.get("PIXVERSE_AGENT_PIXVERSE_EXECUTABLE", "").strip())
+    return {
+        "plugin_version": __version__,
+        "cli_channel": "override" if override else pixverse_cli_channel(),
+        "cli_version": None if override else pixverse_cli_installed_version() or None,
+        "project_id": project_id,
+        "region": region,
+        "workspace_id": snapshot.get("workspace_id"),
+        "last_read_edit_version": snapshot.get("edit_version"),
+        "last_read_node_count": len(snapshot["nodes"])
+        if isinstance(snapshot.get("nodes"), (list, dict))
+        else None,
+        "browser_session": "unknown",
+        "web_preview": "not_checked",
+        "browser_login_required_for_cli": False,
+    }
 
 
 def _codex_browser_handoff(
@@ -2168,7 +2208,9 @@ def _canvas_paid_reconcile(args: argparse.Namespace) -> int:
             status_state = "read_failed"
             break
         try:
-            status_details = _parse_canvas_graph_status_output(status_result.stdout)
+            status_details = _parse_canvas_graph_status_output(
+                status_result.stdout, context=context
+            )
         except (json.JSONDecodeError, ValueError) as exc:
             read_error = str(exc)
             status_state = "read_failed"
@@ -2491,6 +2533,21 @@ def _canvas_paid_reconcile(args: argparse.Namespace) -> int:
     )
     if failure_guidance:
         failure_guidance[0]["node_ids"] = membership_failed_nodes
+    if status_state not in {
+        "success",
+        "failed",
+        "partially_succeeded",
+        "not_started",
+        "submission_failed",
+        "blocked",
+    }:
+        recommended_action = "check_original_task"
+    elif download_status == "incomplete" and succeeded_node_ids:
+        recommended_action = "retry_download"
+    elif failed_node_ids or status_state in {"blocked", "submission_failed"}:
+        recommended_action = "review_existing_task"
+    else:
+        recommended_action = "none"
     payload = {
         "schema_version": CANVAS_PAID_RUN_SCHEMA_VERSION,
         "run_id": run_id,
@@ -2507,6 +2564,9 @@ def _canvas_paid_reconcile(args: argparse.Namespace) -> int:
         "editor_url": _canvas_project_url(project_id),
         "preview_surface": "canvas",
         "cloud_outputs": cloud_outputs,
+        "diagnostics": _canvas_diagnostics(project_id, region, post_snapshot),
+        "retry_generation_required": False,
+        "recommended_action": recommended_action,
         "download_status": download_status,
         "local_qa_status": "not_requested",
         "technical_qa_status": "not_checked",
@@ -2879,6 +2939,7 @@ def _canvas_paid_status_class(status: str) -> str:
         return "success"
     if normalized in {
         "7",
+        "17",
         "8",
         "failed",
         "invalid",
@@ -3137,6 +3198,7 @@ def _canvas_prepare(args: argparse.Namespace) -> int:
         "schema_queries_skipped": requested_node_types,
         "schema_query_required_for": [],
         "sync": sync_report,
+        "diagnostics": sync_report.get("diagnostics"),
         "timings": {
             "started_at": started_at,
             "finished_at": utc_now(),
@@ -3721,6 +3783,7 @@ def _canvas_sync_locked(
         state_path=state_path,
         accepted=True,
     )
+    report["diagnostics"] = _canvas_diagnostics(project_id, effective_pixverse_region([]), graph)
     sync_elapsed_seconds = round(time.monotonic() - sync_started, 3)
     report["timings"] = {
         "started_at": sync_started_at,
@@ -4183,14 +4246,36 @@ def _pixverse_passthrough(args: list[str]) -> int:
                         binding_path=binding_path,
                         state_path=state_path,
                     )
-                native, input_text = _canvas_editor_input(args)
-                if input_text is None:
+                layout_preview: list[dict[str, Any]] = []
+                if canvas_command_path(args) == "pixverse canvas patch dry-run":
+                    preview = _canvas_preview_patch_input(args, layout_preview=layout_preview)
+                    if isinstance(preview, int):
+                        return preview
+                    native, input_text = preview
+                else:
+                    native, input_text = _canvas_editor_input(args)
+                preview_json = bool(layout_preview) and _requests_json_output(args)
+                if input_text is None and not preview_json:
                     return run_passthrough(["pixverse", *native])
                 result = run_captured(
                     ["pixverse", *native],
                     input_text=input_text,
                     timeout=CANVAS_READ_TIMEOUT_SECONDS,
                 )
+                if preview_json and result.ok:
+                    # Preserve the server's measured preview verbatim. Older
+                    # servers can only provide the wrapper's local estimates.
+                    try:
+                        response = json.loads(result.stdout)
+                    except json.JSONDecodeError:
+                        response = None
+                    if (
+                        isinstance(response, dict)
+                        and response.get("valid") is True
+                        and "layout_preview" not in response
+                    ):
+                        response["layout_preview"] = layout_preview
+                        result.stdout = json.dumps(response, ensure_ascii=False) + "\n"
                 _relay_command_result(result)
                 return result.returncode
         except CanvasSyncLockError as exc:
@@ -4869,6 +4954,7 @@ def _canvas_editor_targets(
         operation_class = "media_generation"
         if operation in {"video.compose", "video.compose-to-node"}:
             operation_class = "native_compose"
+            node = _canvas_result_node(node, compose=True)
         if (family == "media" and name in {"video.crop", "video.cut"}) or (
             family == "tool" and operation == "video_extract_frame" and not model
         ):
@@ -4911,6 +4997,8 @@ def _normalize_canvas_project_argument(args: list[str]) -> list[str]:
     if "--project-id <id>" not in options:
         return args
     value_flags = {option.split()[0] for option in options if " <" in option}
+    if path == "pixverse canvas graph get":
+        value_flags.update({"--view", "--if-revision"})
     value_flags.update(
         {CANVAS_PAID_CONFIRMATION_PLAN_FLAG, "--workspace-id", "--region", "--trace-id"}
     )
@@ -5108,6 +5196,7 @@ def _canvas_guarded_pre_snapshot(
     state_path: Path,
     json_output: bool,
     confirmation_plan_id: str = "",
+    unpaid_graph_patch: bool = False,
 ) -> tuple[int | None, CommandResult | None, dict[str, Any] | None]:
     """Read one graph and enforce the accepted Canvas checkpoint contract."""
 
@@ -5213,6 +5302,17 @@ def _canvas_guarded_pre_snapshot(
         and _canvas_approval_content_valid(previous.get("approval_content"))
         and previous.get("approval_content") == pre_snapshot.get("approval_content")
     )
+    if (
+        unpaid_graph_patch
+        and not confirmation_plan_id
+        and external_changes["semantic_changes_detected"]
+        and only_upload_renditions_completed(previous, pre_snapshot)
+    ):
+        print(
+            "[pixverse-agent canvas-sync] Upload previews completed. Source media and edit version are unchanged.",
+            file=sys.stderr,
+        )
+        return None, pre_result, pre_snapshot
     if external_changes["semantic_changes_detected"] and not approval_content_unchanged:
         external_node_ids = sorted(changed_node_ids(external_changes))
         if confirmation_plan_id:
@@ -5411,6 +5511,7 @@ def _run_canvas_mutation_with_sync_locked(
         state_path=state_path,
         json_output=json_output,
         confirmation_plan_id=confirmation_plan_id,
+        unpaid_graph_patch=kind == "patch" and not paid_execution_requested,
     )
     mutation_timings["graph_pre_read_seconds"] = round(
         time.monotonic() - pre_read_started,
@@ -5476,6 +5577,7 @@ def _run_canvas_mutation_with_sync_locked(
                 )
             compose_changes, compose_issues = _canvas_normalize_compose_patch_nodes(
                 patch_payload,
+                graph=pre_graph,
             )
             if compose_issues:
                 return _emit_canvas_guard_error(
@@ -5521,15 +5623,8 @@ def _run_canvas_mutation_with_sync_locked(
                 flush=True,
             )
         if compose_changes:
-            rendered = "; ".join(
-                f"{item['node_id']}: {', '.join(item['changes'])}" for item in compose_changes
-            )
-            print(
-                "[pixverse-agent canvas-compose] Normalized capability-declared source dependencies "
-                "for submission only: " + rendered,
-                file=sys.stderr,
-                flush=True,
-            )
+            _canvas_report_compose_changes(compose_changes)
+        _canvas_warn_layout_conflicts(patch_payload, pre_graph)
         if placements:
             rendered = "; ".join(
                 f"{item['node_id']} at ({item['position']['x']}, {item['position']['y']}) "
@@ -5897,8 +5992,11 @@ def _read_canvas_graph_status(
     return run_captured(args, timeout=timeout)
 
 
-def _parse_canvas_graph_status_output(output: str) -> dict[str, dict[str, Any]]:
+def _parse_canvas_graph_status_output(
+    output: str, *, context: dict[str, Any] | None = None
+) -> dict[str, dict[str, Any]]:
     payload = json.loads(output)
+    compose_ids = _canvas_compose_target_ids(context or {})
 
     def find(value: Any) -> dict[str, Any] | None:
         if not isinstance(value, dict):
@@ -5921,6 +6019,7 @@ def _parse_canvas_graph_status_output(output: str) -> dict[str, dict[str, Any]]:
         node_id = str(node.get("node_id") or "").strip()
         if not node_id:
             continue
+        node = _canvas_result_node(node, compose=node_id in compose_ids)
         derived_state = str(node.get("derived_state") or _canvas_node_status(node)).strip()
         result[node_id] = {
             "node_id": node_id,
@@ -5942,7 +6041,9 @@ def _parse_canvas_graph_status_output(output: str) -> dict[str, dict[str, Any]]:
     return result
 
 
-def _canvas_patch_payload(args: list[str]) -> tuple[dict[str, Any], str | None]:
+def _canvas_patch_payload(
+    args: list[str], *, freeze_file: bool = False
+) -> tuple[dict[str, Any], str | None]:
     patch_input = _option_value(args, "--patch")
     if not patch_input:
         raise ValueError("Canvas patch apply requires --patch with graph_patch.base_edit_version")
@@ -5958,6 +6059,8 @@ def _canvas_patch_payload(args: list[str]) -> tuple[dict[str, Any], str | None]:
             is_file = False
         if is_file:
             rendered = candidate.read_text(encoding="utf-8")
+            if freeze_file:
+                input_text = rendered
         else:
             rendered = patch_input
     payload = json.loads(rendered)
@@ -5978,6 +6081,8 @@ def _canvas_patch_submission_input(
     rendered = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
     if _option_value(args, "--patch") == "-":
         return args, rendered
+    if len(rendered.encode("utf-8")) > 64 * 1024:
+        return _replace_option_value(args, "--patch", "-"), rendered
     return _replace_option_value(args, "--patch", rendered), None
 
 
@@ -6560,66 +6665,133 @@ def _canvas_compose_material_node_ids(node: dict[str, Any]) -> list[str]:
 
 def _canvas_normalize_compose_patch_nodes(
     patch: dict[str, Any],
+    *,
+    graph: dict[str, Any] | None = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    """Materialize adapter-v2 composition sources in top-level depends_on."""
+    """Only discard a legacy edge list when every ID has a matching segment."""
 
-    raw_nodes = patch.get("nodes")
-    if not isinstance(raw_nodes, list):
-        return [], []
     changes: list[dict[str, Any]] = []
     issues: list[dict[str, Any]] = []
-    for node in raw_nodes:
-        if not isinstance(node, dict) or _canvas_node_type_name(node) != "video_compose":
+    existing = _canvas_nodes_by_id(graph or {})
+    nodes = patch.get("nodes")
+    for node in nodes if isinstance(nodes, list) else ():
+        if not isinstance(node, dict):
             continue
         node_id = str(node.get("node_id") or "").strip()
-        material_node_ids = _canvas_compose_material_node_ids(node)
-        depends_on = node.get("depends_on")
-        if depends_on is None:
-            declared: list[str] = []
-        elif isinstance(depends_on, list):
-            declared = []
-            for dependency in depends_on:
-                if (
-                    not isinstance(dependency, (str, int))
-                    or isinstance(dependency, bool)
-                    or not str(dependency).strip()
-                ):
-                    issues.append(
-                        {
-                            "node_id": node_id,
-                            "field": "depends_on",
-                            "code": "canvas_compose_depends_on_invalid",
-                            "message": "video_compose depends_on must contain non-empty Canvas node IDs.",
-                        }
-                    )
-                    declared = []
-                    break
-                rendered = str(dependency).strip()
-                if rendered not in declared:
-                    declared.append(rendered)
-        else:
+        previous = existing.get(node_id, {})
+        explicit = _canvas_node_type_name(node)
+        node_type = explicit or _canvas_node_type_name(previous)
+        if node_type:
+            if node_type not in {"video_compose", "compose"}:
+                continue
+        elif not (_canvas_is_compose(node) or _canvas_is_compose(previous)):
+            continue
+        # A supplied track list replaces the old list, even if empty or invalid.
+        # Never submit the previous graph's resolved media as authored input.
+        has_tracks = "tracks" in _canvas_node_params(node)
+        infer_type = bool(previous) and not explicit and has_tracks
+        if "depends_on" not in node and not infer_type:
+            continue
+        material_ids = _canvas_compose_material_node_ids(node if has_tracks else previous)
+        declared = node.get("depends_on", [])
+        if not isinstance(declared, list) or any(
+            not isinstance(value, (str, int))
+            or isinstance(value, bool)
+            or str(value).strip() not in material_ids
+            for value in declared
+        ):
             issues.append(
                 {
                     "node_id": node_id,
                     "field": "depends_on",
                     "code": "canvas_compose_depends_on_invalid",
-                    "message": "video_compose depends_on must be an array of Canvas node IDs.",
+                    "message": "Reference sources only in payload.tracks[].segments[].material.node_id. "
+                    "Remove unrelated edges explicitly or supply the intended segments.",
+                    "material_node_ids": material_ids,
                 }
             )
             continue
-        if any(issue.get("node_id") == node_id for issue in issues):
-            continue
-        normalized = _canvas_merge_unique_strings(declared, material_node_ids)
-        if normalized != declared or depends_on is None:
-            node["depends_on"] = normalized
-            changes.append(
-                {
-                    "node_id": node_id,
-                    "changes": ["materialized composition dependencies"],
-                    "material_node_ids": material_node_ids,
-                }
-            )
+        normalized = []
+        if infer_type:
+            node["node_type"] = "video_compose"
+            normalized.append("restored video_compose type from the current graph")
+        if "depends_on" in node:
+            del node["depends_on"]
+            normalized.append("removed redundant depends_on (sources are in payload.tracks)")
+        changes.append(
+            {
+                "node_id": node_id,
+                "changes": normalized,
+                "material_node_ids": material_ids,
+            }
+        )
     return changes, issues
+
+
+def _canvas_preview_patch_input(
+    args: list[str], *, layout_preview: list[dict[str, Any]] | None = None
+) -> tuple[list[str], str | None] | int:
+    # Freeze file and stdin inputs before validation. Never reopen the patch for preview.
+    try:
+        patch, captured = _canvas_patch_payload(args, freeze_file=True)
+    except (OSError, ValueError) as exc:
+        return _emit_canvas_guard_error(
+            {"error": "canvas_patch_unreadable", "message": str(exc), "mutation_executed": False},
+            json_output=_requests_json_output(args),
+        )
+    graph = {}
+    project_id = _canvas_project_id_from_args(args)
+    if project_id and _canvas_nodes_by_id(patch):
+        # Mirror the apply-time layout, including moves of existing anchors. No checkpoint
+        # is accepted and no write is authorized by this read.
+        result = _read_canvas_graph(project_id)
+        if not result.ok:
+            _relay_command_result(result)
+            return result.returncode
+        try:
+            graph = parse_canvas_graph_output(result.stdout)
+            if str(graph.get("project_id")) != project_id:
+                raise CanvasGraphError("Canvas preview returned a different project.")
+        except CanvasGraphError as exc:
+            return _emit_canvas_guard_error(
+                {
+                    "error": "canvas_graph_unreadable",
+                    "message": str(exc),
+                    "mutation_executed": False,
+                },
+                json_output=_requests_json_output(args),
+            )
+    changes, issues = _canvas_normalize_compose_patch_nodes(patch, graph=graph)
+    if issues:
+        return _emit_canvas_guard_error(
+            {
+                "error": "canvas_compose_contract_invalid",
+                "message": issues[0]["message"],
+                "target_issues": issues,
+                "mutation_executed": False,
+                "generation_started": False,
+            },
+            json_output=_requests_json_output(args),
+        )
+    if changes:
+        _canvas_report_compose_changes(changes)
+    if graph:
+        _canvas_autoposition_patch_nodes(patch, graph=graph)
+        diagnostics = _canvas_warn_layout_conflicts(patch, graph)
+        if layout_preview is not None:
+            layout_preview.extend(diagnostics)
+    if captured is not None:
+        args = _replace_option_value(args, "--patch", "-")
+    return _canvas_patch_submission_input(args, patch)
+
+
+def _canvas_report_compose_changes(changes: list[dict[str, Any]]) -> None:
+    for change in changes:
+        print(
+            f"[pixverse-agent canvas-compose] {change['node_id']}: " + ", ".join(change["changes"]),
+            file=sys.stderr,
+            flush=True,
+        )
 
 
 def _canvas_autoposition_patch_nodes(
@@ -6647,11 +6819,13 @@ def _canvas_autoposition_patch_nodes(
     existing: dict[str, dict[str, Any]] = {}
     all_nodes: dict[str, dict[str, Any]] = {}
     occupied: list[tuple[float, float, float, float]] = []
+    updates = _canvas_nodes_by_id(patch)
     for item in graph_nodes:
         if not isinstance(item, dict):
             continue
         node_id = str(item.get("node_id") or item.get("id") or "").strip()
         if node_id:
+            item = {**item, **updates.get(node_id, {})}
             existing[node_id] = item
             all_nodes[node_id] = item
         rect = _canvas_node_rect(item)
@@ -7020,16 +7194,78 @@ def _canvas_node_size(node: dict[str, Any]) -> tuple[float, float]:
     height = _canvas_positive_number(style.get("height")) or _canvas_positive_number(
         node.get("height")
     )
-    info = node.get("info") if isinstance(node.get("info"), dict) else {}
-    extra = node.get("extra") if isinstance(node.get("extra"), dict) else {}
-    node_type = str(
-        node.get("node_type") or info.get("node_type") or extra.get("node_type") or ""
-    ).lower()
+    node_type = _canvas_node_type_name(node) or _canvas_node_media_type(node)
     if "compose" in node_type:
-        return width or 360.0, height or 240.0
-    if "video" in node_type or "image" in node_type:
-        return width or 360.0, height or 240.0
-    return width or 320.0, height or 180.0
+        default = (1120, 126)
+    elif "text" in node_type or "storyboard" in node_type:
+        default = (640, 360)
+    elif "audio" in node_type or node_type in {"video_editor", "3d", "3d_desk"}:
+        default = (360, 360)
+    elif "video" in node_type or "image" in node_type or node_type == "segment_reshoot":
+        default = (360, 196)
+        left, _, right = str(_canvas_node_params(node).get("aspect_ratio", "")).partition(":")
+        w, h = _canvas_positive_number(left), _canvas_positive_number(right)
+        if w and h:
+            side = 360 * (max(w, h) / min(w, h))
+            if side < 2**31 - 0.5:
+                default = (int(side + 0.5), 360) if w >= h else (360, int(side + 0.5))
+    else:
+        default = {"analyze": (1120, 460), "group": (360, 196), "table": (288, 220)}.get(
+            node_type, (320, 180)
+        )
+    return width or default[0], height or default[1]
+
+
+def _canvas_warn_layout_conflicts(
+    patch: dict[str, Any], graph: dict[str, Any]
+) -> list[dict[str, Any]]:
+    nodes = _canvas_nodes_by_id(graph)
+    deleted = patch.get("deleted_node_ids")
+    if isinstance(deleted, list):
+        for removed in deleted:
+            nodes.pop(str(removed), None)
+    preview = []
+    changed = set()
+    updates = _canvas_nodes_by_id(patch)
+    for key, update in updates.items():
+        if "position" in update or "style" in update:
+            changed.add(key)
+        nodes[key] = {**nodes.get(key, {}), **update}
+    boxes = {key: _canvas_node_rect(node) for key, node in nodes.items()}
+    for key in sorted(changed):
+        box = boxes[key]
+        if box is None:
+            continue
+        conflicts = sorted(
+            other
+            for other, rect in boxes.items()
+            if other != key and rect and _canvas_rects_too_close(box, rect, minimum_gap=40)
+        )
+        preview.append(
+            {
+                "node_id": key,
+                "position": nodes[key]["position"],
+                "requested_style": updates[key].get("style"),
+                "effective_style": {"width": box[2], "height": box[3]},
+                "basis": "local_estimate",
+                "measurement_pending": not bool(nodes[key].get("style")),
+                "conflicts": conflicts,
+            }
+        )
+        if conflicts:
+            relation = (
+                "overlaps"
+                if all(
+                    _canvas_rects_too_close(box, boxes[other], minimum_gap=0) for other in conflicts
+                )
+                else "overlaps or is within 40 px of"
+            )
+            print(
+                f"[pixverse-agent canvas-layout] {key} estimated {box[2]:g}x{box[3]:g} "
+                f"{relation} {', '.join(conflicts)}. Explicit positions preserved.",
+                file=sys.stderr,
+            )
+    return preview
 
 
 def _canvas_finite_number(value: Any) -> float | None:
@@ -9504,7 +9740,7 @@ def _canvas_compose_generation_contract(
     node_id: str,
     node: dict[str, Any],
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-    """Validate the capability-declared composition dependency invariant."""
+    """Read composition references from the ordered track recipe."""
 
     params = _canvas_node_params(node)
     tracks = params.get("tracks") if isinstance(params, dict) else None
@@ -9521,36 +9757,13 @@ def _canvas_compose_generation_contract(
 
     material_sources = _canvas_compose_material_sources(node)
     material_node_ids = _canvas_compose_material_node_ids(node)
-    declared: list[str] = []
-    top_level = node.get("depends_on")
-    data = node.get("data") if isinstance(node.get("data"), dict) else {}
-    extra = data.get("extra") if isinstance(data.get("extra"), dict) else {}
-    nested = extra.get("depends_on")
-    for value in (top_level, nested):
-        if not isinstance(value, (list, tuple)):
-            continue
-        for item in value:
-            if isinstance(item, (str, int)) and not isinstance(item, bool):
-                rendered = str(item).strip()
-                if rendered and rendered not in declared:
-                    declared.append(rendered)
-    missing = [source_id for source_id in material_node_ids if source_id not in declared]
-    if missing:
+    if not material_node_ids:
         issues.append(
             {
                 "node_id": node_id,
-                "field": "depends_on",
-                "code": "canvas_compose_dependencies_not_materialized",
-                "message": (
-                    "Every video_compose material.node_id must also be declared in the enclosing "
-                    "Canvas node's depends_on array."
-                ),
-                "missing_node_ids": missing,
-                "repair": {
-                    "set_node_fields": {
-                        "depends_on": _canvas_merge_unique_strings(declared, material_node_ids),
-                    }
-                },
+                "field": "data.params.tracks",
+                "code": "canvas_compose_material_required",
+                "message": "A composition requires a source node in its segments.",
             }
         )
     return (
@@ -9562,7 +9775,7 @@ def _canvas_compose_generation_contract(
             "aspect_ratio": "derived",
             "audio": "track_defined",
             "create_count": 1,
-            "dependency_node_ids": declared,
+            "dependency_node_ids": material_node_ids,
             "resolved_image_source_node_ids": material_sources["image"],
             "resolved_video_source_node_ids": material_sources["video"],
             "resolved_audio_source_node_ids": material_sources["audio"],
@@ -9626,8 +9839,11 @@ def _canvas_generation_targets(
             or ""
         ).strip()
         kind = _canvas_media_kind(content_type, node_type)
+        if not node_type and content_type == "video_compose":
+            node_type = content_type
         operation_class = "native_compose" if node_type == "video_compose" else "media_generation"
         status = _canvas_node_status(node)
+        result_node = _canvas_result_node(node)
         render_intent = _canvas_render_intent(node, status=status)
         generation_contract: dict[str, Any] = {}
         runtime_contract = (
@@ -9753,6 +9969,17 @@ def _canvas_generation_targets(
                 node_id,
                 node,
             )
+            for source in generation_contract["material_node_ids"]:
+                if source == node_id or not isinstance(nodes.get(source), dict):
+                    issues.append(
+                        {
+                            "node_id": node_id,
+                            "field": "data.params.tracks",
+                            "code": "canvas_compose_source_missing",
+                            "source_node_id": source,
+                            "message": "A material must reference a different node in the accepted graph.",
+                        }
+                    )
             issues.extend(contract_issues)
         targets.append(
             {
@@ -9771,18 +9998,76 @@ def _canvas_generation_targets(
                 "render_intent": render_intent,
                 "status": status,
                 "status_class": _canvas_paid_status_class(status),
-                "task_ids": sorted(_canvas_task_ids(node)),
-                "history_ids": sorted(_canvas_history_ids(node)),
+                "task_ids": sorted(_canvas_task_ids(result_node)),
+                "history_ids": sorted(_canvas_history_ids(result_node)),
                 "generation_contract": generation_contract,
             }
         )
     return targets, issues
 
 
+def _canvas_is_compose(node: dict[str, Any]) -> bool:
+    data = node.get("data") if isinstance(node.get("data"), dict) else {}
+    return (
+        _canvas_node_type_name(node) == "video_compose"
+        or node.get("content_type") == "video_compose"
+        or data.get("content_type") == "video_compose"
+        or node.get("operation_class") == "native_compose"
+    )
+
+
+def _canvas_compose_target_ids(context: dict[str, Any]) -> set[str]:
+    return {
+        str(target["node_id"])
+        for target in context.get("targets", [])
+        if isinstance(target, dict) and target.get("node_id") and _canvas_is_compose(target)
+    }
+
+
+def _canvas_result_node(node: dict[str, Any], *, compose: bool = False) -> dict[str, Any]:
+    """Exclude authored input metadata before flattening render evidence."""
+    if not compose and not _canvas_is_compose(node):
+        return node
+    inputs = {"tracks", "params", "inputVideos", "input_videos", "videoComposition"}
+    result = {k: v for k, v in node.items() if k not in inputs}
+    for key in ("data", "payload", "extra", "result"):
+        if isinstance(node.get(key), dict):
+            result[key] = _canvas_result_node(node[key], compose=True)
+    return result
+
+
+def _canvas_result_receipt(context: dict[str, Any], receipt: dict[str, Any]) -> dict[str, Any]:
+    """Some replies omit the type and place nodes inside data/result envelopes."""
+    compose_ids = _canvas_compose_target_ids(context)
+    only_compose = bool(compose_ids) and len(compose_ids) == len(context.get("targets", []))
+
+    def visit(value: Any, *, keyed_id: str = "") -> Any:
+        if isinstance(value, list):
+            return [visit(child) for child in value]
+        if not isinstance(value, dict):
+            return value
+        node_id = str(value.get("node_id") or keyed_id).strip()
+        result = _canvas_result_node(
+            value, compose=node_id in compose_ids if node_id else only_compose
+        )
+        cleaned = {}
+        for key, child in result.items():
+            if key == "nodes" and isinstance(child, dict):
+                cleaned[key] = {
+                    node_id: visit(row, keyed_id=node_id) for node_id, row in child.items()
+                }
+            else:
+                cleaned[key] = visit(child)
+        return cleaned
+
+    return visit(receipt)
+
+
 def _canvas_render_intent(node: dict[str, Any], *, status: str) -> str:
     status_class = _canvas_paid_status_class(status)
     if status_class in {"running", "blocked"}:
         return "resume_existing"
+    node = _canvas_result_node(node)
     task_ids = _canvas_task_ids(node)
     history_ids = _canvas_history_ids(node)
     assets = _canvas_asset_references(node)
@@ -9873,10 +10158,17 @@ def _canvas_node_status(node: Any) -> str:
     return "unknown"
 
 
+def _canvas_result_fields(value: dict[str, Any]):
+    # Walk nested receipts as well as raw status nodes before IDs are flattened.
+    for key, item in _canvas_result_node(value).items():
+        if key not in {"tracks", "inputVideos", "input_videos"}:
+            yield key, item
+
+
 def _canvas_task_ids(value: Any) -> set[str]:
     task_ids: set[str] = set()
     if isinstance(value, dict):
-        for key, item in value.items():
+        for key, item in _canvas_result_fields(value):
             if key in {"task_id", "asset_id", "video_id", "image_id", "audio_id"}:
                 if (
                     isinstance(item, (str, int))
@@ -9904,7 +10196,7 @@ def _canvas_task_ids(value: Any) -> set[str]:
 def _canvas_history_ids(value: Any) -> set[str]:
     history_ids: set[str] = set()
     if isinstance(value, dict):
-        for key, item in value.items():
+        for key, item in _canvas_result_fields(value):
             if key == "history_id":
                 if (
                     isinstance(item, (str, int))
@@ -10086,6 +10378,7 @@ def _canvas_paid_submission_evidence(
     mutation_result: CommandResult,
 ) -> dict[str, Any]:
     receipt, receipt_source = _canvas_command_receipt(mutation_result)
+    receipt = _canvas_result_receipt(context, receipt)
     dispatched_node_ids, dispatched_field_present = _canvas_receipt_values(
         receipt, {"dispatched_node_ids"}
     )
@@ -10205,6 +10498,7 @@ def _canvas_paid_status_attribution(
         history_baseline_complete = "history_ids" in baseline
         baseline_task_ids = {str(item) for item in baseline.get("task_ids", []) if str(item)}
         baseline_history_ids = {str(item) for item in baseline.get("history_ids", []) if str(item)}
+        detail = _canvas_result_node(detail, compose=_canvas_is_compose(baseline))
         current_task_ids = _canvas_task_ids(detail)
         current_history_ids = _canvas_history_ids(detail)
         identifiers_returned = bool(current_task_ids or current_history_ids)
@@ -10431,7 +10725,8 @@ def _finalize_canvas_paid_run(
         for task_id in target.get("task_ids", [])
     }
     task_ids = set(str(item) for item in submission.get("new_task_ids", []) if str(item))
-    task_ids.update(_canvas_task_ids(receipt) - baseline_task_ids)
+    task_ids.update(_canvas_task_ids(_canvas_result_receipt(context, receipt)) - baseline_task_ids)
+    compose_ids = _canvas_compose_target_ids(context)
     nodes = (
         post_snapshot.get("nodes")
         if post_snapshot is not None and isinstance(post_snapshot.get("nodes"), dict)
@@ -10459,6 +10754,7 @@ def _finalize_canvas_paid_run(
                     {"node_id": node_id, "status": "missing", "task_ids": [], "assets": {}}
                 )
                 continue
+            node = _canvas_result_node(node, compose=node_id in compose_ids)
             node_task_ids = _canvas_task_ids(node)
             candidate_node_task_ids = node_task_ids - baseline_task_ids
             new_node_task_ids = candidate_node_task_ids & attributed_task_ids
@@ -12298,6 +12594,17 @@ def _print_story_error(error: str, message: str, **details: object) -> int:
     return 2
 
 
+def _live_media_account() -> str:
+    """Match the account fingerprint used in queue receipts without a paid preflight."""
+    try:
+        snapshot = billing_snapshot(
+            usage_limit=0, include_slots=False, include_model_catalogs=False
+        )
+        return account_identity(snapshot)["account"]
+    except (AccountIdentityUnavailable, OSError, subprocess.TimeoutExpired):
+        return ""
+
+
 def _project(args: argparse.Namespace) -> int:
     if args.project_command == "list":
         print(
@@ -12328,6 +12635,114 @@ def _project(args: argparse.Namespace) -> int:
         print(str(path))
         return 0
     path = project_dir(args.slug)
+    if args.project_command in {"media", "compare", "cut"}:
+        try:
+            if args.project_command == "media" and args.project_id and not args.graph:
+                if not path.is_dir():
+                    raise ValueError("Select an existing local project.")
+                error = _canvas_wrapper_contract_guard(
+                    schema_version=CANVAS_SYNC_REPORT_SCHEMA_VERSION, json_output=True
+                )
+                if error is not None:
+                    return error
+                if not args.project_id.strip() or args.project_id.startswith("-"):
+                    raise ValueError("Invalid project ID.")
+                region_error, region = _canvas_region_guard(
+                    binding_path=canvas_project_binding_path(),
+                    project_id=args.project_id,
+                    explicit_project_id=True,
+                    json_output=True,
+                )
+                if region_error is not None:
+                    return region_error
+                options = next(
+                    (
+                        cmd.get("options", {})
+                        for cmd in load_cli_capabilities().get("commands", [])
+                        if isinstance(cmd, dict)
+                        and cmd.get("cmd") == "pixverse canvas graph get"
+                        and cmd.get("run") is True
+                    ),
+                    {},
+                )
+                if "--view <view>" not in options:
+                    raise ValueError(
+                        "This CLI needs a full graph export. Supply --graph with graph get JSON."
+                    )
+                command = [
+                    "pixverse",
+                    "canvas",
+                    "graph",
+                    "get",
+                    "--project-id",
+                    args.project_id,
+                    "--view",
+                    "usage",
+                    "--json",
+                ]
+                # A manifest can contribute a local file or prompt even when no
+                # Saved export was supplied. Never infer the caller from those rows.
+                args.local_inventory = production.local_inventory(path)
+                revision_at_read, local_items = args.local_inventory
+                joining = bool(args.assets or local_items)
+                args.live_account = _live_media_account() if joining else ""
+                if args.since and not args.assets and "--if-revision <revision>" in options:
+                    baseline = json.loads(args.since.read_text(encoding="utf-8"))
+                    revision = baseline.get("revision") if isinstance(baseline, dict) else None
+                    if (
+                        isinstance(revision, str)
+                        and re.fullmatch("[0-9a-f]{64}", revision)
+                        and baseline.get("project_id") == args.project_id
+                        and baseline.get("project") == path.name
+                        and baseline.get("manifest_revision") == revision_at_read
+                        and baseline.get("coverage") == {"canvas": True, "folders": []}
+                        and (
+                            not joining
+                            or (
+                                args.live_account
+                                and baseline.get("account_id") == args.live_account
+                            )
+                        )
+                    ):
+                        command.extend(["--if-revision", revision])
+                read = run_captured(command, timeout=CANVAS_READ_TIMEOUT_SECONDS)
+                if not read.ok:
+                    _relay_command_result(read)
+                    return read.returncode
+                usage = json.loads(read.stdout)
+                if (
+                    not isinstance(usage, dict)
+                    or usage.get("schema_version") != "canvas_graph_usage.v1"
+                ):
+                    raise ValueError(
+                        "No usage view was returned. Supply --graph with graph get JSON."
+                    )
+                production.validate_region(region, usage)
+                if args.assets and args.live_account and production.needs_upload_lookup(usage):
+                    full = _read_canvas_graph(args.project_id)
+                    if not full.ok:
+                        _relay_command_result(full)
+                        return full.returncode
+                    production.attach_upload_paths(
+                        usage, parse_canvas_graph_output(full.stdout), region=region
+                    )
+                if joining:
+                    after = _live_media_account()
+                    if args.live_account and after and after != args.live_account:
+                        raise ValueError("The active account changed during project lookup.")
+                    if not after:
+                        args.live_account = ""
+                args.usage = {**usage, "region": region}
+            result = production.run(path, args)
+        except (OSError, ValueError, TypeError, KeyError) as exc:
+            print(
+                json.dumps(
+                    {"error": "invalid_project_media", "message": str(exc)}, ensure_ascii=False
+                )
+            )
+            return 2
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 0
     if args.project_command == "summary":
         exists = path.exists()
         payload = {
@@ -13096,6 +13511,18 @@ def _queue(args: argparse.Namespace, *, prepared_quote: dict[str, object] | None
             },
         )
         payload["results"] = results
+        payload["delivery_summary"] = {
+            "generated": sum(item.get("status") == "success" for item in results),
+            "missing_asset_paths": sum(
+                item.get("asset_status") == "path_missing" for item in results
+            ),
+            "interrupted_downloads": sum(
+                item.get("download_status") == "failed" for item in results
+            ),
+            "blocked_before_submission": sum(
+                item.get("generation_status") == "not_submitted" for item in results
+            ),
+        }
         payload["quote"] = quote
         payload["billing"] = billing
         payload["asset_ledger"] = asset_ledger
@@ -13358,6 +13785,7 @@ def _queue_append(args: argparse.Namespace) -> int:
                 "cover_url",
                 "audio_preview_url",
                 "local_path",
+                "file_size_bytes",
                 "identity",
                 "completed_at",
             )
@@ -13920,6 +14348,11 @@ def _queue_asset_ledger(
             {
                 "id": task_id,
                 "role": item.get("label") or quote_line.get("label") or task_id,
+                **(
+                    {"file_size_bytes": item["file_size_bytes"]}
+                    if item.get("file_size_bytes")
+                    else {}
+                ),
                 **({"identity": item["identity"]} if item.get("identity") is not None else {}),
                 "kind": item.get("kind") or quote_line.get("kind") or "",
                 "media_type": item.get("media_type") or quote_line.get("media_type") or "",
@@ -14152,6 +14585,36 @@ def _queue_failure_guidance(
         if isinstance(item, dict) and item.get("status") == "failed"
     }
     guidance: list[dict[str, object]] = []
+    for item in results:
+        reason = item.get("error_class")
+        if reason in {
+            "revise_description",
+            "replace_image",
+            "replace_video",
+            "replace_audio",
+            "reference_rejected",
+            "audit_reject",
+            "submission_unknown",
+            "upstream_asset_unavailable",
+        } or (
+            item.get("status") == "success"
+            and item.get("recommended_action") in {"refresh_asset_info", "retry_download"}
+        ):
+            guidance.append(
+                {
+                    key: item.get(key)
+                    for key in (
+                        "id",
+                        "task_id",
+                        "request_id",
+                        "error_class",
+                        "recommended_action",
+                        "task_created",
+                        "credit_status",
+                        "retry_generation_required",
+                    )
+                }
+            )
     if "membership_required" in error_classes:
         guidance.append(
             {

@@ -5,6 +5,7 @@ import re
 import shlex
 import subprocess
 import sys
+import tempfile
 import time
 from collections.abc import Iterator
 from concurrent.futures import Future, ThreadPoolExecutor
@@ -22,6 +23,7 @@ from ..core.generation_contract import (
     PUBLIC_FAILURE_MESSAGES,
     failure_receipt,
     review_failure,
+    review_recovery,
     valid_media_id,
 )
 from ..core.generation_contract import (
@@ -96,6 +98,7 @@ from ..core.pixverse import (
 from ..core.region import effective_pixverse_region
 from ..core.template import canvas_receipt_media
 from . import shell
+from .canvas_sync import CanvasSyncLockError, canvas_sync_lock
 from .capabilities import load_create_capabilities
 from .shell import CommandResult, run_json, which
 from .state import append_jsonl, project_dir, read_jsonl, utc_now
@@ -136,16 +139,24 @@ def reuse_record_from_manifest(manifest: Path, task_id: str) -> dict[str, Any] |
     """Find the latest successful manifest row for a queue task id (free, read-only)."""
     latest: dict[str, Any] | None = None
     for row in read_jsonl(manifest):
-        if str(row.get("event") or "") != "task.success" or str(row.get("id") or "") != task_id:
+        if str(row.get("id") or "") != task_id:
             continue
-        if not (row.get("path") or row.get("local_path") or row.get("url")):
-            continue
-        latest = row
-    if latest is None:
+        if row.get("event") == "task.success":
+            latest = row
+        elif (
+            row.get("event") == "task.localized"
+            and latest
+            and row.get("task_id") == latest.get("task_id")
+            and row.get("identity") == latest.get("identity")
+        ):
+            latest = {**latest, **_localized_fields(row)}
+    if not latest or not (latest.get("path") or latest.get("local_path") or latest.get("url")):
         return None
     record: dict[str, Any] = {
         field_name: str(latest.get(field_name) or "") for field_name in REUSE_FIELDS
     }
+    if size := _receipt_size(latest):
+        record["file_size_bytes"] = size
     if latest.get("identity") is not None:
         record["identity"] = latest["identity"]
     record["command"] = str(latest.get("command") or "")
@@ -183,6 +194,7 @@ class TaskState:
     template: dict[str, Any] = field(default_factory=dict)
     outputs: list[dict[str, Any]] = field(default_factory=list)
     incomplete_receipt: bool = False
+    file_size_bytes: int | None = None
     identity: dict[str, Any] | None = None
 
     def record(self) -> dict[str, Any]:
@@ -209,6 +221,12 @@ class TaskState:
         if self.identity is not None:
             record["identity"] = self.identity
         record.update(_correlation_ids(self.provider_info))
+        info = self.provider_info.get("asset_info")
+        size = (
+            asset_size_from_info(info) if isinstance(info, dict) else None
+        ) or self.file_size_bytes
+        if size:
+            record["file_size_bytes"] = size
         if self.template:
             record["template"] = self.template
         if self.outputs:
@@ -220,7 +238,46 @@ class TaskState:
             record["cost_source"] = self.cost_source
         if self.status_code is not None:
             record["status_code"] = self.status_code
+        record.update(_delivery_state(self))
         return record
+
+
+def _delivery_state(state: TaskState) -> dict[str, Any]:
+    """Report only observed stages. Neither a task ID nor its cost confirms settlement."""
+    reason = state.error_class
+    blocked = reason.startswith("upstream_") or reason in {
+        "account_blocked",
+        "deadline_not_submitted",
+    }
+    created = True if state.task_id else False if blocked else None
+    action = ""
+    stage = "not_requested"
+    asset = "not_ready"
+    if state.status == "success":
+        asset = "ready" if state.path else "path_missing"
+        stage = state.local_preview_status or "not_requested"
+        if stage in {"download_failed", "download_timeout", "task_id_missing"}:
+            stage = "failed"
+            action = "retry_download"
+        if not state.path:
+            action = "refresh_asset_info"
+    elif blocked:
+        action = "recover_upstream" if reason.startswith("upstream_") else "review_preflight"
+    elif state.status in {"unresolved", "running"}:
+        action = "check_original_task" if state.task_id else "recover_original_request"
+    elif state.status == "failed":
+        action = "review_failure"
+    return {
+        "task_created": created,
+        "review_target": "unknown",
+        "generation_status": "not_submitted" if blocked else state.status,
+        "asset_status": asset,
+        "download_status": stage,
+        "credit_status": "unknown",
+        "recommended_action": action or "none",
+        "retry_generation_required": False,
+        **review_recovery(reason, has_id=bool(state.task_id)),
+    }
 
 
 class QueueIdentityUnavailable(ValueError):
@@ -361,7 +418,7 @@ def _load_asset_details(state: TaskState, deadline: float | None) -> None:
         state.media_type if state.kind == "template" else state.kind,
         deadline=deadline,
     )
-    state.path = asset_path_from_info(asset_payload) or state.path
+    state.path = state.path or asset_path_from_info(asset_payload)
     asset_cost, asset_source = extract_credit_cost(asset_payload)
     if asset_cost is not None and state.cost_credits is None:
         state.cost_credits = asset_cost
@@ -395,6 +452,40 @@ def placeholder_refs(command: str) -> list[str]:
         if ref not in refs:
             refs.append(ref)
     return refs
+
+
+def _delivery_blocked_chain(
+    states: dict[str, TaskState], waiting_for_delivery: set[str]
+) -> set[str]:
+    waiting = set(waiting_for_delivery) | {
+        state.spec.id
+        for state in states.values()
+        if (state.status == "pending" and _missing_delivery_placeholder(state.command, states))
+        or (
+            state.status == "unresolved"
+            and state.error_class in {"upstream_asset_unavailable", "upstream_unresolved"}
+        )
+    }
+    # Downstream tasks may still be waiting for an upstream path at the
+    # deadline. Keep the entire blocked chain eligible for receipt replay.
+    while True:
+        dependents = {
+            item.spec.id
+            for item in states.values()
+            if item.status == "pending" and any(dep in waiting for dep in item.spec.depends_on)
+        }
+        if dependents.issubset(waiting):
+            break
+        waiting.update(dependents)
+    return waiting
+
+
+def _missing_delivery_placeholder(command: str, states: dict[str, TaskState]) -> bool:
+    # A completed worker may already have left download_jobs on the final poll.
+    return any(
+        dep in states and states[dep].status == "success" and not getattr(states[dep], field)
+        for dep, field in PLACEHOLDER_RE.findall(command)
+    )
 
 
 def substitute_placeholders(command: str, states: dict[str, TaskState]) -> str:
@@ -517,11 +608,107 @@ def asset_info(task_id: str, kind: str, *, deadline: float | None = None) -> dic
         return {}
     if not result.ok or not isinstance(payload, dict):
         return {}
+    media_id = payload.get(f"{poll_type_for_kind(kind)}_id") or payload.get("id")
+    if media_id is not None and str(media_id) != task_id:
+        return {}
     return payload
 
 
 def asset_path_from_info(info: dict[str, Any]) -> str:
-    return str(info.get("video_path") or info.get("image_path") or info.get("audio_path") or "")
+    for key in ("video_path", "image_path", "audio_path", "path"):
+        path = info.get(key)
+        if not isinstance(path, str):
+            continue
+        value = path.strip()
+        if (
+            "/" in value
+            and not value.startswith(("/", "~"))
+            and not any(ch in value for ch in ("\\", "?", "#", "\n", "\r", "\x00"))
+            and not re.match(r"^[A-Za-z][A-Za-z0-9+.-]*:", value)
+            and not {".", ".."}.intersection(value.split("/"))
+        ):
+            return value
+    return ""
+
+
+def _download_with_recovery(
+    argv: list[str], *, identity: dict[str, Any] | None, deadline: float | None, **kwargs: Any
+) -> tuple[CommandResult, dict[str, Any]]:
+    """Keep the receipt destination stable and isolate failed transfers from replay."""
+    # Called only on a cache miss, inside the receipt lock. A waiter may
+    # have changed accounts since the original queue preflight.
+    if identity is not None and _queue_identity(deadline) != identity:
+        raise QueueIdentityMismatch(
+            "Restore the original CLI session before downloading this receipt."
+        )
+    destination = kwargs["destination"]
+    media = argv[argv.index("--type") + 1] if "--type" in argv else ""
+
+    def attempt() -> tuple[CommandResult, dict[str, Any]]:
+        # A hard stop can leave the downloader running after this process exits.
+        # Each attempt owns a hidden directory on the same filesystem. Only
+        # the parent holding the receipt lock can publish its completed file.
+        with tempfile.TemporaryDirectory(dir=destination, prefix=".transfer-") as work:
+            stage = Path(work)
+            command = argv.copy()
+            command[command.index("--dest") + 1] = str(stage)
+            result, payload = _run_json_with_download_feedback(
+                command, deadline=deadline, **{**kwargs, "destination": stage}
+            )
+            expected = kwargs.get("expected_bytes")
+            if not result.ok and not (expected and interrupted(result, payload)):
+                return result, payload
+            if result.ok and isinstance(payload, dict) and payload.get("file"):
+                # Explicit CLI receipts may use extensions that cannot be
+                # inferred by scanning. Only accept this transfer's own file.
+                file = (stage / str(payload["file"])).resolve()
+                if not file.is_relative_to(stage) or any(
+                    part.startswith(".") for part in file.relative_to(stage).parts
+                ):
+                    return CommandResult(argv, 1, "", "Invalid download receipt path."), {}
+            else:
+                file = creation_core.latest_local_asset(stage, media)
+            size = file.stat().st_size if file and file.is_file() else 0
+            if not file or not size or (expected and size != expected):
+                return CommandResult(argv, 1, "", "Incomplete download: unexpected file size."), {}
+            if identity is not None and _queue_identity(deadline) != identity:
+                raise QueueIdentityMismatch(
+                    "Restore the original CLI session before publishing delivery."
+                )
+            published = destination / file.name
+            file.replace(published)
+            return CommandResult(argv, 0, "", ""), {"file": str(published)}
+
+    def interrupted(result: CommandResult, payload: dict[str, Any]) -> bool:
+        return not (
+            result.returncode != 1
+            or identity is None
+            or not re.search(
+                r"\b(terminated|econnreset|socket hang up|connection reset|premature close|incomplete download|http 206)\b",
+                result.stderr + " " + result.stdout,
+                re.I,
+            )
+            or classify_error(result, payload)
+            in {"membership_required", "insufficient_balance", "auth"}
+            or (deadline is not None and time.monotonic() >= deadline)
+        )
+
+    result, payload = attempt()
+    if not interrupted(result, payload):
+        return result, payload
+    if _queue_identity(deadline) != identity:
+        raise QueueIdentityMismatch("Restore the original CLI session before retrying delivery.")
+    return attempt()
+
+
+def _verified_receipt_file(cache: Path, media_type: str, expected_bytes: int | None) -> Path | None:
+    """Called under the delivery lock, before either offline lookup or transfer."""
+    while cached := creation_core.latest_local_asset(cache, media_type):
+        if not expected_bytes or expected_bytes <= 0 or cached.stat().st_size == expected_bytes:
+            return cached
+        quarantine = Path(tempfile.mkdtemp(dir=cache, prefix=".incomplete-"))
+        cached.replace(quarantine / cached.name)
+    return None
 
 
 def ensure_local_asset(
@@ -536,17 +723,53 @@ def ensure_local_asset(
     expected_bytes: int | None = None,
     deadline: float | None = None,
 ) -> dict[str, str]:
-    return creation_core.ensure_local_asset(
-        task_id=task_id,
-        media_type=media_type,
-        project_path=project_path,
-        identity=identity,
-        existing_path=existing_path,
-        progress=progress,
-        label=label,
-        expected_bytes=expected_bytes,
-        download_with_feedback=partial(_run_json_with_download_feedback, deadline=deadline),
-    )
+    cache = creation_core.asset_cache_directory(project_path, media_type, task_id, identity)
+    if identity is not None and cache.resolve() != cache:
+        return {
+            "local_path": "",
+            "status": "download_failed",
+            "error": "Invalid receipt cache directory.",
+        }
+    timeout = 300.0 if deadline is None else max(0.0, deadline - time.monotonic())
+    try:
+        # Serialize lookup, transfer, retry and cleanup across queue and QA processes.
+        with canvas_sync_lock(cache.with_name(f".{cache.name}.delivery"), timeout_seconds=timeout):
+            if expected_bytes and expected_bytes > 0:
+                if existing_path:
+                    existing = Path(existing_path).expanduser().resolve()
+                    if (
+                        (identity is not None and not existing.is_relative_to(cache))
+                        or not existing.is_file()
+                        or existing.stat().st_size != expected_bytes
+                    ):
+                        existing_path = ""
+                _verified_receipt_file(cache, media_type, expected_bytes)
+            return creation_core.ensure_local_asset(
+                task_id=task_id,
+                media_type=media_type,
+                project_path=project_path,
+                identity=identity,
+                existing_path=existing_path,
+                progress=progress,
+                label=label,
+                expected_bytes=expected_bytes,
+                download_with_feedback=partial(
+                    _download_with_recovery, identity=identity, deadline=deadline
+                ),
+            )
+    except (QueueIdentityMismatch, QueueIdentityUnavailable) as exc:
+        status = (
+            "download_timeout"
+            if deadline is not None and time.monotonic() >= deadline
+            else "download_failed"
+        )
+        return {"local_path": "", "status": status, "error": str(exc)}
+    except CanvasSyncLockError:
+        return {
+            "local_path": "",
+            "status": "download_timeout",
+            "error": "Another delivery is still using this receipt.",
+        }
 
 
 def localize_bound_ledger_asset(
@@ -568,7 +791,24 @@ def localize_bound_ledger_asset(
     cache = creation_core.asset_cache_directory(
         project_path, media_type, state.task_id, state.identity
     )
-    cached = creation_core.latest_local_asset(cache, media_type)
+    if cache.resolve() != cache:
+        return {
+            "local_path": "",
+            "status": "download_failed",
+            "error": "Invalid receipt cache directory.",
+        }
+    expected_bytes = asset_size_from_info(item)
+    try:
+        cached = None
+        if cache.is_dir():
+            with canvas_sync_lock(cache.with_name(f".{cache.name}.delivery"), timeout_seconds=300):
+                cached = _verified_receipt_file(cache, media_type, expected_bytes)
+    except CanvasSyncLockError:
+        return {
+            "local_path": "",
+            "status": "download_timeout",
+            "error": "Another delivery is still using this receipt.",
+        }
     if cached is not None:
         return {"local_path": str(cached), "status": "ready", "error": ""}
     try:
@@ -580,6 +820,7 @@ def localize_bound_ledger_asset(
         media_type=media_type,
         task_id=state.task_id,
         identity=state.identity,
+        expected_bytes=expected_bytes,
         label=str(item.get("role") or state.spec.id),
         progress=True,
     )
@@ -630,17 +871,30 @@ def _localize_successful_state(
             state, project_path=project_path, progress=progress, deadline=deadline
         )
         return
-    if not state.path and state.local_preview_status == "download_timeout":
+    if not state.path and state.task_id:
         _load_asset_details(state, deadline)
     _emit_progress(
         progress,
         f"{state.spec.id} generated successfully; downloading the {state.media_type} for a local Codex preview.",
     )
+    # Legacy reuse can point outside the current project. Forward the
+    # candidate to the locked size check without declaring it delivered.
+    existing = state.local_path
+    reuse = state.spec.reuse
+    if (
+        not existing
+        and state.file_size_bytes
+        and state.identity is None
+        and reuse
+        and reuse.get("identity") is None
+        and state.task_id == reuse.get("task_id")
+    ):
+        existing = str(reuse.get("local_path") or "")
     localized = ensure_local_asset(
         task_id=state.task_id,
         media_type="miniapps" if state.kind == "sound_effect_generator" else state.media_type,
         project_path=project_path,
-        existing_path=state.local_path,
+        existing_path=existing,
         identity=state.identity,
         deadline=deadline,
         progress=progress,
@@ -649,7 +903,8 @@ def _localize_successful_state(
             state.provider_info.get("asset_info")
             if isinstance(state.provider_info.get("asset_info"), dict)
             else {}
-        ),
+        )
+        or state.file_size_bytes,
     )
     state.local_path = localized["local_path"]
     state.local_preview_status = localized["status"]
@@ -690,6 +945,8 @@ def read_task_specs(path: Path) -> tuple[str, list[TaskSpec]]:
             reuse = {key: str(reuse_raw.get(key) or "") for key in REUSE_FIELDS}
             if reuse_raw.get("identity") is not None:
                 reuse["identity"] = reuse_raw["identity"]
+            if size := _receipt_size(reuse_raw):
+                reuse["file_size_bytes"] = size
             reuse["source_task"] = str(reuse_raw.get("source_task") or task_id)
             reuse["project"] = str(reuse_raw.get("project") or "")
             if not reuse["task_id"] or not (reuse["path"] or reuse["local_path"] or reuse["url"]):
@@ -891,12 +1148,22 @@ def _queue_replay_rows(
         yield state, row
 
 
+def _receipt_size(row: dict[str, Any]) -> int | None:
+    provider = row.get("provider_info")
+    info = provider.get("asset_info") if isinstance(provider, dict) else None
+    return asset_size_from_info({"file_size_bytes": row.get("file_size_bytes")}) or (
+        asset_size_from_info(info) if isinstance(info, dict) else None
+    )
+
+
 def _localized_fields(row: dict[str, Any]) -> dict[str, Any]:
     values: dict[str, Any] = {
         key: str(row[key] or "")
         for key in ("local_path", "local_preview_status", "local_preview_error")
         if key in row
     }
+    if size := _receipt_size(row):
+        values["file_size_bytes"] = size
     if row.get("path"):
         values["path"] = str(row["path"])
     if isinstance(row.get("cost_credits"), int):
@@ -962,6 +1229,7 @@ def _restore_queue_states_from_manifest(
             state.error_class = ""
             state.error_message = ""
             state.provider_info.pop("code", None)
+            state.file_size_bytes = _receipt_size(row)
             state.task_id = str(row.get("task_id") or "")
             state.url = str(row.get("url") or "")
             state.audio_preview_url = str(
@@ -1006,7 +1274,10 @@ def _restore_queue_states_from_manifest(
             state.status = "running" if task_id and not manual_recovery else "unresolved"
         elif event == "task.failed":
             # Older manifests recorded an unsubmitted dependent as terminal.
-            if not task_id and row.get("error_class") == "upstream_unresolved":
+            if not task_id and row.get("error_class") in {
+                "upstream_unresolved",
+                "upstream_asset_unavailable",
+            }:
                 continue
             if row_command == state.command:
                 # A genuine failure for the exact command is terminal.
@@ -1041,13 +1312,19 @@ def _apply_reused_states(states: dict[str, TaskState], manifest: Path) -> list[s
             continue
         state.status = "success"
         state.identity = reuse.get("identity")
+        state.file_size_bytes = _receipt_size(reuse)
         state.task_id = str(reuse.get("task_id") or "")
         state.url = str(reuse.get("url") or "")
         state.audio_preview_url = str(reuse.get("audio_preview_url") or "")
         state.cover_url = str(reuse.get("cover_url") or "")
         state.path = str(reuse.get("path") or "")
         local_path = str(reuse.get("local_path") or "")
-        if state.identity is None and local_path and Path(local_path).is_file():
+        if (
+            state.identity is None
+            and not state.file_size_bytes
+            and local_path
+            and Path(local_path).is_file()
+        ):
             state.local_path = local_path
             state.local_preview_status = "ready"
         state.cost_credits = 0
@@ -1151,6 +1428,8 @@ def _downloaded_bytes(destination: Path) -> int:
         return 0
     total = 0
     for path in destination.rglob("*"):
+        if any(part.startswith(".") for part in path.relative_to(destination).parts):
+            continue
         try:
             if path.is_file():
                 total += path.stat().st_size
@@ -1455,6 +1734,7 @@ def _state_from_manifest_row(row: dict[str, Any]) -> TaskState:
         command=command,
         idempotency_key="",
         task_id=str(row.get("task_id") or ""),
+        file_size_bytes=_receipt_size(row),
         status="unresolved",
         error_class=str(row.get("error_class") or ""),
         submitted_at=str(row.get("submitted_at") or ""),
@@ -1757,6 +2037,7 @@ def _run_queue(
             _emit_progress(progress, message)
 
     download_jobs: dict[str, Future[None]] = {}
+    waiting_for_delivery: set[str] = set()
 
     def collect_downloads(*, wait: bool = False) -> None:
         for spec_id, future in list(download_jobs.items()):
@@ -1888,14 +2169,20 @@ def _run_queue(
                     f"{' in the shared pool' if shared_pool else ''}).",
                 )
                 continue
+            waiting_for_delivery.discard(state.spec.id)
             try:
                 resolved = substitute_placeholders(state.command, states)
             except ValueError as exc:
-                state.status = "failed"
+                # A successful provider task may still be resolving its metadata in
+                # the download worker. Do not race that read or poison queue replay.
+                if any(dep in download_jobs for dep in state.spec.depends_on):
+                    waiting_for_delivery.add(state.spec.id)
+                    continue
+                state.status = "unresolved"
                 state.error_class = "upstream_asset_unavailable"
                 state.error_message = str(exc)
                 state.completed_at = utc_now()
-                append_jsonl(manifest, _terminal_event("task.failed", state))
+                append_jsonl(manifest, _terminal_event("task.blocked", state))
                 progress_once(
                     f"failed:{state.spec.id}",
                     f"{state.spec.id} was not submitted because its upstream PixVerse media path is unavailable.",
@@ -2191,7 +2478,11 @@ def _run_queue(
                         or (receipt_id and state.error_class == "insufficient_balance")
                         else "failed"
                     )
-                    if state.status == "unresolved" or state.kind == "sound_effect_generator":
+                    if (
+                        state.status == "unresolved"
+                        or state.kind == "sound_effect_generator"
+                        or (receipt_id and review_failure(payload))
+                    ):
                         state.task_id = receipt_id or ""
                     state.error_message = PUBLIC_FAILURE_MESSAGES.get(
                         state.error_class, result.stderr or result.stdout
@@ -2393,11 +2684,18 @@ def _run_queue(
             time.sleep(min(max(poll_interval, 1.0), max(0.0, deadline - time.monotonic())))
 
     unresolved: list[TaskState] = []
+    waiting = _delivery_blocked_chain(states, waiting_for_delivery)
     for state in states.values():
         if state is pending_reference or state.status in {"success", "failed", "unresolved"}:
             continue
         state.completed_at = utc_now()
         if not state.task_id:
+            if state.spec.id in waiting:
+                state.status = "unresolved"
+                state.error_class = "upstream_asset_unavailable"
+                state.error_message = "Queue deadline reached while waiting for upstream delivery. Resume the same queue."
+                append_jsonl(manifest, _terminal_event("task.blocked", state))
+                continue
             # Never submitted: no PixVerse task exists and nothing was billed.
             state.status = "failed"
             state.error_class = "deadline_not_submitted"
@@ -2416,7 +2714,7 @@ def _run_queue(
         state.error_class = "deadline_unresolved"
         state.error_message = (
             "Queue deadline reached while PixVerse was still working on this task. "
-            "It was submitted and billed; its outcome is unknown, not failed."
+            "The outcome and credit settlement are unknown. Recover the original task ID."
         )
         append_jsonl(manifest, _terminal_event("task.unresolved", state))
         unresolved.append(state)

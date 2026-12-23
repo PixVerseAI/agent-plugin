@@ -21,15 +21,22 @@ Replace example versions and node IDs with those from the currently accepted gra
 | `node_type` | String | Always `video_compose`. |
 | `title` | Optional string | Canvas display title, not subtitles or a generation prompt. |
 | `position.x` / `position.y` | Explicit finite numbers recommended for new nodes | Canvas coordinates near the referenced materials' local bounding box. Not composition parameters or part of the paid content fingerprint. When omitted, the guarded wrapper assigns a nearby nonoverlapping position. |
-| `style.width` / `style.height` | Optional positive numbers | Display dimensions. Automatic layout estimates `video_compose` as `360×240` when omitted; the server determines the final normalized values. |
+| `style.width` / `style.height` | Optional positive numbers | Display dimensions. Automatic layout estimates `video_compose` as `1120×126` when omitted; the server determines the final normalized values. |
 | `payload.duration` | Optional positive integer, milliseconds | Total output duration; must cover the latest `timeline.to`. Canvas derives it from tracks when omitted. |
 | `payload.tracks` | Required array of objects | Exactly one `video` track and zero or more `audio` tracks. |
 | `payload.tracks[].type` | `video` or `audio` | Track type. Do not invent image, subtitle or other types. |
 | `payload.tracks[].segments` | Array of objects | Actual segments for this track. Omit an unneeded audio track entirely instead of adding an empty placeholder. |
-| `depends_on` | Required array of material IDs | Every `material.node_id` must also appear in the composition node's top-level `depends_on`; guarded apply adds missing dependencies. |
+| `depends_on` | Forbidden | Omit this field entirely. Source IDs belong only in the ordered track segments. |
 
 `payload.tracks` is the sole composition input. Do not copy generation fields such as `prompt`, `model`, `duration` or `quality`,
 or copy the graph readback's entire `data.params` object into the patch payload.
+
+Check the installed CLI and runtime schema before using multiple audio tracks, track gains
+or stable track and segment IDs. Older CLI validators allow at most one audio track and
+require explicit `clip.to`. Supply explicit ends for compatibility. If a validator rejects
+a mix, keep every stem in the edit and report the unsupported feature. Never flatten or
+drop stems silently. Where supported, preserve track and segment IDs on trims. An explicit
+segment gain (including zero) overrides the track default.
 
 ## Segment Fields
 
@@ -54,7 +61,7 @@ Construction rules:
    Canvas composition time fields require integers; never round a clip endpoint beyond the source.
 3. Every segment on every track needs positive length, matching clip/timeline lengths and valid volume.
    Video continuity validation does not establish arbitrary audio overlap, looping, padding or truncation support; obtain separate contract evidence for those behaviors.
-4. Use `material.node_id` directly so Canvas resolves existing cloud media, and include the same ID in top-level `depends_on`.
+4. Use `material.node_id` directly so Canvas resolves existing cloud media, and preserve separate segments for every use of the same source.
    No need to copy `material.file_path` / `material.url`, download media or create upload nodes.
    Confirm source success and usable media metadata before rendering.
 5. This contract does not define output codec/resolution/FPS, transitions, subtitles, scaling/cropping or advanced mixing.
@@ -91,7 +98,6 @@ If extra audio is unnecessary, remove the entire audio track while preserving th
       "title": "Two-video composition",
       "position": { "x": 420, "y": 80 },
       "style": { "width": 360, "height": 240 },
-      "depends_on": ["video_01", "video_02", "audio_01"],
       "payload": {
         "tracks": [
           {

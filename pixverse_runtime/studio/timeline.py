@@ -24,7 +24,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from .media import MediaToolError, Transcript, Word, probe
+from .media import MediaInfo, MediaToolError, Transcript, Word, probe
 from .script import CJK_RE, Script
 from .shell import which
 
@@ -813,6 +813,37 @@ def _builtin_sfx(name: str, out_dir: Path) -> Path:
     return path
 
 
+def _validate_frame_window(frames: Any, fps: float, offset: float, length: float) -> None:
+    if not (
+        fps > 0
+        and isinstance(frames, list)
+        and len(frames) == 2
+        and all(type(v) is int for v in frames)
+        and 0 <= frames[0] < frames[1]
+        and math.isclose(frames[0] / fps, offset, abs_tol=1e-6)
+        and math.isclose((frames[1] - frames[0]) / fps, length, abs_tol=1e-6)
+    ):
+        raise TimelineError("Invalid take frame window.")
+
+
+def _picture_audio_window(info: MediaInfo, offset: float, length: float) -> str:
+    """Map the picture-relative in point onto the original soundtrack."""
+    # The mixer and concat inputs use a 48 kHz sample clock. A negative
+    # audio in point means the selection starts before the first sound.
+    start = round((offset + float(info.video_start - info.audio_start)) * 48000)
+    count = round(length * 48000)
+    delay = min(count, max(0, -start))
+    chain = [
+        "aresample=48000",
+        f"atrim=start_sample={max(0, start)}:end_sample={max(0, start) + count - delay}",
+        "asetpts=PTS-STARTPTS",
+    ]
+    if delay:
+        chain.append(f"adelay={delay}S:all=1")
+    chain.append(f"apad=whole_len={count}")
+    return ",".join(chain)
+
+
 def render_plan(
     timeline: dict[str, Any],
     plan: dict[str, Any],
@@ -903,14 +934,40 @@ def render_plan(
                         f"color=c=black:s={W}x{H}:r={fps or 30}",
                     ]
                 )
+            video_trim = audio_trim = ""
+            output_rate = f",fps={fps}" if fps else ""
+            if "source_in" in t:
+                offset = float(t["source_in"])
+                length = float(t["duration"])
+                if (
+                    not math.isfinite(offset)
+                    or offset < 0
+                    or not math.isfinite(length)
+                    or length <= 0
+                ):
+                    raise TimelineError("Invalid take source window.")
+                frames = t.get("source_frames")
+                if info.has_video and fps and frames is not None:
+                    _validate_frame_window(frames, fps, offset, length)
+                    # Select on the recipe clock, including repeated frames at EOF.
+                    video_trim = f"setpts=PTS-STARTPTS,fps={fps},trim=start_frame={frames[0]}:end_frame={frames[1]},"
+                    output_rate = ""
+                elif info.has_video:
+                    video_trim = f"trim=start={offset:.9f}:duration={length:.9f},"
+                window = (
+                    _picture_audio_window(info, offset, length)
+                    if info.has_audio and info.has_video and fps and frames is not None
+                    else f"atrim=start={offset:.9f}:duration={length:.9f}"
+                )
+                audio_trim = f"{window},volume={float(t.get('gain', 1.0))},"
             filters.append(
-                f"[{video_idx}:v]setpts=PTS-STARTPTS,scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1"
-                + (f",fps={fps}" if fps else "")
+                f"[{video_idx}:v]{video_trim}setpts=PTS-STARTPTS,scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1"
+                + output_rate
                 + f"[tv{n}]"
             )
             if info.has_audio:
                 filters.append(
-                    f"[{idx}:a]asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo[ta{n}]"
+                    f"[{idx}:a]{audio_trim}asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo[ta{n}]"
                 )
             else:
                 sidx = add_input(
@@ -1304,10 +1361,26 @@ def render_plan(
         gain = float(layer.get("gain", 1.0))
         fi = float(layer.get("fade_in", 0) or 0)
         fo = float(layer.get("fade_out", 0) or 0)
+        offset = float(layer.get("source_in", 0))
+        if offset < 0 or not math.isfinite(offset):
+            raise TimelineError("Invalid audio source window.")
+        frames = layer.get("source_frames")
+        if frames is not None:
+            _validate_frame_window(frames, fps, offset, end - start)
+            # A sound selection counts samples from the first audio sample,
+            # independent of the picture PTS or its placement in the program.
+            first, last = (round(frame * 48000 / fps) for frame in frames)
+            trim = f"atrim=start_sample={first}:end_sample={last}"
+        else:
+            trim = (
+                f"atrim=start={offset:.9f}:duration={end - start:.9f}"
+                if offset
+                else f"atrim=0:{_fmt(end - start)}"
+            )
         chain = [
             f"[{idx}:a]aresample=48000",
             "aformat=channel_layouts=stereo",
-            f"atrim=0:{_fmt(end - start)}",
+            trim,
             "asetpts=PTS-STARTPTS",
         ]
         if fi:
@@ -1316,7 +1389,11 @@ def render_plan(
             chain.append(f"afade=t=out:st={_fmt(max(0.0, end - start - fo))}:d={_fmt(fo)}")
         chain.append(f"volume={gain}")
         if start > 0:
-            chain.append(f"adelay={int(start * 1000)}|{int(start * 1000)}")
+            chain.append(
+                f"adelay={round(start * 48000)}S:all=1"
+                if frames is not None
+                else f"adelay={int(start * 1000)}|{int(start * 1000)}"
+            )
         filters.append(",".join(chain) + f"[{tag}]")
         audio_inputs.append(f"[{tag}]")
         report.append(

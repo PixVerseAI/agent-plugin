@@ -525,6 +525,13 @@ def canvas_command_contract_issues(command: dict[str, Any]) -> list[str]:
         descriptions = {**descriptions, "--project-id <id>": "Canvas project ID"}
         if path.startswith("pixverse canvas media "):
             descriptions["--params <json>"] = MEDIA_PARAMETER_HELP[path.split()[-1]]
+    if path == "pixverse canvas graph get":
+        usage = {
+            "--view <view>": "Read the usage view of composition segments",
+            "--if-revision <revision>": "Return only changed usage data since this revision",
+        }
+        expected_options = expected_options | (usage.keys() & observed_options)
+        descriptions = {**descriptions, **usage}
     if path == "pixverse canvas tool run" and "--reference-node-ids <ids>" in observed_options:
         expected_options = expected_options | {"--reference-node-ids <ids>"}
         descriptions = {
@@ -659,6 +666,7 @@ def snapshot_canvas_graph(
         "project_id": project_id,
         "edit_version": edit_version,
         "include_layout": include_layout,
+        "workspace_id": _scalar_string(graph.get("workspace_id")) or None,
         "captured_at": utc_now(),
         "project": project,
         "nodes": dict(sorted(nodes.items())),
@@ -666,6 +674,7 @@ def snapshot_canvas_graph(
         # Paid approval must bind the raw inputs, not the display-oriented sync
         # normalization (which historically strips nested keys such as style).
         "approval_content": canvas_approval_content(graph),
+        "rendition_baseline": _rendition_baseline(graph),
     }
 
 
@@ -851,6 +860,88 @@ def canvas_approval_content(graph: dict[str, Any]) -> dict[str, str]:
         "scope": "full_graph",
         "sha256": hashlib.sha256(encoded).hexdigest(),
     }
+
+
+_RENDITION_FIELDS = {
+    "compression_status",
+    "compressed",
+    "h264_hls_720p_url",
+    "h264_mp4_720p_url",
+    "source_hls_url",
+}
+
+
+def _rendition_baseline(graph: dict[str, Any]) -> dict[str, str]:
+    """Keep full semantic input for the unpaid guard, independent of the display diff."""
+
+    def stripped(node: Any) -> Any:
+        if (
+            not isinstance(node, dict)
+            or node.get("action_type") != "upload"
+            or _dict(node.get("data")).get("content_type") != "video"
+        ):
+            return node
+        return {
+            **node,
+            "data": {k: v for k, v in node["data"].items() if k not in _RENDITION_FIELDS},
+        }
+
+    nodes = graph.get("nodes")
+    if isinstance(nodes, dict):
+        nodes = {key: stripped(value) for key, value in nodes.items()}
+    elif isinstance(nodes, list):
+        nodes = [stripped(value) for value in nodes]
+    return canvas_approval_content({**graph, "nodes": nodes})
+
+
+def only_upload_renditions_completed(previous: dict[str, Any], current: dict[str, Any]) -> bool:
+    """Recognize only the server's upload completion transition, never an editor change."""
+    if previous.get("workspace_id") is None or any(
+        previous.get(key) != current.get(key)
+        for key in (
+            "workspace_id",
+            "project_id",
+            "edit_version",
+            "project",
+            "connections",
+            "include_layout",
+        )
+    ):
+        return False
+    if not previous.get("rendition_baseline") or previous["rendition_baseline"] != current.get(
+        "rendition_baseline"
+    ):
+        return False
+    before = _dict(previous.get("nodes"))
+    after = _dict(current.get("nodes"))
+    if before.keys() != after.keys():
+        return False
+    changed = False
+    for key, node in before.items():
+        updated = after[key]
+        if node == updated:
+            continue
+        if not isinstance(node, dict) or not isinstance(updated, dict):
+            return False
+        old, new = _dict(node.get("data")), _dict(updated.get("data"))
+        if (
+            node.get("action_type") != "upload"
+            or node.get("result_access_status") != "available"
+            or node.get("source_type") != "asset"
+            or old.get("content_type") != "video"
+            or not _scalar_string(old.get("file_path"))
+            or old.get("compression_status") != "running"
+            or new.get("compression_status") != "success"
+            or new.get("compressed") is not True
+        ):
+            return False
+        # Compare complete normalized objects, not truncated display values.
+        allowed = _RENDITION_FIELDS
+        expected = {**old, **{k: new[k] for k in allowed if k in new}}
+        if updated != {**node, "data": expected}:
+            return False
+        changed = True
+    return changed
 
 
 def diff_canvas_snapshots(

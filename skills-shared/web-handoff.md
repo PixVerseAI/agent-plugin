@@ -77,7 +77,11 @@ retention, and URL verification with the API documented by that host.
 
 A screenshot is optional evidence. Screenshot failure does not mean the handoff failed when browser
 visibility and the target tab URL have already been verified. If the target redirects to `/login`,
-show that same IAB tab, ask the user to sign in there, and verify the target URL again afterward.
+keep that same IAB tab. For a private Canvas preview, report the last verified cloud project,
+version and node count separately from the browser sign-in and visual verification status.
+Continue already authorized CLI work. Ask for sign-in only when private Web access is
+needed, then verify the target URL again in that tab. An OAuth or account action still
+requires the corresponding authorization.
 
 The in-app Browser has its own profile. Never transfer CLI credentials, tokens, cookies, or local
 browser state into the page.

@@ -32,6 +32,7 @@ from .generation_contract import (
     extract_task_ids,
     failure_receipt,
     review_failure,
+    review_recovery,
     valid_media_id,
 )
 from .model_defaults import DEFAULT_VIDEO_MODELS, LEGACY_SUNBURST_MODEL, VIDEO_QUALITY
@@ -327,6 +328,7 @@ def create(
             result, payload = run_json(args, timeout=90)
         except (subprocess.TimeoutExpired, OSError) as exc:
             record["error"] = "submission_unknown"
+            record.update(review_recovery(record["error"], has_id=False))
             record["message"] = str(exc)
             save(path, record)
             return record
@@ -349,6 +351,7 @@ def create(
         record["incomplete_receipt"] = not complete
         if not result.ok:
             record["error"] = classify_error(result, payload)
+            record.update(review_recovery(record["error"], has_id=bool(outputs or ids)))
             if (
                 record["error"] == "insufficient_balance"
                 and kind in VIDEO_GENERATION_KINDS
@@ -509,6 +512,7 @@ def follow(request_id: str, *, download: bool = False) -> dict:
                 continue
             output.update(status=terminal or "running", error=error, message=message)
             if terminal == "failed" and error in PUBLIC_FAILURE_MESSAGES:
+                output.update(review_recovery(error, has_id=True))
                 for field in ("url", "cover_url", "delivery", "assets"):
                     output.pop(field, None)
                 if project and isinstance(record.get("response"), dict):
@@ -551,9 +555,15 @@ def follow(request_id: str, *, download: bool = False) -> dict:
             ):
                 record["submission_error"] = record.pop("error")
                 record["submission_message"] = record.pop("message", "")
+            if record["status"] == "success" and record.get("recommended_action") in {
+                "review_existing_task",
+                "verify_submission",
+            }:
+                record.update(task_created=True, recommended_action="none", review_target="unknown")
             if record["status"] == "failed":
                 failed = next(item for item in record["outputs"] if item.get("status") == "failed")
                 cause = failed.get("error") or "generation_failed"
+                record.update(review_recovery(cause, has_id=True))
                 record.update(
                     error=cause,
                     message=failed.get("message")
