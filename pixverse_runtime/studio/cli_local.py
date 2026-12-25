@@ -12,6 +12,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from . import mannequin
 from . import media as media_mod
 from .media import MediaToolError, Transcript, import_words
 from .python_dependencies import PythonDependencyError, ensure_pillow
@@ -53,6 +54,31 @@ def build_local_parsers(sub: argparse._SubParsersAction) -> None:
         help="Inspect and prepare media locally: probe, frames, tile, boundaries, cut, fetch, transcribe.",
     )
     media_sub = media.add_subparsers(dest="media_command", required=True)
+
+    plate = media_sub.add_parser(
+        "mannequin", help="Prepare a local mannequin or recasting queue without submitting."
+    )
+    plate.add_argument("file")
+    plate.add_argument("--project", required=True)
+    plate.add_argument("--out", required=True)
+    plate.add_argument("--model", choices=mannequin.MODELS, required=True)
+    plate.add_argument("--quality", default="1080p")
+    plate.add_argument("--lead", help="Clothing description or nobody.")
+    plate.add_argument("--keep", help="Contact structures to retain in grey.")
+    plate.add_argument("--note", default="")
+    selection = plate.add_mutually_exclusive_group()
+    selection.add_argument("--shots", help="Ordered source intervals in seconds, e.g. 0-2.5,5-9.")
+    selection.add_argument(
+        "--plan", help="Casting JSON with characters, shots and optional scenes."
+    )
+    plate.add_argument("--dry-run", action="store_true", help="Print tasks without writing files.")
+    finish = media_sub.add_parser(
+        "mannequin-finish", help="Align local results and create comparisons."
+    )
+    finish.add_argument("folder", help="Prepared folder containing assembly.json.")
+    finish.add_argument("results", nargs="+", help="Downloaded videos in queue order.")
+    finish.add_argument("--out", required=True)
+    finish.add_argument("--no-audio", action="store_true")
 
     probe = media_sub.add_parser("probe", help="Duration, streams, size and frame rate.")
     probe.add_argument("file")
@@ -314,6 +340,16 @@ def _load_words(path: str) -> Transcript | None:
 
 
 def _media(args: argparse.Namespace) -> int:
+    if args.media_command in {"mannequin", "mannequin-finish"}:
+        try:
+            _print(
+                mannequin.prepare(args)
+                if args.media_command == "mannequin"
+                else mannequin.finish(args)
+            )
+        except (KeyError, TypeError, AttributeError) as exc:
+            return _error("invalid_mannequin_plan", f"Check the plan fields: {exc}")
+        return 0
     if args.media_command == "probe":
         _print(media_mod.probe(args.file).as_dict())
         return 0

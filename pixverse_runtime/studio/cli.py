@@ -25,8 +25,9 @@ from ..core.account import (
     video_credit_guidance,
 )
 from ..core.billing import QuoteTimeout
+from ..core.model_defaults import PROMPT_SKILLS
 from ..core.pixverse import CREATE_KINDS, KLING_45, RETIRED_CREATE_KINDS, voice_quote_command
-from ..core.requests import confirm_voice_quote
+from ..core.requests import confirm_bound_quote
 from . import __version__, production
 from .billing import billing_snapshot, insufficient_balance_blocker, quote_queue
 from .canvas_editor import EDITOR_CONTRACTS, paid_editor_path
@@ -82,7 +83,7 @@ from .internal_cli import (
     install_internal_cli,
     node_version_satisfies,
 )
-from .model_defaults import DEFAULT_VIDEO_MODELS, PROMPT_ENHANCE_SKILL, VIDEO_MODEL, fallback_route
+from .model_defaults import DEFAULT_VIDEO_MODELS, VIDEO_MODEL, fallback_route
 from .pixverse import (
     QueueIdentityMismatch,
     TaskSpec,
@@ -12174,8 +12175,12 @@ def _story_queue(args: argparse.Namespace) -> int:
             "Every shot preserves the same identity/world references and uses the selected quality route.",
         ],
     }
-    if {"seedance-2.6", "seedance-2.6-flash"}.intersection(video_models):
-        route["prompt_enhance_skill"] = PROMPT_ENHANCE_SKILL
+    if story_video_model == "mixed":
+        route["prompt_enhance_skills"] = {
+            model: PROMPT_SKILLS[model] for model in video_models if model in PROMPT_SKILLS
+        }
+    elif story_video_model in PROMPT_SKILLS:
+        route["prompt_enhance_skill"] = PROMPT_SKILLS[story_video_model]
     route["basic_fallback_accepted"] = args.accept_basic_fallback
     if shot_audio:
         route["audio_reference_counts"] = [
@@ -14708,7 +14713,7 @@ def _quote_queue_or_print(
             key = hashlib.sha256(str(spec_path.resolve()).encode()).hexdigest()
             pending = local_data_home() / "queue-quotes" / (key + ".json")
             if pending.exists() or quote.get("preflight_identity"):
-                quote["confirmation_matched"] = confirm_voice_quote(
+                quote["confirmation_matched"] = confirm_bound_quote(
                     pending,
                     quote,
                     confirmed=confirmed,

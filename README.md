@@ -29,7 +29,7 @@ recording or a favorite passage. Share your taste and references, or leave the
 direction open. The assistant can combine footage, animation, 3D and compositing
 using the tools available in your session.
 
-The plugin includes 44 Skills for creation, production, editing, Mini Apps, Canvas and delivery. The basic creation workflows include:
+The plugin includes 45 Skills for creation, 3D modeling, production, editing, Mini Apps, Canvas and delivery. The basic creation workflows include:
 
 | Skill | What it does |
 | :--- | :--- |

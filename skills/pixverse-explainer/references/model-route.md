@@ -18,7 +18,7 @@ when a parameter is not already established in this task.
 Compose the queue with explicit `queue write` / `queue append` commands so every block
 carries its own references and prompt file; pass earlier PixVerse outputs by provider
 `path` (`{{style-key.path}}`). The filled block template is already the finished
-video prompt. Keep its shot grid, timings and wording if enhancing for Seedance.
+video prompt. Keep its shot grid, timings and wording when applying the V7 or Seedance prompt guide.
 
 Use current quotes for the selected model and each required block. Do not use
 past Seedance charges to price V7. If the first block is unaffordable, compare

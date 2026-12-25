@@ -3,8 +3,9 @@
 Reusable prompt structures for the material these workflows generate most: phone-realistic
 portraits, speaking takes, conversational takes, and B-roll montages. A kit is a fixed order
 of blocks plus a few choice axes; fill the blocks with this project's facts and pick one value
-per axis. Kits organize wording; `../skills-internal/pixverse-seedance-prompt-enhance/SKILL.md`
-and `./quality-policy.md` still govern the final prompt and parameters.
+per axis. Kits organize wording. Use `../skills-internal/pixverse-v7-prompting/SKILL.md` for V7 or
+`../skills-internal/pixverse-seedance-prompt-enhance/SKILL.md`
+for Seedance. Follow `./quality-policy.md` for the final prompt and parameters.
 
 ## Image kit: phone capture (GPT Image 2.6 Sunburst 2K/high; prefer 4K/high for advertising)
 

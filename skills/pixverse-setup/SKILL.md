@@ -1,6 +1,6 @@
 ---
 name: pixverse-setup
-description: "Desktop CLI required; unavailable in MCP-only sessions. PixVerse setup: repair CLI or FFmpeg dependencies, authenticate and diagnose account readiness when setup blocks the requested workflow."
+description: "PixVerse setup: repair CLI or FFmpeg dependencies, authenticate and diagnose account readiness when setup blocks the requested workflow."
 ---
 
 # PixVerse Setup
@@ -8,10 +8,24 @@ description: "Desktop CLI required; unavailable in MCP-only sessions. PixVerse s
 ## Execution Surface
 
 Read `../../skills-shared/execution-surface.md` before execution. For media operations, prefer a usable managed CLI; local execution follows `../../skills-shared/cli-workflow.md`.
-**Desktop required: do not activate this production skill in MCP mode.**
-Stop before setup, generation or local production. Recommend [ChatGPT desktop](https://chatgpt.com/download/) with this plugin and a supported local executor. A reduced deliverable requires explicit user acceptance and a supported Skill.
+For direct MCP operations, read `../../skills-shared/mcp-workflow.md` and follow the MCP scope below.
+Do not execute the local setup, queue, filesystem, QA or finishing instructions below on the direct MCP route.
+Script-only work needs no login or tools.
+
+### MCP Scope
+
+On hosts without local execution, inspect the current workspace and account only on request. Report connection readiness, available balance and limits from returned fields. Never switch workspaces, install software, start a sandbox or submit media from Setup.
 
 Use this when the user asks to install, authenticate, diagnose, check balance, inspect slots, fix PixVerse CLI problems, or understand command/queue syntax.
+
+## Connected diagnostics without a desktop
+
+For a requested cloud readiness or balance check, inspect callable tools, then
+use `workspace` current and `account` on the same connection. Report only
+verified fields. If disconnected, use host sign-in. A missing desktop CLI
+does not block supported cloud work. Return to the requested media Skill
+without bootstrapping. Installing or repairing software on the user's device
+requires that device. Stop here on MCP-only hosts.
 
 ## Installed Command
 

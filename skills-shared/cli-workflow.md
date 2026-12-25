@@ -17,7 +17,8 @@ two directories above the Skill directory. In each shell session set
 `"${PIXVERSE_RUNTIME}"` from the user's working directory. Do not assume the current
 directory is the plugin checkout.
 
-Read `./quality-policy.md` for every image/video route. Before Seedance 2.6 queue composition,
+Read `./quality-policy.md` for every image/video route. Before V7 queue composition,
+apply `../skills-internal/pixverse-v7-prompting/SKILL.md`. Before Seedance 2.6 queue composition,
 apply `../skills-internal/pixverse-seedance-prompt-enhance/SKILL.md` to the actual prompt.
 Check the actual submitted text with [prompt budgets](./prompt-budgets.md), preserving
 the selected recipe's complete shot plan when compacting repeated wording.
@@ -40,8 +41,8 @@ Give one short progress update in the user's language describing the result and 
 Follow **Paid Work And Recovery** below. For an authorized, supported default route,
 use one execution call once the model and prompt are ready. For video, pass
 `--prepared-model` with the exact model used to prepare the prompt. If the model
-is unknown, use `route recommend` with the same inputs first. Apply the Seedance
-prompt enhancement only for Seedance, preserving verbatim prompts. If the route
+is unknown, use `route recommend` with the same inputs first. Apply the selected model’s
+prompt guide, preserving verbatim prompts. If the route
 changes, `prompt_preparation_required` returns the route before writing or spending.
 Recheck the brief and prepare for that model. An explicitly named model that differs
 from the recommendation needs an explicit-model queue, never an automatic substitution.

@@ -29,7 +29,7 @@ fields, enums, ranges, units, media limits, and model-specific support as author
 Web UI coercion, and do not materialize optional defaults into a command unless the creative route
 actually needs an explicit value. `create reference` always carries a prompt.
 
-Apply `../../skills-shared/quality-policy.md` for image/video defaults, automatic Seedance prompt enhancement and membership choices.
+Apply `../../skills-shared/quality-policy.md` for image/video defaults, automatic V7 and Seedance prompt preparation and membership choices.
 
 For template search, browsing, previews and creation, use
 `../../skills/pixverse-template/SKILL.md`. Read `template info` before composing

@@ -28,12 +28,11 @@ from .account import (
     membership_tier as membership_tier,
 )
 from .capabilities import load_create_capabilities
+from .model_defaults import PROMPT_SKILLS
 from .pixverse import _argv_list_option_values, create_kind, voice_model, voice_quote_command
 from .shell import CommandResult
 from .state import utc_now
 from .template import is_canvas_template, output_media, template_detail
-
-PROMPT_ENHANCE_SKILL = "skills-shared/prompting.md"
 
 GENERATION_CONFIRMATION_NOTE = "Confirm the planned task count, models/key parameters and account balance under the effective approval policy. Actual credit usage is recorded after generation when reported."
 BILLING_QUERY_TIMEOUT_SECONDS = 30
@@ -188,6 +187,10 @@ def quote_argv(
     )
     count = _int_option(argv, "--count", default=1)
     params = _generation_params(argv)
+    if kind == "draft-final":
+        model = "source-draft"
+        params["video_id"] = _option_value(argv, "--video-id")
+        params.setdefault("quality", "1080p")
     voice_digest = ""
     enough: bool | None = None
     price: int | str = "not_available"
@@ -231,11 +234,7 @@ def quote_argv(
         ),
         "note": GENERATION_CONFIRMATION_NOTE,
         "prompt_preview": _prompt_preview(argv),
-        **(
-            {"prompt_enhance_skill": PROMPT_ENHANCE_SKILL}
-            if model in {"seedance-2.6", "seedance-2.6-flash"}
-            else {}
-        ),
+        **({"prompt_enhance_skill": PROMPT_SKILLS[model]} if model in PROMPT_SKILLS else {}),
         "command": " ".join(argv),
     }
 

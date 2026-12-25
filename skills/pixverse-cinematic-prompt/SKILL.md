@@ -126,6 +126,8 @@ Never bypass an account, budget or billing failure with a different transport.
    Preserve exact decimal strings. Import authorized inputs first through the
    supported transfer tools and wait for `import_status` when asynchronous.
    Never put URLs, file paths or inline bytes in `images`. Stop on missing references.
+   On cloud-only hosts import accessible attachments once and reuse their IDs
+   for the agreed segments. Writing needs no desktop install or media sandbox.
 5. Record the ID and exact input before calling `enhance_prompt` once. Example
    for a free-only personal request (replace the example ID for each new job).
 

@@ -22,6 +22,7 @@ from ..core.generation_contract import (
     CONCURRENCY_CODES,
     PUBLIC_FAILURE_MESSAGES,
     failure_receipt,
+    final_rejected,
     review_failure,
     review_recovery,
     valid_media_id,
@@ -1054,17 +1055,33 @@ def _normalized_queue_events(rows: list[dict[str, Any]]) -> Iterator[dict[str, A
             str(status_code if status_code is not None else provider.get("code")) == "500054"
         )
         task_id = row.get("task_id")
-        if (valid_media_id(task_id) and str(status_code) != "500054") or review_failure(provider):
+        safe = failure_receipt(provider)
+        # Older Final submissions could lose the output ID when stderr carried
+        # a business error. Only recover submission receipts, never polled failures.
+        final_video = row.get("kind") == "draft-final" and bool(
+            safe.get("video_id") or safe.get("video_ids")
+        )
+        if not final_video and (
+            (valid_media_id(task_id) and str(status_code) != "500054") or review_failure(provider)
+        ):
             yield row
             continue
-        safe = failure_receipt(provider)
         # Older journals could promote a generic error ID above a typed media ID.
         identifiers = {**safe, "task_id": task_id} if valid_media_id(task_id) else safe
         task_id = extract_task_id(identifiers, str(row.get("kind") or "")) or safe.get("asset_id")
-        if not ambiguous_code and not (
-            task_id
-            and row.get("error_class") in GENERIC_CREATE_ERRORS
-            and status_code == provider.get("code")
+        uncertain_final = (
+            row.get("kind") == "draft-final"
+            and (final_video or row.get("error_class") in GENERIC_CREATE_ERRORS)
+            and not final_rejected(provider, has_receipt=final_video)
+        )
+        if (
+            not ambiguous_code
+            and not uncertain_final
+            and not (
+                task_id
+                and row.get("error_class") in GENERIC_CREATE_ERRORS
+                and status_code == provider.get("code")
+            )
         ):
             yield row
             continue
@@ -2351,6 +2368,10 @@ def _run_queue(
                     continue
             if not result.ok:
                 state.error_class = classify_error(result, payload)
+                if state.kind == "draft-final" and not final_rejected(
+                    payload, has_receipt=bool(receipt_id)
+                ):
+                    state.error_class = "submission_unknown"
                 # Do not inspect every reference up front. Only a definite
                 # pre-submission image-limit rejection activates this fallback,
                 # and only for generated image placeholders with a known task id.
@@ -2454,7 +2475,12 @@ def _run_queue(
                         definite_limit = result.returncode == 7 or code in {
                             str(value) for value in CONCURRENCY_CODES
                         }
-                        if receipt_id or not definite_limit or code == "500054":
+                        if (
+                            state.kind == "draft-final"
+                            or receipt_id
+                            or not definite_limit
+                            or code == "500054"
+                        ):
                             state.error_class = "submission_unknown"
                     if state.error_class == "concurrency":
                         append_jsonl(manifest, _terminal_event("task.not_accepted", state))

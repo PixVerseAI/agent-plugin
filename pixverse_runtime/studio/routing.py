@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from ..core.model_defaults import PROMPT_SKILLS
 from ..core.pixverse import RETIRED_CREATE_KINDS, preferred_video_model, validate_create_argv
 from .capabilities import create_model_parameter, create_model_supported, load_create_capabilities
 from .model_defaults import (
@@ -10,7 +11,6 @@ from .model_defaults import (
     IMAGE_DETAIL,
     IMAGE_MODEL,
     IMAGE_QUALITY,
-    PROMPT_ENHANCE_SKILL,
     SECONDARY_VIDEO_MODEL,
     VIDEO_MODEL,
     VIDEO_QUALITY,
@@ -144,8 +144,8 @@ def recommend_route(
             "The user explicitly accepted the fallback. Detail, motion fidelity and consistency "
             "may be more limited than the premium route; preserve the creative brief and references."
         )
-    if route.get("model") == SECONDARY_VIDEO_MODEL:
-        route["prompt_enhance_skill"] = PROMPT_ENHANCE_SKILL
+    if skill := PROMPT_SKILLS.get(route.get("model")):
+        route["prompt_enhance_skill"] = skill
     return route
 
 
@@ -160,6 +160,8 @@ def render_route_markdown(route: dict[str, Any]) -> str:
         f"- Primary model: `{route.get('model')}`",
         f"- Quality: `{route.get('quality')}`",
     ]
+    if skill := route.get("prompt_enhance_skill"):
+        lines.append(f"- Prompt guide before preflight: `{skill}`")
     if route.get("detail_level"):
         lines.append(f"- GPT Image detail level: `{route.get('detail_level')}`")
     lines.extend(["", "## Why", ""])

@@ -19,6 +19,7 @@ choices. For video, choose PixVerse V7 1080p first and Seedance 2.6 1080p second
 | Standalone speech / effects / ambience | `seed-audio-1-5` with a prompt and optional voices or image |
 | Independent song or instrumental | Music workflow with live music catalog |
 
+Apply `../skills-internal/pixverse-v7-prompting/SKILL.md` to every V7 prompt before preflight.
 Always apply `../skills-internal/pixverse-seedance-prompt-enhance/SKILL.md` to Seedance 2.6 prompts
 before preflight. Draft intent does not lower model, resolution or detail. Honor explicit
 model/format/quality/reference choices; make any incompatible constraint visible before spend.

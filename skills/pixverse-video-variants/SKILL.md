@@ -37,6 +37,21 @@ variant record: the change (what and where it appears), the assets that stay, th
 regenerate, and the acceptance check. Zip ordered lists; never build a Cartesian product the
 user did not ask for. Read `./references/reuse-matrix.md` for what each change touches.
 
+## Multiple Looks For One Performance
+
+For repeated cast, set or style changes, apply the
+[Video Restyle source choice](../pixverse-video-restyle/SKILL.md) once per
+performance before building queues. Carry the decision across the batch and
+later requests. Reuse one accepted plate across all compatible looks, or use
+the original for each direct edit. Keep purely editorial, language, product
+and aspect changes on their existing routes. A locally assembled plate is a
+project file. Use `--reuse` only for an accepted task with a manifest entry.
+
+For cloud batches, use a verified workspace asset ID for the reviewed plate
+or import the supplied plate once. Follow [cloud processing](../pixverse-video-restyle/references/mannequin.md#cloud-processing)
+for each required transformation. The queue examples below are desktop-only.
+Do not require a project restore to reuse a supplied video.
+
 ## Reuse Before Generating
 
 Carry accepted assets into the new queue without paying again:

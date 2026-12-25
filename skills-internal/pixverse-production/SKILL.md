@@ -43,8 +43,8 @@ Bind completed takes by shot with `--shot-audio` in story queues.
 Resolve account membership before selecting the spine. `route queue --membership-tier auto --preflight` and `story queue --membership-tier auto --preflight` combine this check with queue preparation; reuse their route instead of hard-coding a model first.
 
 Apply `../../skills-shared/quality-policy.md`: GPT Image 2.6 Sunburst 2K/high (prefer 4K/high for advertising) for stills and control
-assets; PixVerse V7 1080p first, then Seedance 2.6 1080p for drafts and final shots. Apply the prompt-enhancement skill
-before every Seedance prompt/preflight. Alternative models are deliberate user choices.
+assets; PixVerse V7 1080p first, then Seedance 2.6 1080p for drafts and final shots. Apply the selected model’s prompt guide
+before each V7 or Seedance preflight. Alternative models are deliberate user choices.
 
 Free/Basic and any model-entitlement rejection pause for upgrade or explicit fallback.
 Only after consent use Nano Banana 2 Lite 1080p and v6 540p, preserving the production's

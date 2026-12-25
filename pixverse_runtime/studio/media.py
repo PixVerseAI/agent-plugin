@@ -44,6 +44,14 @@ class MediaInfo:
     audio_duration: float | Fraction = 0.0
     video_start: Fraction = Fraction(0)
     audio_start: Fraction = Fraction(0)
+    rotation: float = 0.0
+
+    @property
+    def display_size(self) -> tuple[int, int]:
+        """Dimensions after FFmpeg autorotates quarter-turn phone footage."""
+        if abs(self.rotation % 180 - 90) < 1:
+            return self.height, self.width
+        return self.width, self.height
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -139,6 +147,18 @@ def probe(path: str | Path) -> MediaInfo:
             info.has_video = True
             info.width = int(stream.get("width") or 0)
             info.height = int(stream.get("height") or 0)
+            rotation = next(
+                (
+                    item["rotation"]
+                    for item in stream.get("side_data_list") or []
+                    if "rotation" in item
+                ),
+                (stream.get("tags") or {}).get("rotate", 0),
+            )
+            try:
+                info.rotation = float(rotation)
+            except (TypeError, ValueError):
+                pass
             info.video_codec = str(stream.get("codec_name") or "")
             rate = str(stream.get("avg_frame_rate") or stream.get("r_frame_rate") or "0/1")
             num, _, den = rate.partition("/")

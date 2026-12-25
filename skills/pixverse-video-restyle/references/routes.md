@@ -1,6 +1,10 @@
 # Restyle Routes
 
-Verify the offline contract before composing: `"${PIXVERSE_RUNTIME}" pixverse capabilities create
+Apply the source choice in [Video Restyle](../SKILL.md) first. Use the original
+for individual edits and the same approved plate for each plate-based version.
+Local color grades require no generation or model lookup.
+
+For generative edits verify the selected model before composing. Seedance example: `"${PIXVERSE_RUNTIME}" pixverse capabilities create
 reference --model seedance-2.6 --json`. Stop if an explicitly requested operation is
 unavailable. Confirm a different route before submission.
 
@@ -8,7 +12,8 @@ unavailable. Confirm a different route before submission.
 |---|---|---|---|
 | New look, world, wardrobe, medium on the same footage | First compatible model with `create reference --videos <source> --duration auto --aspect-ratio auto` | motion, cuts, framing, timing (model-dependent) | exact audio (restore at export), pixel-exact untargeted areas |
 | Same performance, different person | same edit route with the person reference in `--images`, prompt replaces every appearance | motion, cuts, timing | original face; speech reuse if lips change |
-| Colour, crop, speed, letterbox, titles | FFmpeg through the editing workflow | everything | nothing generative |
+| Repeated cast, set or full style changes on the same performance | [One approved mannequin plate](./mannequin.md) reused across looks | motion, timing and camera as references | original appearance, exact setting, guaranteed anonymity |
+| Color grade, crop, speed, letterbox, titles | Local FFmpeg editing | untargeted content | no generated replacements |
 
 ## Prompt shape for an edit
 

@@ -22,6 +22,10 @@ references before video generation. Keep the generated video soundtrack.
 
 For generated sound synchronized to existing footage, use `pixverse-mini-apps` → `sound_effect_generator` with Seed Audio 1.5. It can supply dialogue, effects, ambience and music together. For independent narration or effects prefer Seed Audio 1.5 in `pixverse-create-voice`. Keep independent songs and instrumentals in the music workflow.
 
+On a host without a desktop, continue into the chosen Skill using its direct
+MCP or declared cloud finishing route. Check the actual required operations
+before recommending desktop setup. Routing itself never opens a sandbox.
+
 ## Start from the requested result
 
 Use the conversation and supplied media. A short request can be complete.
@@ -62,6 +66,7 @@ Choose one primary workflow from the requested deliverable, the supplied materia
 This Skill and its [additional workflows](./references/other-workflows.md) own scene-to-workflow selection. Entry Skills refer unresolved requests here instead of maintaining another scene map. An already selected or clearly matching specialist stays primary; its image, video, or asset subtasks return to it without restarting routing. Check a specific deliverable in the additional workflows before treating it as a generic story, ad, or image.
 
 - For an explicitly selected Canvas project, enter [Canvas](../pixverse-canvas/SKILL.md) and retain its first-confirmation path.
+- For editable 3D objects, complex asset reconstruction, GLB previews, retopology or animation of a model, use [PixVerse 3D](../pixverse-3d/SKILL.md). Keep requests for a 3D-looking still or clip with the image or video workflow.
 - For song analysis or an original music video, follow [Pro MV](../pixverse-pro-mv/SKILL.md), even for a single passage. Keep quick loops and teasers in [Music Videos](../pixverse-music-video/SKILL.md).
 - Treat websites as their own deliverable. A new PixVerse web build requires PixVerse selection or mention plus a website request; follow-up changes to that site retain context. Use the website rows below to distinguish a new build, revision, read-only review, hosting, and redelivery. A web-design question alone needs an answer, not a build.
 - For script-only work, use [Video Script](../pixverse-video-script/SKILL.md) or the selected production Skill's script-only branch. Deliver text without generating media.
@@ -92,6 +97,8 @@ Before adding character-asset work, use the supplied and previously selected ref
 | Character-driven animation with acted story beats or dialogue | [Create Videos](../pixverse-create-video/SKILL.md) for a standalone scene or [Short Drama](../pixverse-short-drama/SKILL.md) for an ongoing dramatic episode | Apply the same narrative writing rule. Reuse accepted character and world references. Dialogue alone does not require episodic structure. |
 | Narration-led animated explanation, documentary, history, or picture story | [Explainer](../pixverse-explainer/SKILL.md) | Follow its narration-to-visible-action, style, roster, timing, and block-prompt recipe. "Animation" alone does not select this workflow. |
 | Beat-led typography, graphic choreography, or abstract motion | [Motion Design](../pixverse-motion-design/SKILL.md) | Preserve musical timing, exact text, graphic hierarchy, and motion design. Do not add a dramatic cast or narrative pipeline. |
+| Change an outfit, recolor clothing, grade, stylize or recast footage | [Video Restyle](../pixverse-video-restyle/SKILL.md) | Edit the original directly for a single look or local detail. For open-ended replacements ask once about repeated use. |
+| Reuse one performance across looks, make green-screen mannequins or neutralize visible identities and scenery | [Video Restyle](../pixverse-video-restyle/SKILL.md) | Offer one shared plate for suitable batches. Reuse an accepted plate. Distinguish a cutout retaining the person from mannequin replacement. |
 | Trim, reorder, reframe, retime, caption, or mix supplied footage | [Video Editing](../pixverse-video-editing/SKILL.md); [Captions](../pixverse-captions/SKILL.md) for a caption-only request | Reuse footage and preserve the requested edit and timing. Route a requested generative look change to [Video Restyle](../pixverse-video-restyle/SKILL.md). Uploaded footage by itself is not an edit request. |
 | A working website, landing page, portfolio, interactive page, or browser game with PixVerse selected | [Web Design](../pixverse-web-design/SKILL.md) | Establish the audience, main action, information hierarchy, responsive layout, and media placements. Follow Hallmark -> Frontend Design -> Taste, carrying the same brief through all three stages. Use its supported new-build path and deliver the verified standalone HTML; only publish when requested. |
 | Changes to an existing PixVerse website: copy, layout, style, interaction, or media replacement | [Web Design](../pixverse-web-design/SKILL.md), revision path | Resume the current version, preserve intervening edits and unchanged media, and change only the requested scope. Verified static HTML edits use the host's files and packager; use a cloud rebuild only when needed. A new site-wide direction can return to Hallmark. |

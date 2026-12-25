@@ -4,6 +4,9 @@ from ..core.model_defaults import (
     DEFAULT_VIDEO_MODELS as DEFAULT_VIDEO_MODELS,
 )
 from ..core.model_defaults import (
+    PROMPT_ENHANCE_SKILL as PROMPT_ENHANCE_SKILL,
+)
+from ..core.model_defaults import (
     SECONDARY_VIDEO_MODEL as SECONDARY_VIDEO_MODEL,
 )
 from ..core.model_defaults import (
@@ -20,7 +23,6 @@ FALLBACK_IMAGE_MODEL = "gemini-3.1-flash-lite"
 FALLBACK_IMAGE_QUALITY = "1080p"
 FALLBACK_VIDEO_MODEL = "v6"
 FALLBACK_VIDEO_QUALITY = "540p"
-PROMPT_ENHANCE_SKILL = "skills-internal/pixverse-seedance-prompt-enhance/SKILL.md"
 
 
 def fallback_route() -> dict[str, str]:

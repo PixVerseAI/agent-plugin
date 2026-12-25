@@ -19,6 +19,9 @@ Write the complete editable script, dialogue, narration, hooks and scene cues in
 Deliver the complete spoken body and ending, not only an outline unless requested. Separate narration from visual suggestions. Preserve the requested language and use sources for factual claims. Mark estimated duration as an estimate. Avoid fabricated quotes, testimonials or unsupported claims. Do not require account login, tools or media generation for script-only work.
 
 When the user also requests media, activate the matching image, video or audio Skill after the script is ready.
+On a host without local execution, pass the accepted text and reference roles
+to that Skill for its supported MCP workflow. Keep script delivery in chat
+even if media tools are unavailable.
 
 # Video Scripts
 

@@ -26,9 +26,9 @@ from ..core.account import (
     membership_tier as membership_tier,
 )
 from ..core.billing import _generation_params, can_quote_voice, quote_seed_voice
-from ..core.pixverse import voice_model
+from ..core.model_defaults import PROMPT_SKILLS
+from ..core.pixverse import verify_v7_draft, voice_model
 from .capabilities import load_create_capabilities
-from .model_defaults import PROMPT_ENHANCE_SKILL
 from .pixverse import create_kind, load_quote_states, split_command
 from .preferences import (
     membership_routing_mode,
@@ -162,7 +162,8 @@ def quote_queue(
     counts_by_media: dict[str, int] = defaultdict(int)
     total_count = 0
 
-    voice_identity = None
+    bound_identity = None
+    has_final = False
     reused_count = 0
     has_receipts = any(state.status != "pending" for state in states.values())
     approved_submission_keys = [
@@ -190,15 +191,21 @@ def quote_queue(
             )
             continue
         kind = create_kind(argv)
+        if kind == "draft-final" and not task.reuse:
+            if len(approved_submission_keys) != 1:
+                raise ValueError("Queue each paid V7 Final separately")
+            has_final = True
+            bound_identity = account_identity(snapshot)
+            verify_v7_draft(_option_value(argv, "--video-id"), run_json)
         if (
-            voice_identity is None
+            bound_identity is None
             and kind == "voice"
             and not task.reuse
             and voice_model(argv) == "seed-audio-1-5"
             and can_quote_voice(snapshot)
         ):
             # Capture the quoted identity before the CLI can spend time resolving references.
-            voice_identity = account_identity(snapshot)
+            bound_identity = account_identity(snapshot)
         line = quote_argv(
             argv,
             task_id=task.id,
@@ -278,6 +285,8 @@ def quote_queue(
     if not recovery_only:
         notes.append(GENERATION_CONFIRMATION_NOTE)
     confirmation = project_quote_confirmation_state(project)
+    if has_final:
+        confirmation = {**confirmation, "requires_confirmation": True, "effective_mode": "require"}
     requires_confirmation = not recovery_only and bool(confirmation["requires_confirmation"])
     confirmation_mode = str(confirmation["effective_mode"])
     if confirmation.get("issues"):
@@ -288,6 +297,8 @@ def quote_queue(
         notes.append(
             "Resume the recorded tasks and their local delivery using the existing receipts."
         )
+    elif has_final:
+        notes.append("Obtain separate approval for this paid V7 Final.")
     elif requires_confirmation:
         notes.append(
             "Per-batch confirmation is enabled. If the user asks to resume automatic generation, use "
@@ -300,7 +311,7 @@ def quote_queue(
 
     return {
         "project": project,
-        **({"preflight_identity": voice_identity} if voice_identity else {}),
+        **({"preflight_identity": bound_identity} if bound_identity else {}),
         "spec": str(spec_path),
         "quoted_at": utc_now(),
         "account": account,
@@ -315,7 +326,7 @@ def quote_queue(
                 "recovery_only": recovery_only,
                 "approved_submission_keys": approved_submission_keys,
             }
-            if has_receipts or reused_count or voice_identity
+            if has_receipts or reused_count or bound_identity
             else {}
         ),
         "entitlement_state": "incompatible" if entitlement_issues else "compatible",
@@ -357,6 +368,10 @@ def quote_argv(
     )
     count = _int_option(argv, "--count", default=1)
     params = _generation_params(argv)
+    if kind == "draft-final":
+        model = "source-draft"
+        params["video_id"] = _option_value(argv, "--video-id")
+        params.setdefault("quality", "1080p")
     voice_digest = ""
     enough: bool | None = None
     price: int | str = "not_available"
@@ -402,11 +417,7 @@ def quote_argv(
         ),
         "note": GENERATION_CONFIRMATION_NOTE,
         "prompt_preview": _prompt_preview(argv),
-        **(
-            {"prompt_enhance_skill": PROMPT_ENHANCE_SKILL}
-            if model in {"seedance-2.6", "seedance-2.6-flash"}
-            else {}
-        ),
+        **({"prompt_enhance_skill": PROMPT_SKILLS[model]} if model in PROMPT_SKILLS else {}),
         "command": " ".join(argv),
     }
 

@@ -31,6 +31,7 @@ from .generation_contract import (
     extract_credit_cost,
     extract_task_ids,
     failure_receipt,
+    final_rejected,
     review_failure,
     review_recovery,
     valid_media_id,
@@ -47,6 +48,7 @@ from .pixverse import (
     result_urls,
     terminal_from_status,
     validate_create_argv,
+    verify_v7_draft,
 )
 from .preferences import project_quote_confirmation_state
 from .shell import run_json
@@ -168,6 +170,9 @@ def prepare(
     )
     line = quote_argv(argv, task_id=request_id, snapshot=snapshot)
     confirmation = project_quote_confirmation_state("pixverse-requests")
+    if kind == "draft-final":
+        verify_v7_draft(line["params"]["video_id"], run_json)
+        confirmation = {**confirmation, "requires_confirmation": True, "effective_mode": "require"}
     quote = {
         "account": account,
         "lines": [line],
@@ -191,7 +196,7 @@ def prepare(
     return argv, quote
 
 
-def confirm_voice_quote(path: Path, quote: dict, *, confirmed: bool, batch: str) -> bool:
+def confirm_bound_quote(path: Path, quote: dict, *, confirmed: bool, batch: str) -> bool:
     """Bind --confirmed to the last displayed plan. Never store prompt or file contents."""
     lines = quote.get("lines", [])
     voices = [
@@ -199,7 +204,12 @@ def confirm_voice_quote(path: Path, quote: dict, *, confirmed: bool, batch: str)
         for line in lines
         if line.get("voice_input_digest")
     ]
-    if not voices and not path.exists():
+    finals = [
+        (line["id"], line["params"]["video_id"], line["params"]["quality"])
+        for line in lines
+        if line.get("kind") == "draft-final" and line.get("count")
+    ]
+    if not voices and not finals and not path.exists():
         return confirmed
     binding = [
         batch,
@@ -207,6 +217,8 @@ def confirm_voice_quote(path: Path, quote: dict, *, confirmed: bool, batch: str)
         quote.get("approved_submission_keys"),
         voices,
     ]
+    if finals:
+        binding.append(finals)
     digest = hashlib.sha256(json.dumps(binding, sort_keys=True).encode()).hexdigest()
     if confirmed and path.is_file():
         if json.loads(path.read_text(encoding="utf-8")).get("digest") == digest:
@@ -269,7 +281,7 @@ def create(
         if voice_digest and voice_digest != digest:
             raise ValueError("Voice inputs changed since pricing. Obtain a fresh quote.")
         if not quote["blocker"] and quote["requires_confirmation"]:
-            confirmed = confirm_voice_quote(
+            confirmed = confirm_bound_quote(
                 path.with_suffix(".quote.json"),
                 quote,
                 confirmed=confirmed and not preflight,
@@ -288,6 +300,14 @@ def create(
                     else ""
                 ),
             }
+        if (
+            create_kind(argv) == "draft-final"
+            and identity(
+                billing_snapshot(usage_limit=0, include_slots=False, include_model_catalogs=False)
+            )
+            != quote["identity"]
+        ):
+            raise ValueError("Draft Final account or workspace changed. Obtain a fresh quote.")
         if voice_digest:
             current = billing_snapshot(
                 usage_limit=0, include_slots=False, include_model_catalogs=False
@@ -349,8 +369,19 @@ def create(
         record["outputs"] = outputs
         record["status"] = "running" if outputs and result.ok and complete else "unresolved"
         record["incomplete_receipt"] = not complete
-        if not result.ok:
+        if (
+            kind == "draft-final"
+            and (not result.ok or not outputs)
+            and not final_rejected(payload, has_receipt=bool(outputs))
+        ):
+            record["error"] = "submission_unknown"
+            record.update(review_recovery(record["error"], has_id=bool(outputs)))
+            record["message"] = PUBLIC_FAILURE_MESSAGES[record["error"]]
+            record["response"] = failure_receipt(payload)
+        elif not result.ok:
             record["error"] = classify_error(result, payload)
+            if kind == "draft-final" and not outputs:
+                record["status"] = "failed"
             record.update(review_recovery(record["error"], has_id=bool(outputs or ids)))
             if (
                 record["error"] == "insufficient_balance"
@@ -498,6 +529,7 @@ def follow(request_id: str, *, download: bool = False) -> dict:
                     "No matching task in status response; retain the previous receipt."
                 )
                 continue
+            output.pop("video_draft", None)
             output.pop("status_error", None)
             terminal, error, message = terminal_from_status(info)
             if terminal is None and (
@@ -519,6 +551,21 @@ def follow(request_id: str, *, download: bool = False) -> dict:
                     record["response"] = failure_receipt(record["response"])
             if terminal == "success":
                 output["url"], output["cover_url"] = result_urls(info)
+                draft = info.get("video_draft")
+                if media == "video" and isinstance(draft, dict):
+                    output["video_draft"] = {
+                        key: draft[key]
+                        for key in (
+                            "stage",
+                            "expires_at",
+                            "validity_days",
+                            "can_create_final",
+                            "source_draft_video_id",
+                            "final_video_ids",
+                            "latest_final_video_id",
+                        )
+                        if key in draft
+                    }
                 if project:
                     output["assets"] = info.get("assets", [])
                 credits, source = extract_credit_cost(info)

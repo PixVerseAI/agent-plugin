@@ -22,6 +22,8 @@ For images the catalog also includes `midjourney-v8.2`, `midjourney-niji-v7`, `m
 
 | Model id | Quality | Duration | Aspect notes |
 |---|---|---|---|
+| `pixverse-v7-480draft` | 480p | 3–60s | sample only, use draft-final for a separately approved 720p or 1080p Final |
+| `pixverse-v7-flash` | 480p, 720p | 3–60s | global, V7 framing and reference rules |
 | `muse-video-2` | 720p | 4–30s | automatic framing with a first frame or reference video, fixed output duration |
 | `pixverse-v7` | 480p, 720p, 1080p, 1440p | 3–60s | 16:9, 21:9, 4:3, 1:1, 3:4, 9:16, 3:2, 2:3 and contextual auto |
 | `v6` | 360p–1080p | 1–15s | broad ratios including `3:2`, `2:3`, `21:9` |
@@ -36,6 +38,7 @@ For images the catalog also includes `midjourney-v8.2`, `midjourney-niji-v7`, `m
 | `wan-3.0` | 480p–1080p | 2–30s | video, reference, and two-frame transition; generated audio supported |
 | `gemini-omni-flash` | 720p | 3–10s | `16:9`, `9:16` |
 | Kling 4.5 Preview (`kling-4.5-preview`) | 480p (default), 1080p | 3–45s, default 10s | Text requires a prompt. One opening image or two ordered frames supply framing and allow an omitted prompt. |
+| Kling 4.5 Preview Draft (`kling-4.5-preview-480draft`) | 480p (default), 1080p | 3–45s, default 10s | Video and two-frame transitions. A 480p draft produces one output. At 1080p the CLI generates directly. |
 | `kling-o3-pro`, `kling-o3-standard`, `kling-3.0-pro`, `kling-3.0-standard` | model-controlled; omit `--quality` | 3–15s | `16:9`, `9:16`, `1:1` |
 | `kling-o3-4k`, `kling-3.0-4k` | 4K model tier; omit `--quality` | 3–15s | video only, same Kling ratios |
 | `grok-imagine-1.5` | 480p, 720p, 1080p | 1–15s | image-to-video only; ratio comes from input image |
@@ -50,15 +53,15 @@ existing submissions by ID and stop new requests for either model.
 
 | Mode | Supported model families |
 |---|---|
-| `create video` | PixVerse V7, Muse Video 2, v6, C1, Seedance 2.0/2.6, MiniMax H3/H3 Max, FLUX 3, Wan 3.0, HappyWan, Gemini Omni, Kling including 4K, Grok, Veo |
-| `create reference` | PixVerse V7, Muse Video 2, v6, C1, Seedance 2.0/2.6, MiniMax H3/H3 Max, Wan 3.0, HappyWan, Gemini Omni, Kling 4.0 and O3 Pro/Standard, Grok Imagine |
-| two-frame `create transition` | PixVerse V7, v6, C1, Seedance 2.0/2.6, MiniMax H3/H3 Max, Wan 3.0, HappyWan, Kling including 4.5 Preview and excluding 4K, Veo 3.1 |
+| `create video` | PixVerse V7, V7 Draft and V7 Flash, Muse Video 2, v6, C1, Seedance 2.0/2.6, MiniMax H3/H3 Max, FLUX 3, Wan 3.0, HappyWan, Gemini Omni, Kling including 4K, Grok, Veo |
+| `create reference` | PixVerse V7, V7 Draft and V7 Flash, Muse Video 2, v6, C1, Seedance 2.0/2.6, MiniMax H3/H3 Max, Wan 3.0, HappyWan, Gemini Omni, Kling 4.0 and O3 Pro/Standard, Grok Imagine |
+| two-frame `create transition` | PixVerse V7, V7 Draft and V7 Flash, v6, C1, Seedance 2.0/2.6, MiniMax H3/H3 Max, Wan 3.0, HappyWan, Kling including 4.5 Preview and excluding 4K, Veo 3.1 |
 | 3+ ordered transition keyframes | No single CLI transition supports these. Keep every frame and ask before splitting the sequence. |
 | `create upscale` | 2160p only |
 
 Select `pixverse-v7` at 1080p for compatible global requests with no named model. Follow the V7 section of
 `../skills/pixverse-create-video/SKILL.md` for framing, duration, prompt and entitlement.
-Explicit V7 requests with omitted settings use 720p, 5 seconds and 16:9 for fixed inputs. Audio is always on.
+Explicit standard V7 requests with omitted settings use 720p, 5 seconds and 16:9 for fixed inputs. Omit audio and Relax flags for all V7 models.
 For V7 and Kling 4.5 Preview transitions, pass exactly two images in order and omit `--aspect-ratio`. Use a manual queue for a named Kling model.
 
 Seedance 2.6 reference accepts up to 30 images, 10 videos, 10 audios, and 50 reference items total. Audio alone is valid with a prompt. Video and audio each have a separate 30-second total.
@@ -204,7 +207,8 @@ audio toggles, multi-shot and off-peak flags. Keep the existing default priority
 | off-peak | unsupported |
 
 Plugin defaults follow `./quality-policy.md`: PixVerse V7 first, then Seedance 2.6 at 1080p for supported video modes,
-with `../skills-internal/pixverse-seedance-prompt-enhance/SKILL.md` only for Seedance. Seedance's expanded
+with `../skills-internal/pixverse-v7-prompting/SKILL.md` for V7 and
+`../skills-internal/pixverse-seedance-prompt-enhance/SKILL.md` only for Seedance. Seedance's expanded
 duration/reference domain also covers ordinary 4–15 second shots. If this runtime lacks the
 model, refresh setup instead of silently reverting. Do not attach `--audio`, `--no-audio`,
 `--multi-shot`, or `--off-peak`. Preserve requested sound in the prompt; separate sound production

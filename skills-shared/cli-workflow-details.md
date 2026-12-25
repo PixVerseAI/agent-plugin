@@ -15,7 +15,7 @@ user-requested QA or named checks required by the selected specialized workflow.
 Ordinary image/video generation has no automatic QA stage. These are shared references,
 not extra public routing stages.
 
-Apply `./quality-policy.md` for image/video defaults, automatic Seedance prompt enhancement and membership choices.
+Apply `./quality-policy.md` for image/video defaults, automatic V7 and Seedance prompt preparation and membership choices.
 
 ## Scope And First Move
 
@@ -56,7 +56,7 @@ When the user explicitly chooses an additional paid board and no judgment is nee
 "${PIXVERSE_RUNTIME}" route queue projects/<slug>/queue.json --project <slug> --kind video --intent final --mode board-to-video --board-prompt <board-prompt-or-file> --prompt <video-prompt-or-file> --preflight --format markdown
 ```
 
-Add `--run-if-allowed` under the same stored-confirmation rules. This writes the GPT Image 2.6 Sunburst 2K/high board and Seedance dependency as one queue; keep manual `queue write`/`append` when references, prompts, or creative selection need inspection between stages.
+Add `--run-if-allowed` under the same stored-confirmation rules. This writes the GPT Image 2.6 Sunburst 2K/high board and dependent video as one queue; keep manual `queue write`/`append` when references, prompts, or creative selection need inspection between stages.
 
 For advertising boards, prefer 4K/high. The combined helper has no separate board-quality
 option, so use manual `queue write`/`append` for a `2160p` image and its unchanged `1080p`

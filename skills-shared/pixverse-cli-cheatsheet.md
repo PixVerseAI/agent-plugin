@@ -7,7 +7,7 @@ for Create parameters and needs neither login nor network. Canvas discovery is l
 and authenticated: `"${PIXVERSE_RUNTIME}" pixverse capabilities canvas --json`. Use command
 `--help` or `"${PIXVERSE_RUNTIME}" doctor` for command/setup detail.
 
-Apply `./quality-policy.md` for creative defaults, Seedance prompt enhancement and membership choices.
+Apply `./quality-policy.md` for creative defaults, V7 and Seedance prompt preparation and membership choices.
 
 ## Agent Rules
 

@@ -22,8 +22,11 @@ List accessible workspaces or inspect the current selection. Switch only to the 
 For generated sound synchronized to existing footage, use `pixverse-mini-apps` → `sound_effect_generator` with Seed Audio 1.5. It can supply dialogue, effects, ambience and music together. For independent narration or effects prefer Seed Audio 1.5 in `pixverse-create-voice`. Keep independent songs and instrumentals in the music workflow.
 
 Edit the supplied footage directly, including clips made outside PixVerse. Keep source files
-intact and write a new master under `projects/<slug>/deliverables/`. A request to cut, reframe
-or mix existing media needs no PixVerse login, model lookup, generation queue or paid preflight.
+intact and write a new master under `projects/<slug>/deliverables/`. A local cut, reframe
+or mix needs no PixVerse login, model lookup, generation queue or paid preflight.
+Without local execution, prefer [MCP editing](../../skills-shared/mcp-editing.md)
+when it covers the requested timeline. For additional media processing, follow
+the [cloud sandbox](../../skills-shared/cloud-sandbox.md) including its cost checks.
 Use FFmpeg/ffprobe for local edits and preserve the supplied source media.
 
 For layered layouts, animated overlays or revision of an existing FFmpeg edit, read

@@ -124,6 +124,16 @@ def review_failure(info: dict[str, Any]) -> str:
     return ""
 
 
+def final_rejected(payload: dict[str, Any], *, has_receipt: bool) -> bool:
+    # A returned output may already be billable even when stderr reports rejection.
+    if has_receipt or payload.get("error_type") == "submission_unknown":
+        return False
+    return bool(review_failure(payload)) or str(payload.get("code")) in {
+        str(code)
+        for code in INSUFFICIENT_BALANCE_CODES | MEMBERSHIP_CODES | PARAM_CODES | PROMPT_CODES
+    }
+
+
 def classify_error(result: CommandResult, payload: dict[str, Any] | None = None) -> str:
     if result.returncode == 7:
         return "concurrency"

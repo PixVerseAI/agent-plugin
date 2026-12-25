@@ -1,0 +1,6 @@
+interface:
+  display_name: "PixVerse 3D"
+  short_description: "Create and inspect 3D models"
+  default_prompt: "Use $pixverse-3d to assess my references or model, preserve existing work, and preview the result. Quote any paid processing before submission."
+policy:
+  allow_implicit_invocation: true

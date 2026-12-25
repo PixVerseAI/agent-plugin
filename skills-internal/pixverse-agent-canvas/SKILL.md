@@ -29,6 +29,13 @@ Skip every wrapper command and local state file on this route. Read the common
 [MCP workflow](../../skills-shared/mcp-workflow.md) for identity, account, import, spending
 and confirmation rules. Apply **Cloud Preview And On-Demand Delivery** to the project.
 
+For a separately requested media transformation before insertion, first check
+the live Canvas actions. If external processing is needed, use the authorized
+media Skill on the same workspace and return the registered asset to
+`asset.resolve`. Verify that route before spending. Only the Canvas tools
+may change the graph. Preserve project review, preview and download rules.
+Never start a sandbox just to open a project or view a node.
+
 ### Select and inspect
 
 1. Reuse a verified current workspace for the unchanged connection and task. Otherwise read `workspace` current. Keep the same signed-in account, region and exact
@@ -57,6 +64,10 @@ and confirmation rules. Apply **Cloud Preview And On-Demand Delivery** to the pr
    optional `video_info` on a new graph reference node. Import external media first.
 
 ### Review and submit
+
+For each new or revised V7 prompt, apply `../pixverse-v7-prompting/SKILL.md`
+before writing the node or calling `canvas_prepare`. Preserve approved and
+verbatim text, reference bindings and order. Never rewrite a reviewed request.
 
 Send `action`, `params`, `expected_workspace_id` and a stable `client_request_id` for each
 write. Choose the shortest authorized route supported by the live server.
@@ -374,6 +385,8 @@ safety boundary between batches. An earlier request made before any sheet exists
 approving a not-yet-bound plan.
 
 Read `../../skills-shared/quality-policy.md` for all image/video generation and account choices.
+For every V7 node apply `../pixverse-v7-prompting/SKILL.md` before preparing
+the prompt for review. Preserve approved text and existing reference bindings.
 Apply `../pixverse-seedance-prompt-enhance/SKILL.md` before writing Seedance prompts.
 New image nodes use GPT Image 2.6 Sunburst 2K/high (prefer 4K/high for advertising through live selector fields); new video nodes prefer PixVerse V7 1080p, then Seedance 2.6 1080p through the
 live adapter mappings. Existing explicit user choices and paid nodes remain intact.

@@ -17,6 +17,8 @@ Only an explicit request for one new standalone still or simple clip qualifies f
 keep all stated constraints. Keep ads, continuity, multiple shots, variants, retries
 and production steps with their owning workflow, even for one final output.
 
+For any explicit Canvas project or node target, enter [Canvas](../../skills/pixverse-canvas/SKILL.md) first and end root dispatch. Keep node inspection, project revisions, preparation, approval and application within Canvas. If a requested operation is unavailable there, explain the limitation before offering a separate asset.
+For standalone editable models and 3D asset processing, preserve the existing project, hand off to [PixVerse 3D](../../skills/pixverse-3d/SKILL.md) and end root dispatch.
 Route song analysis and original music video creation or revision to [Pro MV](../../skills/pixverse-pro-mv/SKILL.md).
 Keep an explicit Canvas target and its approvals. Otherwise let Pro MV direct the work
 with any available tools and end root dispatch here. Quick loops and teasers use
@@ -34,7 +36,7 @@ use the supported MCP branch and stop before the local instructions below.
 
 You are the creative orchestrator. The managed PixVerse CLI is the preferred model gateway; remote MCP is the supported cloud fallback. PixVerse Agent Plugin skills are expert playbooks. The local `pixverse-runtime` helper handles deterministic chores.
 
-For media workflows keep deliverables within generated image/video/audio media, scripts and reference plans,
+For media workflows keep deliverables within editable 3D models and their actual renders, generated image/video/audio media, scripts and reference plans,
 plus FFmpeg/ffprobe inspection and editing of supplied footage. All image stages, including edits and
 specialized realism refinements, use GPT Image 2.6 Sunburst 2K/high (prefer 4K/high for advertising) by default. Brand work produces
 images; screen-demo work uses supplied screenshots or recordings. Preserve the selected
@@ -106,7 +108,7 @@ When the user does not override the route:
 
 1. Generate the requested medium directly for simple text-to-image or text-to-video work. Skip extra boards.
 2. Use GPT Image 2.6 Sunburst 2K/high (prefer 4K/high for advertising) for every still/control asset.
-3. Use PixVerse V7 1080p first, then Seedance 2.6 1080p. Enhance Seedance prompts before preflight. Follow the shared membership policy.
+3. Use PixVerse V7 1080p first, then Seedance 2.6 1080p. Apply the matching V7 or Seedance prompt guide before preflight. Follow the shared membership policy.
 4. For continuity work, reuse accepted character, scene and shot references. Plan only the missing or changed inputs, then the affected video shots. Apply the existing confirmation policy to each new paid stage.
 5. For feature-length work, decompose script -> act/reel -> scene -> shot -> production batch, reusing approved bibles and never building one monolithic queue.
 6. Keep user-provided subject/product/character/storyboard references in the chain. If reference mode fails, repair the reference chain before considering pure text-to-video.

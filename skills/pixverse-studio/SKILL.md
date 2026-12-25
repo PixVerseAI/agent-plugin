@@ -23,6 +23,12 @@ GPT Image 2.6 Sunburst 2K/high for images (prefer 4K/high for advertising), PixV
 and a stopped upgrade/fallback choice for Free/Basic or model-entitlement rejection.
 
 
+On cloud-only hosts, hand authorized production to the matching Skill with
+the original inputs, accepted asset IDs and requested output. Use its direct
+MCP steps and declared sandbox processing where needed. Discovery alone
+requires no upload or sandbox. For requested connection diagnostics use
+[Setup](../pixverse-setup/SKILL.md).
+
 Answer brainstorming, advice and ordinary prompt requests in text without account checks.
 If it is unclear whether the user wants media created now, ask one focused question.
 For story, drama or script adaptation requests, use
@@ -54,6 +60,7 @@ Run helper commands through `"${PIXVERSE_RUNTIME}"`. Do not assume the user's cu
 For template/effect discovery or creation from a selected template, use
 `../pixverse-template/SKILL.md` directly.
 
+For standalone models, GLB uploads, mesh editing, rigging or a real model preview, use [PixVerse 3D](../pixverse-3d/SKILL.md).
 For choosing or using a PixVerse Mini App, use [PixVerse Mini Apps](../pixverse-mini-apps/SKILL.md).
 
 ## First Move

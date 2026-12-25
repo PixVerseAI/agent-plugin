@@ -15,7 +15,7 @@ Do not apply the generation model, 1080p default or premium-model fallback to an
 |---|---|---|---|
 | Images, drafts, boards, references, realism refinements, image edits, mockups and final stills | GPT Image 2.6 Sunburst (`gpt-image-2.6-sunburst`) | 2K (`--quality 1440p`) | `--detail-level high` |
 | Advertising images, campaign KVs, ad posters, product hero/banner images and ad control plates | GPT Image 2.6 Sunburst (`gpt-image-2.6-sunburst`) | Prefer 4K (`--quality 2160p`) | `--detail-level high` |
-| Video, previews and final shots | PixVerse V7 (`pixverse-v7`) first, then Seedance 2.6 (`seedance-2.6`) | `--quality 1080p` | Use the first compatible model. Enhance only Seedance prompts. |
+| Video, previews and final shots | PixVerse V7 (`pixverse-v7`) first, then Seedance 2.6 (`seedance-2.6`) | `--quality 1080p` | Use the first compatible model. Apply the selected model’s prompt guide. |
 | Image fallback, only after the user's choice | Nano Banana 2 Lite (`gemini-3.1-flash-lite`) | `1080p` | no GPT detail flag |
 | Video fallback, only after the user's choice | PixVerse `v6` | `540p` | keep the creative brief and supported references |
 
@@ -85,6 +85,9 @@ Image editing is not an exception to the default model. Include each required ge
 or edit task in preflight; keep the matching aspect and protected content. Explicit user
 choices and the membership fallback contract below still take precedence.
 
+For every PixVerse V7 shot, apply `../skills-internal/pixverse-v7-prompting/SKILL.md`
+before writing or reviewing the prompt, including text, opening image, reference
+and two-frame transition work. In mixed queues follow each task's model.
 Before writing a Seedance 2.6 prompt, apply
 `../skills-internal/pixverse-seedance-prompt-enhance/SKILL.md` automatically. Enhance locally as the
 agent; no extra generation, remote enhancer, new runtime, or user approval for the rewrite.

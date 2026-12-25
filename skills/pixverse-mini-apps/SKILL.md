@@ -8,6 +8,7 @@ description: "Add dialogue, voiceover, Foley, ambience, music or a full soundtra
 ## Execution Surface
 
 Read `../../skills-shared/execution-surface.md` before execution. For media operations, prefer a usable managed CLI; local execution follows `../../skills-shared/cli-workflow.md`.
+For cloud finishing, follow `../../skills-shared/cloud-sandbox.md` when the sandbox tools are callable. Before paid generation or allocation, verify the live routes for required processing, QA, media and sidecar delivery. Reuse media and QA steps with confirmed cloud equivalents for required desktop helpers. Do not run desktop setup, managed CLI or local queues there.
 For direct MCP operations, read `../../skills-shared/mcp-workflow.md` and follow the MCP scope below.
 Do not execute the local setup, queue, filesystem, QA or finishing instructions below on the direct MCP route.
 Script-only work needs no login or tools.
@@ -65,6 +66,14 @@ a set of source clips, and a reference ad with a product to replace. For extendi
 clip in time, use the existing video workflow.
 
 ## Cloud Execution
+
+Use the app directly for compatible inputs. For requested trimming, conversion
+or assembly beyond its form, use the [cloud sandbox](../../skills-shared/cloud-sandbox.md)
+only for those media steps. Before spending, verify that the processed file can
+be registered for the intended purpose and accepted in the live slot. Use the
+registered upload ID in the form and quote the exact final inputs. Never replace
+an unavailable app, change the clip range silently or use a sandbox to bypass a
+rejected input. A recommendation or catalog lookup needs no sandbox.
 
 1. Use `mini_app_catalog` to list visible apps or look up a candidate by exact `app_id`.
    Inspect the live form. The intent table is a guide. Generate only when the selected app's

@@ -19,6 +19,12 @@ Generate or transform clips using a live-supported mode and model. Preserve ever
 
 List accessible workspaces or inspect the current selection. Switch only to the user's explicitly requested workspace using the freshly verified expected_current_workspace_id. This does not authorize spending or team administration.
 
+For V7 prompt writing, improvement or troubleshooting, use
+`../../skills-internal/pixverse-v7-prompting/SKILL.md`. For generation, apply it whenever V7 is
+selected, including by default or for Flash and Draft, before preflight. Preserve verbatim and approved
+prompts. For narrative work, keep the writing workflow below and use the V7
+guide to check its result.
+
 Before drafting even a single narrative clip, follow
 [Cinematic Prompt](../pixverse-cinematic-prompt/SKILL.md) for a story,
 drama or script adaptation that needs a full video prompt. Keep follow-up edits
@@ -50,6 +56,10 @@ Use `kling-4.5-preview` in the global region when the selected surface offers it
 
 Use Muse Video 2 (`muse-video-2`) for a named global request with a required prompt up to 10,000 Unicode characters. Choose `video` for text or a first frame and `reference` for up to 20 images, five videos and five audio clips, including audio alone. Each video must be at least four seconds and all videos together at most 30 seconds. Use 720p and 4–30 whole output seconds, default 5. Default to automatic framing only with a first frame or video input, otherwise 16:9. Fixed framing is also available. Native audio stays on. Omit the audio, task type, multi-shot and off-peak controls. Billing adds combined video input seconds rounded up once to the output duration.
 
+For PixVerse V7 Flash (`pixverse-v7-flash`), verify availability for the current global account and mode. Use the V7 input rules below with 480p by default or explicit 720p. Check Flash access separately from V7 promotions. Never substitute standard V7 or lower a requested quality without consent.
+
+Use `pixverse-v7-480draft` only for requested V7 Draft Mode. It creates a 480p sample in video, transition or reference mode. Ordinary 480p output is not a Draft. Check `video_draft` for stage, expiry and related IDs. For an eligible Draft, obtain separate approval for a paid Final. Queue this separately through normal preflight and approval using `pixverse create draft-final --video-id <draft-id> --quality 1080p` (720p also supported). On MCP, verify that capabilities offers `draft-final` and call `create_video` with `mode=draft-final`, `source_draft_video_id`, `quality` and a fresh stable `client_request_id`. The first MCP call previews the Final. Show the source, quality and returned `approval_url`. Ask the user to verify their account and approve the paid Final personally at that link. Never complete the approval on their behalf. Only then return the unchanged request with its unexpired `final_confirmation_token`. For CLI queues, run the displayed plan with `--confirmed` only after approval. Never upscale a Draft or retry a Final automatically.
+
 ## PixVerse V7 eligibility and controls
 
 Check the selected surface for `pixverse-v7` and the requested mode. If either is missing, including on older CLI versions, report unavailability on that surface. Preserve explicit model, audio and quality choices. Recover uncertain submissions on the original account and workspace.
@@ -58,9 +68,9 @@ On MCP, use live `capabilities` for the current region, independently of any pro
 
 Seedance 2.6 requires a prompt of up to 15,000 characters. Use 720p, 1080p or 2160p and 4–30 whole seconds. Reference mode accepts up to 30 images, 10 videos and 10 audio clips, including audio alone. Video and audio each have a separate 30-second total. Use automatic duration only with video references and automatic framing. A first frame sets framing. A transition needs two ordered images and no ratio. Omit task type, audio, multi-shot and off-peak switches. Describe motion, edits and sound in the prompt.
 
-For an explicitly named V7 model with omitted settings, use **720p, 5 seconds and 16:9** for fixed settings. Supported qualities are 480p, 720p, 1080p and 1440p. Use whole seconds from 3 to 60 and fixed ratios of 16:9, 21:9, 4:3, 1:1, 3:4, 9:16, 3:2 or 2:3. Generated audio is always enabled. If silence is essential, agree on audio removal at export before generation. V7 has no multi-shot, off-peak or Seedance task-type controls.
+For explicitly named standard V7 with omitted settings, use **720p, 5 seconds and 16:9** for fixed settings. Supported qualities are 480p, 720p, 1080p and 1440p. Use whole seconds from 3 to 60 and fixed ratios of 16:9, 21:9, 4:3, 1:1, 3:4, 9:16, 3:2 or 2:3. The service controls audio for all V7 models. Omit audio and Relax flags. If silence is essential, agree on audio removal at export before generation. V7 has no multi-shot, off-peak or Seedance task-type controls.
 
-- Use `video` with a prompt and fixed framing for text alone. An opening image uses automatic framing.
+- Use `video` with a prompt and fixed framing for text alone. An opening image uses automatic framing. A first-frame prompt is optional for standard V7 and Draft, required for Flash.
 - Use `transition` for exactly two ordered images, first frame then last frame. The prompt is optional. Omit the aspect ratio and use the frames for composition.
 - Use `reference` with at least one media item. Exactly one video defaults to automatic duration and framing, even with images or audio. Each setting can be fixed independently.
 - A single image alone defaults to automatic framing and fixed duration. All other combinations use fixed settings. A prompt is required except with audio alone.
@@ -71,9 +81,9 @@ In `reference` mode, verify these limits against live capabilities. Count repeat
 - Up to five MP4 or MOV videos, each at most 200 MiB. Each video must be at least 3 seconds, with at most 30 seconds of video in total. Check the selected surface for dimension limits.
 - Up to five MP3, audio-only M4A or WAV files, each at most 15 MiB and at least 3 seconds, with at most 30 seconds of audio in total.
 
-Check `account` before submitting. Personal Basic requires an upgrade. For personal Standard at 1080p or 1440p, compare `high_quality_times` with the output count. Pause if the reported balance is insufficient. An absent field is unknown. The service decides eligibility. Use the active team plan in a team workspace.
+Check `account` before submitting. For standard V7 and Draft, personal Basic requires an upgrade. For personal Standard at 1080p or 1440p, compare `high_quality_times` with the output count. Pause if the reported balance is insufficient. An absent field is unknown. The service decides eligibility. Use the active team plan in a team workspace.
 
-Personal `video_model_free_remaining` entries for V7 share one promotional balance across eligible resolutions and Canvas. Never add them together or count them as HD trials. Standard promotions cover only 480p and 720p. Never promise free generation or request Relax mode for V7. Stop on entitlement errors and obtain consent before any fallback.
+Draft and Final cannot consume standard V7 free generations. Personal `video_model_free_remaining` entries for V7 share one promotional balance across eligible resolutions and Canvas. Never add them together or count them as HD trials. Standard promotions cover only 480p and 720p. Never promise free generation or request Relax mode for V7. Stop on entitlement errors and obtain consent before any fallback.
 
 # Create Videos
 
@@ -110,7 +120,7 @@ Creation command examples below are queue-task fragments, not permission to subm
 Read this when the user wants a moving-image result. Ordinary single clips deliver directly after generation and download, without automatic playback inspection, frame sampling, audio checks or QA commands. Checks below apply only when a selected specialized production workflow explicitly needs them or the user requests review.
 
 For one explicitly requested new standalone shot, use the shared contract's
-one-call `route queue` with `--standalone` and `--prepared-model <model-id>` once the selected model is known. Prepare Seedance prompts before execution. Omit the shortcut for
+one-call `route queue` with `--standalone` and `--prepared-model <model-id>` once the selected model is known. Prepare V7 and Seedance prompts with their respective guides before execution. Omit the shortcut for
 ads, multi-shot clips, edits, batches and production steps. A supplied image alone
 requires no new control art.
 Load these references only when the brief needs them:
@@ -131,7 +141,7 @@ For an explicitly requested MiniMax H3 Max or other alternate model, read
 queue. H3 Max supports video/reference/two-frame transition, with distinct framing
 rules and at most 12 mixed references; it has no generated-audio control.
 
-Choose PixVerse V7 1080p first. If the mode or inputs are unsupported, choose Seedance 2.6 1080p. Only for Seedance, apply `../../skills-internal/pixverse-seedance-prompt-enhance/SKILL.md` before preflight. Free/Basic must stop for the subscription/fallback choice; only an accepted fallback uses v6 540p. Preserve the requested mode and references, and explain any capability conflict.
+Choose PixVerse V7 1080p first. If the mode or inputs are unsupported, choose Seedance 2.6 1080p. For V7, apply `../../skills-internal/pixverse-v7-prompting/SKILL.md` before preflight. Only for Seedance, apply `../../skills-internal/pixverse-seedance-prompt-enhance/SKILL.md` before preflight. Free/Basic must stop for the subscription/fallback choice; only an accepted fallback uses v6 540p. Preserve the requested mode and references, and explain any capability conflict.
 
 | User intent | Route |
 |---|---|

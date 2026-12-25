@@ -22,6 +22,23 @@ CREATE_OPERATIONS = {
     "template": {"account", "template", "create_template_media", "generation_status"},
     "compose.render": {"account", "edit_video", "edit_status", "render_edit"},
 }
+# Model operations are connected services. Opening or recovering a model
+# does not require a creation entitlement or an interactive card.
+MODEL_OPERATIONS = {
+    "3d": {
+        "account",
+        "workspace",
+        "capabilities",
+        "create_3d",
+        "generation_status",
+    },
+    "3d.import_status": {"import_status"},
+    "3d.status": {"generation_status"},
+    "3d.preview": {"render_media"},
+    "3d.card": {"render_media"},
+    "3d.download": {"download_media"},
+    "3d.library": {"studio_assets", "studio_asset_detail"},
+}
 VIDEO_OPERATIONS = {
     "video",
     "first_frame_video",
@@ -49,6 +66,12 @@ def choose_surface(
     planning_only: bool = False,
     in_flight: str | None = None,
     import_kind: str | None = None,
+    import_media_type: str = "3d",
+    glb_import_ref: str | None = None,
+    approved_link_ref: str | None = None,
+    verified_glb_routes: Iterable[str] = (),
+    verified_model_render: bool = False,
+    model_card_supported: bool = False,
     editable_static_site: bool = False,
     verified_website: bool = False,
     verified_standalone_html: bool = False,
@@ -86,6 +109,58 @@ def choose_surface(
     policy = entry.get("mcp")
     if planning_only or (policy and policy["operation"] == "chat"):
         return {"surface": "chat", "action": "plan", "reason": "no_media_required"}
+    available_tools = set(available_tools)
+    model_scope = policy and policy["operation"] == "3d"
+    if model_scope and operation is None:
+        return {"surface": "host", "action": "check", "reason": "need_model_operation"}
+    if operation in MODEL_OPERATIONS or operation == "3d.import":
+        if not model_scope:
+            return {"surface": "mcp", "action": "stop", "reason": "unsupported_skill_operation"}
+        if (
+            operation == "3d.preview"
+            and verified_model_render
+            and import_kind is None
+            and (not model_card_supported or "render_media" not in available_tools)
+        ):
+            return {"surface": "host", "action": "execute", "reason": "verified_model_render"}
+        if operation in {"3d.card", "3d.preview"} and not model_card_supported:
+            return {"surface": "host", "action": "check", "reason": "need_supported_model_card"}
+        required = set(MODEL_OPERATIONS.get(operation, ()))
+        if operation == "3d.import" or import_kind is not None:
+            imports = {
+                "attachment": "import_asset",
+                "url": "import_url",
+                "picker": "open_3d_upload",
+                "sandbox": "sandbox_upload",
+            }
+            if operation not in {"3d", "3d.import"} or import_kind not in imports:
+                return {"surface": "mcp", "action": "stop", "reason": "unsupported_model_import"}
+            route = imports[import_kind]
+            if import_media_type == "image" and import_kind == "picker":
+                # Interactive selection returns a registered reference, not an import job.
+                route = "open_creation_workspace"
+            elif import_media_type == "image" and import_kind in {"url", "attachment"}:
+                pass  # Reference images use the ordinary media contract.
+            elif import_media_type != "3d":
+                return {"surface": "mcp", "action": "stop", "reason": "unsupported_model_import"}
+            elif route in available_tools:
+                if route not in verified_glb_routes:
+                    return {"surface": "host", "action": "check", "reason": "verify_glb_support"}
+                # Host evidence binds consent to this file revision or picker session.
+                if (
+                    not glb_import_ref
+                    or not glb_import_ref.strip()
+                    or approved_link_ref != glb_import_ref
+                ):
+                    return {"surface": "host", "action": "confirm", "reason": "glb_link_consent"}
+            required |= {"workspace", "capabilities", route}
+            if route != "open_creation_workspace":
+                required.add("import_status")
+        if not required.issubset(available_tools):
+            return {"surface": "mcp", "action": "connect", "reason": "missing_callable_tools"}
+        return {"surface": "mcp", "action": "execute", "reason": "supported_model_operation"}
+    if model_scope and not operation.startswith("workspace."):
+        return {"surface": "host", "action": "check", "reason": "select_creation_skill"}
     # Only full narrative writing uses the connected service. Local revisions stay in chat.
     prompt_scope = policy and policy["operation"] == "prompt.enhance"
     if operation in {"prompt.enhance", "prompt.status"}:
@@ -121,7 +196,6 @@ def choose_surface(
         operation = "canvas" if skill == "pixverse-canvas" else "image"
     # Callers may supply single-pass iterators; all gates share one evidence set.
     host_capabilities = set(host_capabilities)
-    available_tools = set(available_tools)
     website_work = skill in {"pixverse-delivery", "pixverse-web-design"} and (
         operation.startswith("website.")
         or (operation == "sandbox.finish" and entry.get("requires_cloud_build"))
@@ -205,8 +279,10 @@ def choose_surface(
     # Analysis is a connected service on every host, independent of media generation.
     if operation == "music.analyze" and not analysis_scope:
         return {"surface": "mcp", "action": "stop", "reason": "unsupported_skill_operation"}
-    mcp_only = cloud_build or (
-        analysis_scope and (operation == "music.analyze" or operation.startswith("workspace."))
+    mcp_only = (
+        cloud_build
+        or model_scope
+        or (analysis_scope and (operation == "music.analyze" or operation.startswith("workspace.")))
     )
     if not mcp_only and cli_state in {"usable", "recoverable"}:
         return {
@@ -254,6 +330,29 @@ def choose_surface(
         if not required.issubset(available_tools):
             return {"surface": "mcp", "action": "connect", "reason": "missing_callable_tools"}
         return {"surface": "mcp", "action": "execute", "reason": "supported_workspace_operation"}
+    if policy["operation"] == "mini-apps":
+        if operation == "mini-apps.catalog" and import_kind is None:
+            required = {"mini_app_catalog"}
+        elif operation == "mini-apps":
+            required = {
+                "account",
+                "mini_app_catalog",
+                "mini_app_quote",
+                "create_mini_app",
+                "mini_app_status",
+            } | import_tools
+        else:
+            return {"surface": "mcp", "action": "stop", "reason": "unsupported_skill_operation"}
+        if not required.issubset(available_tools):
+            return {"surface": "mcp", "action": "connect", "reason": "missing_callable_tools"}
+        return {"surface": "mcp", "action": "execute", "reason": "supported_mini_app_tools"}
+    if policy["operation"] == "account.read":
+        if operation not in {"workspace.current", "account.read"} or import_kind is not None:
+            return {"surface": "mcp", "action": "stop", "reason": "unsupported_skill_operation"}
+        required = {"workspace"} if operation == "workspace.current" else {"workspace", "account"}
+        if not required.issubset(available_tools):
+            return {"surface": "mcp", "action": "connect", "reason": "missing_callable_tools"}
+        return {"surface": "mcp", "action": "execute", "reason": "read_only_diagnostics"}
     if policy["operation"] == "canvas":
         if operation not in {"canvas", "canvas.read", "canvas.edit", "canvas.write"}:
             return {"surface": "mcp", "action": "stop", "reason": "unsupported_skill_operation"}

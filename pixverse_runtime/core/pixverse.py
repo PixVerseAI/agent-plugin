@@ -10,6 +10,7 @@ import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeoutError
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -50,6 +51,8 @@ from .model_defaults import (
     IMAGE_QUALITY,
     LEGACY_SUNBURST_MODEL,
     SECONDARY_VIDEO_MODEL,
+    V7_DRAFT,
+    V7_FAMILY,
     VIDEO_MODEL,
     VIDEO_QUALITY,
 )
@@ -71,6 +74,7 @@ CREATE_KINDS = {
     "voice",
     "music",
     "upscale",
+    "draft-final",
     "reference",
     "template",
 }
@@ -228,7 +232,7 @@ def apply_generation_defaults(
             args.extend(["--duration", "5"])
         if not _argv_option_value(args, "--aspect-ratio"):
             args.extend(["--aspect-ratio", "auto" if _muse_auto_framing(kind, args) else "16:9"])
-    if model == "pixverse-v7" and kind in V7_MODES and not legacy_receipt:
+    if model in V7_FAMILY and kind in V7_MODES and not legacy_receipt:
         images, videos, audios = _reference_counts(args)
         single_video = kind == "reference" and videos == 1
         automatic_framing = (
@@ -237,7 +241,7 @@ def apply_generation_defaults(
             else single_video or (images, videos, audios) == (1, 0, 0)
         )
         if not _argv_option_value(args, "--quality", "-q"):
-            args.extend(["--quality", "720p"])
+            args.extend(["--quality", "480p" if model != VIDEO_MODEL else "720p"])
         if not _argv_option_value(args, "--duration", "-d"):
             args.extend(["--duration", "auto" if single_video else "5"])
         if kind != "transition" and not _argv_option_value(args, "--aspect-ratio"):
@@ -336,6 +340,31 @@ def validate_create_argv(argv: list[str], *, capabilities: dict[str, Any] | None
         return kind
     if _argv_has_option(argv, "--quote-only"):
         raise ValueError("Do not queue read-only quotes")
+    if kind == "draft-final":
+        if effective_pixverse_region(argv[1:]) != "global":
+            raise ValueError("V7 Draft Final requires the global region")
+        options = {}
+        args = iter(argv[3:])
+        for arg in args:
+            if arg in {"--json", "-p", "--no-wait"}:
+                continue
+            key, sep, value = arg.partition("=")
+            if (
+                key not in {"--video-id", "--quality", "--region", "--trace-id", "--timeout"}
+                or key in options
+            ):
+                raise ValueError(f"Unexpected or repeated Draft Final option: {key}")
+            options[key] = value if sep else next(args, "")
+        source = options.get("--video-id", "")
+        if not re.fullmatch(r"[1-9][0-9]{0,19}", source) or int(source) >= 2**64:
+            raise ValueError("Draft Final requires a positive decimal --video-id")
+        if options.get("--quality", "1080p") not in {"720p", "1080p"}:
+            raise ValueError("V7 Draft Final supports only 720p or 1080p")
+        create = load_create_capabilities() if capabilities is None else capabilities
+        modes = create.get("modes", {})
+        if kind not in modes or V7_DRAFT not in modes.get("video", {}).get("model_ids", []):
+            raise ValueError("Check the installed CLI for V7 Draft Final support")
+        return kind
     if kind == "upscale":
         quality = _argv_option_value(argv, "--quality", "-q")
         if quality and quality != "2160p":
@@ -358,7 +387,7 @@ def validate_create_argv(argv: list[str], *, capabilities: dict[str, Any] | None
             raise ValueError("PixVerse transition requires exactly two keyframe images")
     if capabilities is None:
         capabilities = load_create_capabilities()
-    if model in {"pixverse-v7", KLING_45} and kind in {"video", "transition"}:
+    if model in {*V7_FAMILY, KLING_45} and kind in {"video", "transition"}:
         incompatible = ("--aspect-ratio", "--image") if kind == "transition" else ("--images",)
         for flag in (*incompatible, "--video", "--videos", "--audios"):
             if _argv_has_option(argv, flag):
@@ -378,7 +407,7 @@ def validate_create_argv(argv: list[str], *, capabilities: dict[str, Any] | None
         ):
             if _argv_has_option(argv, flag):
                 raise ValueError(f"Kling 4.5 Preview does not support {flag}")
-    if model == "pixverse-v7":
+    if model in V7_FAMILY:
         if effective_pixverse_region(argv[1:]) == "cn":
             raise ValueError("PixVerse V7 is only supported in the global region")
         if kind not in V7_MODES:
@@ -390,10 +419,7 @@ def validate_create_argv(argv: list[str], *, capabilities: dict[str, Any] | None
         for flag in ("--multi-shot", "--no-multi-shot", "--off-peak", "--task-type"):
             if _argv_has_option(argv, flag):
                 raise ValueError(f"PixVerse V7 does not support {flag}")
-        if (
-            _argv_has_option(argv, "--relax-mode")
-            and _argv_option_value(argv, "--relax-mode").lower() != "false"
-        ):
+        if _argv_has_option(argv, "--relax-mode") or _argv_has_option(argv, "--no-relax-mode"):
             raise ValueError("PixVerse V7 does not support Relax mode")
     if model == MUSE_VIDEO:
         if effective_pixverse_region(argv[1:]) != "global":
@@ -703,7 +729,7 @@ def _validate_create_capability_argv(
     create = load_create_capabilities() if capabilities is None else capabilities
     modes = create.get("modes") if isinstance(create.get("modes"), dict) else {}
     mode = modes.get(kind) if isinstance(modes, dict) else None
-    if model in {"pixverse-v7", KLING_45, MUSE_VIDEO, *MIDJOURNEY_MODELS} and (
+    if model in {*V7_FAMILY, KLING_45, MUSE_VIDEO, *MIDJOURNEY_MODELS} and (
         not isinstance(mode, dict)
         or not isinstance(mode.get("model_ids"), list)
         or model not in mode["model_ids"]
@@ -727,7 +753,7 @@ def _validate_create_capability_argv(
     selected_model = model or str(mode.get("default_model") or "")
     if not model and (reason := retired_creation_reason(kind, selected_model)):
         raise ValueError(reason)
-    if not model and selected_model in {"pixverse-v7", KLING_45}:
+    if not model and selected_model in {*V7_FAMILY, KLING_45}:
         raise ValueError(
             "The CLI default has changed. Author a new queue with an explicit model before submission."
         )
@@ -736,7 +762,7 @@ def _validate_create_capability_argv(
         raise ValueError(f"model {model!r} is not supported by pixverse create {kind}")
     if (
         selected_model
-        in {"minimax-h3", "minimax-h3-max", "pixverse-v7", "seedance-2.6", "seedance-2.6-flash"}
+        in {"minimax-h3", "minimax-h3-max", *V7_FAMILY, "seedance-2.6", "seedance-2.6-flash"}
         and kind == "video"
     ):
         aspect = _argv_option_value(argv, "--aspect-ratio")
@@ -748,6 +774,12 @@ def _validate_create_capability_argv(
                 f"{selected_model} image-to-video forces automatic framing; omit --aspect-ratio or use auto, or choose reference mode for a fixed ratio"
             )
     overrides = {}
+    if (
+        kind == "video"
+        and selected_model in {VIDEO_MODEL, V7_DRAFT}
+        and _argv_option_value(argv, "--image").strip()
+    ):
+        overrides = {"prompt": {"required": False}}
     if kind == "video" and selected_model == KLING_45 and _argv_has_option(argv, "--image"):
         if (
             not _argv_option_value(argv, "--image").strip()
@@ -763,7 +795,7 @@ def _validate_create_capability_argv(
         if overrides.get("aspect_ratio", {}).get("supported") is not False:
             raise ValueError("Check the installed CLI for Kling 4.5 Preview image-to-video support")
     if kind == "reference" and selected_model in {
-        "pixverse-v7",
+        *V7_FAMILY,
         MUSE_VIDEO,
         "seedance-2.5",
         "seedance-2.6",
@@ -784,7 +816,7 @@ def _validate_create_capability_argv(
             if parameter_type not in {"boolean", "media_list"}
             else ""
         )
-        if selected_model in {"pixverse-v7", KLING_45} and name == "prompt" and not value.strip():
+        if selected_model in {*V7_FAMILY, KLING_45} and name == "prompt" and not value.strip():
             value = ""
         if parameter.get("required") is True and (
             not (present and (values or value or parameter_type == "boolean"))
@@ -980,6 +1012,47 @@ def _argv_list_option_values(argv: list[str], name: str) -> list[str]:
     return values
 
 
+def _draft_unexpired(expires: Any) -> bool:
+    if type(expires) is int:
+        return expires > time.time()
+    if not isinstance(expires, str):
+        return False
+    match = re.fullmatch(
+        r"([0-9]{4}-[0-9]{2}-[0-9]{2}[Tt][0-9]{2}:[0-9]{2}:[0-9]{2})"
+        r"(?:\.([0-9]+))?([Zz]|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])",
+        expires,
+    )
+    if not match:
+        return False
+    seconds, fraction, offset = match.groups()
+    # Python 3.9 accepts only three or six fractional digits and a numeric offset.
+    micros = (fraction or "")[:6].ljust(6, "0")
+    zone = "+00:00" if offset.upper() == "Z" else offset
+    try:
+        return datetime.fromisoformat(f"{seconds}.{micros}{zone}").timestamp() > time.time()
+    except (ValueError, OverflowError, OSError):
+        return False
+
+
+def verify_v7_draft(source: str, query: Any) -> None:
+    result, payload = query(
+        ["pixverse", "task", "status", source, "--type", "video", "--json"], timeout=30
+    )
+    info = payload if result.ok and isinstance(payload, dict) else {}
+    draft = info.get("video_draft")
+    expires = draft.get("expires_at") if isinstance(draft, dict) else None
+    if not (
+        str(info.get("id")) == source
+        and info.get("type") == "video"
+        and info.get("model") in (VIDEO_MODEL, V7_DRAFT)
+        and terminal_from_status(info)[0] == "success"
+        and _draft_unexpired(expires)
+        and draft.get("stage") == "draft"
+        and draft.get("can_create_final") is True
+    ):
+        raise ValueError("An eligible, unexpired V7 Draft in the current workspace is required")
+
+
 def ensure_async_json_args(argv: list[str], key: str) -> list[str]:
     if argv[1:3] == ["miniapps", "create"]:
         sound_project_args(argv)
@@ -996,7 +1069,7 @@ def ensure_async_json_args(argv: list[str], key: str) -> list[str]:
     if kind in {"voice", "music"}:
         if "--client-request-id" not in out:
             out.extend(["--client-request-id", key])
-    elif "--idempotency-key" not in out:
+    elif kind != "draft-final" and "--idempotency-key" not in out:
         out.extend(["--idempotency-key", key])
     return out
 

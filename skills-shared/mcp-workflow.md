@@ -2,6 +2,12 @@
 
 Before discovery, distinguish “think of a cat video” from “make a cat video now”.
 Answer ideas, ordinary prompt requests and planning in chat without account or generation tools.
+For model creation and processing follow PixVerse 3D. Use `capabilities(mode="3d")`
+and the connected tool schema. Pass asset IDs for processing and task IDs for
+3D status, interactive preview and download. Each paid operation needs its own
+quote and approved cap. Keep the same UUID for recovery. Never submit a second
+job to recover a missing card. The generic image and video rules do not apply to 3D.
+
 For a complete narrative prompt, follow Cinematic Prompt even on desktop.
 Check the current workspace and account before `enhance_prompt`. Recover only
 through `prompt_enhancement_status` with the original `client_request_id`.
@@ -76,6 +82,9 @@ A simple video with unspecified duration defaults to five seconds where the sele
 Without a user-selected model, check live support for PixVerse V7 1080p first and
 Seedance 2.6 1080p second. Preserve explicit settings and references. Resolve this
 before submission. Never retry on another model after a rejection.
+For each V7 generation, apply `../skills-internal/pixverse-v7-prompting/SKILL.md`
+locally before preparing the request or quote. Preserve approved text and the
+live schema. This review does not call `enhance_prompt`.
 
 When a quote for one video exceeds spendable credits or the service rejects it for
 insufficient credits, follow the one-video comparison in `quality-policy.md`.

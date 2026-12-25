@@ -5,6 +5,29 @@ account, workspace, entitlement, balance, import and paid submission checks. For
 Skill without direct MCP scope, use the installed creation Skills for each authorized
 intermediate asset and apply their live capability and submission rules.
 
+## Temporary media transfers
+
+Prefer the owning Skill's direct MCP operation when it covers the complete
+request. Without local execution, use this sandbox for required file processing
+under a declared finishing route. Check the full path below before allocation.
+
+1. Reuse verified assets in the active workspace. Otherwise import accessible
+   attachments or bundled media through the host's file handoff with `import_asset`,
+   or authorized public HTTPS media with `import_url`. Confirm `import_status`.
+   A package path alone does not transfer bytes. If the host cannot expose the
+   file, request an accessible copy or a matching registered asset.
+2. Keep ordered typed IDs for model inputs. Only transfer files that need
+   processing into the sandbox. Use the completed import URL or an authorized
+   download from the same workspace through a supported transfer. Verify that
+   the sandbox can fetch it and probe the decoded file. Never invent a URL,
+   send credentials, or persist signed links. Never treat an asset ID as a path.
+3. Batch adjacent edits and checks into one `sandbox_exec` where possible.
+   Use `sandbox_upload` to register files **from** the sandbox for the next
+   step or delivery. It does not mount host files into the sandbox. Reuse a
+   completed asset ID or import a supplied copy on a later request. Skip
+   project storage for disposable transfers and retain receipts for recovery.
+   Preserve required editable handoffs for workflows that need them.
+
 ## Preflight the complete deliverable
 
 Before paid generation or opening a paid sandbox, confirm the requested outputs
