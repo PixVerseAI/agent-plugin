@@ -61,7 +61,24 @@ from .shell import CommandResult, run_json
 
 # Retain the parser for old receipts and reconciliation only.
 RETIRED_CREATE_KINDS = {"modify", "motion-control", "extend"}
-RETIRED_VIDEO_MODELS = {"v4.5", "v5", "v5.5", "v5.6", "happyhorse-1.0", "sora-2", "sora-2-pro"}
+RETIRED_VIDEO_MODELS = {
+    "v4.5",
+    "v5",
+    "v5.5",
+    "v5.6",
+    "happyhorse-1.0",
+    "sora-2",
+    "sora-2-pro",
+    "kling-o3-pro",
+    "kling-o3-standard",
+    "kling-o3-4k",
+    "kling-3.0-pro",
+    "kling-3.0-standard",
+    "kling-3.0-4k",
+    "veo-3.1-lite",
+    "veo-3.1-standard",
+    "veo-3.1-fast",
+}
 RETIRED_IMAGE_MODELS = {"seedream-4.5", "seedream-5.0-lite"}
 KLING_45 = "kling-4.5-preview"
 MUSE_VIDEO = "muse-video-2"
@@ -269,8 +286,7 @@ def retired_creation_reason(kind: str, model: str) -> str:
     if (
         (kind in {"video", "transition", "reference"} and model in RETIRED_VIDEO_MODELS)
         or (kind == "image" and model in RETIRED_IMAGE_MODELS)
-        or (kind == "transition" and model in {"kling-o3-4k", "kling-3.0-4k"})
-        or (kind == "reference" and model == "kling-o3-4k")
+        or (kind == "music" and model == "music-v1")
     ):
         return f"model {model!r} is no longer supported by pixverse create {kind}"
     return ""
@@ -358,8 +374,8 @@ def validate_create_argv(argv: list[str], *, capabilities: dict[str, Any] | None
         source = options.get("--video-id", "")
         if not re.fullmatch(r"[1-9][0-9]{0,19}", source) or int(source) >= 2**64:
             raise ValueError("Draft Final requires a positive decimal --video-id")
-        if options.get("--quality", "1080p") not in {"720p", "1080p"}:
-            raise ValueError("V7 Draft Final supports only 720p or 1080p")
+        if options.get("--quality", "1080p") not in {"720p", "1080p", "1440p"}:
+            raise ValueError("V7 Draft Final supports only 720p, 1080p or 1440p")
         create = load_create_capabilities() if capabilities is None else capabilities
         modes = create.get("modes", {})
         if kind not in modes or V7_DRAFT not in modes.get("video", {}).get("model_ids", []):
@@ -528,7 +544,7 @@ def validate_create_argv(argv: list[str], *, capabilities: dict[str, Any] | None
             raise ValueError(f"Seedance 2.6 {kind} requires --prompt")
         if len(prompt) > 15000:
             raise ValueError("Seedance 2.6 accepts at most 15000 characters")
-    if kind == "music" and model in {"music-v1", "music-v2"} and _argv_has_option(argv, "--lyrics"):
+    if kind == "music" and model == "music-v2" and _argv_has_option(argv, "--lyrics"):
         raise ValueError(
             f"{model} does not support --lyrics; choose automatic lyrics or instrumental"
         )

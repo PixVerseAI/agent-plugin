@@ -1,15 +1,15 @@
 {
-  "plugin_version": "1.8.5",
+  "plugin_version": "1.8.6",
   "pixverse_cli": {
     "package": "pixverse",
-    "minimum_version": "1.5.5",
+    "minimum_version": "1.5.6",
     "node_requirement": ">=22.12.0",
     "install_spec": "latest",
     "capabilities_schema_version": "1.2.0"
   },
   "minimum_capabilities": {
     "schema_version": "1.2.0",
-    "sha256": "c2df685a51eca824ae95edf0ae8a15b0b4f6750b2fd78ca97d540857c1ab9ba5",
+    "sha256": "0020c50f4cd1fde9c37ce2ff9830e1c02c8127033fa5498f9161d0ab84218dbc",
     "command_count": 214
   },
   "reviewed_documents": [
