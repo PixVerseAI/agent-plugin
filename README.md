@@ -215,8 +215,8 @@ mcp_servers:
     auth: oauth
 ```
 
-See [Hermes Skills](https://github.com/NousResearch/hermes-agent/blob/main/website/docs/user-guide/features/skills.md)
-and [Hermes MCP](https://github.com/NousResearch/hermes-agent/blob/main/website/docs/user-guide/features/mcp.md).
+See [Hermes Skills](https://hermesagent.com/docs/user-guide/features/skills)
+and [Hermes MCP](https://hermesagent.com/docs/user-guide/features/mcp).
 
 ## OpenClaw
 

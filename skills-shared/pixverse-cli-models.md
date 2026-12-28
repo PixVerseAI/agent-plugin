@@ -22,7 +22,7 @@ For images the catalog also includes `midjourney-v8.2`, `midjourney-niji-v7`, `m
 
 | Model id | Quality | Duration | Aspect notes |
 |---|---|---|---|
-| `pixverse-v7-480draft` | 480p | 3–60s | sample only, use draft-final for a separately approved 720p or 1080p Final |
+| `pixverse-v7-480draft` | 480p | 3–60s | sample only, use draft-final for a separately approved 720p, 1080p or 1440p Final |
 | `pixverse-v7-flash` | 480p, 720p | 3–60s | global, V7 framing and reference rules |
 | `muse-video-2` | 720p | 4–30s | automatic framing with a first frame or reference video, fixed output duration |
 | `pixverse-v7` | 480p, 720p, 1080p, 1440p | 3–60s | 16:9, 21:9, 4:3, 1:1, 3:4, 9:16, 3:2, 2:3 and contextual auto |
@@ -39,12 +39,8 @@ For images the catalog also includes `midjourney-v8.2`, `midjourney-niji-v7`, `m
 | `gemini-omni-flash` | 720p | 3–10s | `16:9`, `9:16` |
 | Kling 4.5 Preview (`kling-4.5-preview`) | 480p (default), 1080p | 3–45s, default 10s | Text requires a prompt. One opening image or two ordered frames supply framing and allow an omitted prompt. |
 | Kling 4.5 Preview Draft (`kling-4.5-preview-480draft`) | 480p (default), 1080p | 3–45s, default 10s | Video and two-frame transitions. A 480p draft produces one output. At 1080p the CLI generates directly. |
-| `kling-o3-pro`, `kling-o3-standard`, `kling-3.0-pro`, `kling-3.0-standard` | model-controlled; omit `--quality` | 3–15s | `16:9`, `9:16`, `1:1` |
-| `kling-o3-4k`, `kling-3.0-4k` | 4K model tier; omit `--quality` | 3–15s | video only, same Kling ratios |
 | `grok-imagine-1.5` | 480p, 720p, 1080p | 1–15s | image-to-video only; ratio comes from input image |
 | `grok-imagine` | 480p, 720p | 1–15s | broad ratios through `2:3` |
-| `veo-3.1-lite` | 720p, 1080p | 4/6/8s | `16:9`, `9:16` |
-| `veo-3.1-standard`, `veo-3.1-fast` | 720p–2160p | 4/6/8s | `16:9`, `9:16` |
 
 Older catalogs can still list `v5.5` and `v5.6`. Both are retired. Recover
 existing submissions by ID and stop new requests for either model.
@@ -53,9 +49,9 @@ existing submissions by ID and stop new requests for either model.
 
 | Mode | Supported model families |
 |---|---|
-| `create video` | PixVerse V7, V7 Draft and V7 Flash, Muse Video 2, v6, C1, Seedance 2.0/2.6, MiniMax H3/H3 Max, FLUX 3, Wan 3.0, HappyWan, Gemini Omni, Kling including 4K, Grok, Veo |
-| `create reference` | PixVerse V7, V7 Draft and V7 Flash, Muse Video 2, v6, C1, Seedance 2.0/2.6, MiniMax H3/H3 Max, Wan 3.0, HappyWan, Gemini Omni, Kling 4.0 and O3 Pro/Standard, Grok Imagine |
-| two-frame `create transition` | PixVerse V7, V7 Draft and V7 Flash, v6, C1, Seedance 2.0/2.6, MiniMax H3/H3 Max, Wan 3.0, HappyWan, Kling including 4.5 Preview and excluding 4K, Veo 3.1 |
+| `create video` | PixVerse V7, V7 Draft and V7 Flash, Muse Video 2, v6, C1, Seedance 2.0/2.5/2.6, MiniMax H3/H3 Max, FLUX 3, Wan 3.0, HappyWan, Gemini Omni, Kling 4.0 and 4.5 Preview (including Draft), Grok |
+| `create reference` | PixVerse V7, V7 Draft and V7 Flash, Muse Video 2, v6, C1, Seedance 2.0/2.5/2.6, MiniMax H3/H3 Max, Wan 3.0, HappyWan, Gemini Omni, Kling 4.0, Grok Imagine |
+| two-frame `create transition` | PixVerse V7, V7 Draft and V7 Flash, v6, C1, Seedance 2.0/2.5/2.6, MiniMax H3/H3 Max, Wan 3.0, HappyWan, Kling 4.0 and 4.5 Preview (including Draft) |
 | 3+ ordered transition keyframes | No single CLI transition supports these. Keep every frame and ask before splitting the sequence. |
 | `create upscale` | 2160p only |
 
@@ -76,6 +72,7 @@ defaults.
 | GPT Image 2.5 Flare / Sunburst (explicit legacy alternatives) | `gpt-image-2.5-flare`, `gpt-image-2.5-sunburst` | 1080p, 1440p, 2160p; up to 16 references |
 | GPT Image 2.6 Flare / Sunburst | `gpt-image-2.6-flare`, `gpt-image-2.6-sunburst` | 1080p, 1440p, 2160p for stills; Sunburst is the plugin default |
 | Kling Image 4.0 | `kling-image-4.0` | Inspect active capabilities for parameters |
+| Muse Image 2 | `muse-image-2` | 1440p, up to 10 references. Automatic framing requires a reference. |
 | Nano Banana 3 | `gemini-nano-banana-3` | 1080p, 1440p, 2160p or 4320p, up to 14 references, auto/transparent/opaque backgrounds |
 | Krea 2 | `krea-2` | 1080p, one reference, low/medium/high detail |
 | Krea 3 | `krea-3` | 1080p, 1440p or 2160p, up to 8 references, fast/high detail. Auto framing requires a reference. |
@@ -95,7 +92,7 @@ defaults.
 
 - Voice: prefer `seed-audio-1-5` for standalone sound. Preset TTS options include `speech-2.8-hd`, `speech-2.8-turbo`, `eleven-v4`, `eleven-v4-turbo`,
   `eleven-multilingual-v2`, `eleven-v3`, `eleven-turbo-v2.5`.
-- Music: `music-3.0`, `music-2.6`, `music-v2`, `music-v1`, `lyria-3-pro-preview`.
+- Music: `music-3.0`, `music-2.6`, `music-v2`, `lyria-3-pro-preview`.
 - Browse live account-visible catalogs with `pixverse voice models --json`,
   `pixverse voice presets --json`, and `pixverse music models --json`.
 
@@ -161,8 +158,7 @@ Legacy model contracts remain available for explicit user choices:
 `gpt-image-2.5-flare` and `gpt-image-2.5-sunburst` accept `1080p`, `1440p`, `2160p`,
 up to 16 image references, and `low`, `medium`, `high`, `xhigh`, `max` detail.
 Their ten ratios are `1:1`, `16:9`, `9:16`, `4:3`, `3:4`, `3:2`, `2:3`, `2:1`,
-`1:2`, `21:9` at every quality. CLI defaults are Flare, 1080p, low detail, 16:9;
-these legacy CLI defaults do not override the plugin's Image 2.6 policy above. GPT Image 2.0 retains
+`1:2`, `21:9` at every quality. The CLI defaults to Nano Banana 3. This does not override the plugin's Image 2.6 policy above. GPT Image 2.0 retains
 only low/medium/high detail. See `./quality-policy.md` for creative defaults.
 
 CLI 1.4.13 introduced `--background auto|transparent|opaque` for Flare and Sunburst
@@ -171,8 +167,7 @@ Check the active offline capability before using it on an older supported runtim
 
 ## Audio Parameter Differences
 
-`music-3.0` and `music-2.6` accept separate lyrics. For `music-v2` and
-`music-v1`, use automatic lyrics or instrumental settings. `music-2.6`
+`music-3.0` and `music-2.6` accept separate lyrics. For `music-v2`, use automatic lyrics or instrumental settings. `music-2.6`
 remains the default. Music duration is automatic. Trim locally when needed.
 `lyria-3-pro-preview` accepts up to 10 image
 references and lyric direction in the prompt, but no separate `--lyrics` value.
